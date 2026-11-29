@@ -141,9 +141,8 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
   .light { animation: none; }
 }
 
-/* Knavery: the gallery of game hosts, one square picture beside the list of games. */
-.gallery { width: 100%; height: auto; border-radius: 28px; border: 6px solid #2A1A5E; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.45); }
-@media (max-width: 760px) { .shot .gallery { max-width: 420px; } }
+/* A share poster (3:4) in a screenshot pair, e.g. Knavery's. */
+.phone.poster { aspect-ratio: 3 / 4; }
 
 /* Our work with more than one product: the same block for each, newest first, a hairline between (Gabe, Nov 28). */
 .split { border-top: 1px solid var(--line); margin: clamp(64px, 9vw, 112px) 0; }
