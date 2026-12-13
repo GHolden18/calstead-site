@@ -146,3 +146,25 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 
 /* Our work with more than one product: the same block for each, newest first, a hairline between (Gabe, Nov 28). */
 .split { border-top: 1px solid var(--line); margin: clamp(64px, 9vw, 112px) 0; }
+
+/* Refinements from the Apple design notes (Dec 13): answer the press at once, tracking by size, more contrast on request. */
+.button { transition: transform 100ms ease-out, background-color 100ms ease-out; }
+.button:active { transform: scale(0.97); }
+.shot a .phone { transition: transform 100ms ease-out; }
+.shot a:active .phone { transform: scale(0.985); }
+.lead h1 { letter-spacing: -0.04em; }
+.small { letter-spacing: 0.01em; }
+.kinds { list-style: none; padding: 0; margin: clamp(24px, 4vw, 40px) 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(24px, 4vw, 56px); }
+.kinds li { padding: 14px 0; border-top: 1px solid var(--line); color: #DCCDFB; }
+.kinds b { display: block; color: var(--lavender); font-weight: 700; margin-bottom: 2px; }
+.quit { margin-top: clamp(64px, 9vw, 112px); }
+@media (max-width: 760px) { .kinds { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) {
+  .button, .shot a .phone { transition: none; }
+  .button:active, .shot a:active .phone { transform: none; }
+}
+@media (prefers-contrast: more) {
+  :root { --line: rgba(180, 156, 255, 0.6); }
+  .soft, .status { color: var(--lavender); }
+  .status { border-color: var(--lilac); }
+}
