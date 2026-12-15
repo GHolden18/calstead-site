@@ -146,3 +146,27 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 
 /* Our work with more than one product: the same block for each, newest first, a hairline between (Gabe, Nov 28). */
 .split { border-top: 1px solid var(--line); margin: clamp(64px, 9vw, 112px) 0; }
+
+/* Business: the offer in three steps, and an example build (Dec 15). */
+.open .say { font-size: clamp(1.375rem, 2.8vw, 2rem); font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; max-width: 22ch; }
+.open .cta { margin-top: 32px; }
+.lede { margin-top: 20px; font-weight: 500; max-width: none; }
+.ladder { list-style: none; padding: 0; margin: clamp(40px, 6vw, 64px) 0 clamp(64px, 9vw, 112px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 3vw, 40px); counter-reset: rung; }
+.ladder li { counter-increment: rung; border-top: 2px solid var(--glow); padding-top: 20px; }
+.ladder b { display: block; font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: -0.03em; line-height: 1.1; }
+.ladder b::before { content: counter(rung) "  "; color: var(--glow); }
+.ladder span { display: block; margin-top: 10px; color: #DCCDFB; }
+.example { grid-template-columns: minmax(0, 1fr) minmax(0, 520px); }
+.sheet { position: relative; margin: 0 0 48px; }
+.sheet img { background: #fff; border-radius: 14px; border: 6px solid #2A1A5E; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.45); width: 100%; height: auto; }
+.found { position: absolute; right: -12px; bottom: -48px; background: var(--lavender); color: var(--dusk); border-radius: 18px; padding: 16px 20px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4); display: grid; gap: 4px; font-size: 0.9375rem; }
+.found b { font-size: 1.25rem; letter-spacing: -0.02em; }
+.found span::before { content: "! "; color: #C2410C; font-weight: 700; }
+.any b { color: var(--lavender); }
+.any a { font-weight: 700; white-space: nowrap; }
+@media (max-width: 760px) {
+  .ladder { grid-template-columns: minmax(0, 1fr); }
+  .example { grid-template-columns: minmax(0, 1fr); }
+  .example .shot { max-width: none; }
+  .found { right: 8px; }
+}
