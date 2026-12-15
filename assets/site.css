@@ -170,3 +170,4 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
   .example .shot { max-width: none; }
   .found { right: 8px; }
 }
+.intro { margin: -12px 0 clamp(48px, 7vw, 88px); }
