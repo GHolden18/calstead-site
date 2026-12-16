@@ -148,7 +148,7 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .split { border-top: 1px solid var(--line); margin: clamp(64px, 9vw, 112px) 0; }
 
 /* Business: the offer in three steps, and an example build (Dec 15). */
-.open .say { font-size: clamp(1.375rem, 2.8vw, 2rem); font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; max-width: 22ch; }
+.open .say { font-size: clamp(1.375rem, 2.8vw, 2rem); font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; max-width: 26ch; }
 .open .cta { margin-top: 32px; }
 .lede { margin-top: 20px; font-weight: 500; max-width: none; }
 .ladder { list-style: none; padding: 0; margin: clamp(40px, 6vw, 64px) 0 clamp(64px, 9vw, 112px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 3vw, 40px); counter-reset: rung; }
