@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client portal · Calstead Studios</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1A0B3D">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon-180.png">
+<link rel="stylesheet" href="/portal/portal.css">
+</head>
+<body>
+<div class="demoline" id="demoline" hidden>Demo with made-up data. Nothing here is real.</div>
+
+<section id="login" hidden>
+  <img class="waves" src="/assets/waves-quiet.svg" alt="">
+  <form class="signin" id="signin">
+    <img src="/assets/calstead.svg" alt="Calstead Studios">
+    <h1>Client sign in</h1>
+    <p>See your AI employees, their monthly reports and your invoices.</p>
+    <label for="email">Work email</label>
+    <input id="email" type="email" required autocomplete="email" placeholder="you@yourbusiness.com">
+    <button type="submit" id="sendlink">Email me a sign-in link</button>
+    <p class="note" id="loginnote">No password. We email you a one-time link.</p>
+    <p class="ok" id="sent" hidden>Check your email. If this address has portal access, a sign-in link is on its way.</p>
+    <p class="err" id="loginerr" hidden></p>
+  </form>
+</section>
+
+<section id="nolink" class="center" hidden>
+  <div class="signin">
+    <img src="/assets/calstead.svg" alt="Calstead Studios">
+    <h1>Almost there</h1>
+    <p>You're signed in as <b id="nolinkemail"></b>, but this email isn't on a client account yet. Ask Gabe to add it, or sign in with your work email.</p>
+    <p style="margin-top:20px"><button type="button" class="ghost" data-signout>Sign out</button></p>
+    <p class="note" style="margin-top:14px">founder@calsteadstudios.com</p>
+  </div>
+</section>
+
+<div id="app">
+  <aside>
+    <img src="/assets/calstead.svg" alt="Calstead Studios">
+    <a href="#overview" data-v="overview">Overview</a>
+    <a href="#reports" data-v="reports">Reports</a>
+    <a href="#billing" data-v="billing">Billing</a>
+    <a href="#account" data-v="account">Account</a>
+    <a href="/portal/admin/" id="adminlink" hidden>Admin</a>
+    <div class="who">
+      <div class="switch" id="switchwrap" hidden><label for="switch" style="margin:0 0 6px">Viewing</label><select id="switch"></select></div>
+      <b id="whoclient"></b><span id="whoname"></span><br>
+      <a href="#" data-signout style="padding:6px 0;min-height:0">Sign out</a>
+    </div>
+  </aside>
+  <main>
+    <p class="loading" id="loading">Loading…</p>
+    <section class="view" id="v-overview"></section>
+    <section class="view" id="v-agent"></section>
+    <section class="view" id="v-reports"></section>
+    <section class="view" id="v-report"></section>
+    <section class="view" id="v-billing"></section>
+    <section class="view" id="v-account"></section>
+  </main>
+</div>
+
+<dialog id="ask">
+  <form id="askform">
+    <h2>Ask for a change</h2>
+    <p>Tell Gabe what you'd like this AI employee to do differently. A person reads every request, usually the same day.</p>
+    <label for="askbody">Your request</label>
+    <textarea id="askbody" required maxlength="4000"></textarea>
+    <p class="note" style="margin-top:8px">Please don't paste customer details here. Describe the change instead.</p>
+    <p class="err" id="askerr" hidden></p>
+    <div class="acts"><button type="submit">Send request</button><button type="button" class="ghost" data-close>Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog id="demopay">
+  <h2>Pay invoice</h2>
+  <p>In the live portal this opens Stripe's secure payment page, where you pay by bank account or card.</p>
+  <div class="acts"><button type="button" data-close>Close</button></div>
+</dialog>
+
+<script src="/portal/vendor/supabase.js"></script>
+<script src="/portal/config.js"></script>
+<script src="/portal/data.js"></script>
+<script src="/portal/app.js"></script>
+</body>
+</html>
