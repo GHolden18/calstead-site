@@ -15,6 +15,17 @@
   const agentOpts = () => data.agents.map((a) => [a.id, a.name]);
   const list = (v) => String(v || "").split(",").map((s) => s.trim()).filter(Boolean);
   const pairs = (v) => Object.fromEntries(list(v).map((p) => { const i = p.lastIndexOf("="); return [p.slice(0, i).trim(), parseInt(p.slice(i + 1), 10) || 0]; }).filter((p) => p[0]));
+  // Settings spec <-> lines "key | Label | on" or "key | Label | A / B / C".
+  const specToText = (v) => (v || []).map((x) => [x.key, x.label, x.type === "bool" ? (x.default ? "on" : "off") : (x.options || []).map((o) => (o === x.default && o !== x.options[0] ? o + "*" : o)).join(" / ")].join(" | ")).join("\n");
+  const textToSpec = (t) => String(t || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+    const [key, label, rest] = l.split("|").map((x) => (x || "").trim());
+    if (!/^[a-z0-9_]+$/.test(key || "") || !label || !rest) throw new Error(`Setting line not understood: "${l}". Use key | Label | on`);
+    if (/^(on|off)$/i.test(rest)) return { key, label, type: "bool", default: /^on$/i.test(rest) };
+    const raw = rest.split("/").map((x) => x.trim()).filter(Boolean), options = raw.map((o) => o.replace(/\*$/, "").trim());
+    if (options.length < 2) throw new Error(`"${label}" needs on, off, or at least two choices split by /`);
+    const star = raw.findIndex((o) => o.endsWith("*"));
+    return { key, label, type: "choice", options, default: options[star >= 0 ? star : 0] };
+  });
   const agentName = (id) => (data.agents.find((a) => a.id === id) || {}).name || "";
 
   // Each tab: table, title, form fields, list columns, and how rows come from `data`.
@@ -35,8 +46,10 @@
         ["runs_on", "Where it runs", "select", { opts: RUNS.map((r) => [r, r]) }], ["unit", "What it counts", "text", { def: "tasks", ph: "quotes" }],
         ["minutes_per_task", "Minutes saved per task", "number", { def: 5 }], ["started_on", "Started", "date", { def: () => D.today() }], ["sort", "Order", "number", { def: 0 }],
         ["job", "What it does (one sentence)", "textarea", { wide: 1 }],
-        ["catch_types", "Catch types, comma separated (the only labels it may report)", "list", { wide: 1, ph: "Missing hole dimensions, Finish not specified" }]],
-      cols: [["name", "Name"], ["status", "Status"], ["unit", "Counts"], ["minutes_per_task", "Min/task"], ["catch_types", "Catch types", (v) => (v || []).join(", ")]],
+        ["catch_types", "Catch types, comma separated (the only labels it may report)", "list", { wide: 1, ph: "Missing hole dimensions, Finish not specified" }],
+        ["settings_spec", "Settings the client can change, one per line: key | Label | on (or off) for a switch, or key | Label | Choice A / Choice B for a pick list (first is the default, or mark one with *)", "spec", { wide: 1, ph: "label_newsletters | Label newsletters | on" }]],
+      cols: [["name", "Name"], ["status", "Status"], ["unit", "Counts"], ["minutes_per_task", "Min/task"], ["catch_types", "Catch types", (v) => (v || []).join(", ")],
+        ["last_seen_at", "Last check-in", (v) => (v ? new Date(v).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "Never")]],
       extra: (r) => `<button type="button" class="ghost" data-key="${esc(r.id)}">Make key</button>`,
     },
     counts: {
@@ -118,7 +131,7 @@
     const id = "f-" + k, req = o.req ? " required" : "", ph = o.ph ? ` placeholder="${esc(o.ph)}"` : "", wide = o.wide ? ' class="wide"' : "";
     let input;
     if (type === "select") { const opts = typeof o.opts === "function" ? o.opts() : o.opts; input = `<select id="${id}"${req}>${opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("")}</select>`; }
-    else if (type === "textarea") input = `<textarea id="${id}"${req}${ph}></textarea>`;
+    else if (type === "textarea" || type === "spec") input = `<textarea id="${id}"${req}${ph}></textarea>`;
     else if (type === "bool") return `<div${wide}><label class="check" for="${id}"><input type="checkbox" id="${id}"> ${esc(label)}</label></div>`;
     else { const t = { number: "number", money: "number", date: "date", month: "month", email: "email" }[type] || "text"; input = `<input id="${id}" type="${t}"${type === "money" ? ' step="0.01" min="0"' : type === "number" ? ' step="any"' : ""}${req}${ph}>`; }
     return `<div${wide}><label for="${id}">${esc(label)}</label>${input}</div>`;
@@ -129,6 +142,7 @@
       const el = $("f-" + k); let v = row ? row[k] : typeof o.def === "function" ? o.def() : o.def;
       if (type === "bool") { el.checked = !!v; return; }
       if (type === "list") v = (v || []).join(", ");
+      if (type === "spec") v = specToText(v);
       if (type === "pairs") v = Object.entries(v || {}).map(([a, b]) => `${a}=${b}`).join(", ");
       if (type === "money") v = v == null ? "" : (v / 100).toFixed(2);
       if (type === "month") v = v ? String(v).slice(0, 7) : "";
@@ -151,6 +165,7 @@
       if (type === "number") v = Number(v);
       if (type === "money") v = Math.round(Number(v || 0) * 100);
       if (type === "list") v = list(v);
+      if (type === "spec") v = textToSpec(v);
       if (type === "pairs") v = pairs(v);
       if (type === "month") v = v + "-01";
       row[k] = v;

@@ -151,8 +151,69 @@
           ${acts.length ? `<ul class="list log">${acts.map((l) => `<li><time>${P.dayName(l.day)}${l.k ? " · Gabe" : ""}</time>${esc(l.text)}</li>`).join("")}</ul>` : `<p class="empty">No activity yet.</p>`}
         </div>
       </div>
+      ${controls(a)}
       ${privacy("Counts only.", `Your AI employee sends Calstead a short summary each day, like "41 ${esc(a.unit)}, 27 caught". The work itself never leaves your accounts.`)}`;
+    wireControls(a);
     $("askbtn").onclick = () => { $("askerr").hidden = true; $("askbody").value = ""; $("ask").dataset.agent = a.id; $("ask").showModal(); };
+  }
+
+  // ---------- controls: pause/resume and the settings Gabe allows ----------
+  const ago = (t) => {
+    if (!t) return "";
+    const m = Math.round((Date.now() - new Date(t).getTime()) / 60000);
+    return m < 2 ? "just now" : m < 60 ? `${m} minutes ago` : m < 48 * 60 ? `${Math.round(m / 60)} hours ago` : `${Math.round(m / 1440)} days ago`;
+  };
+  const settingVal = (a, s) => (a.settings && s.key in a.settings ? a.settings[s.key] : s.default);
+  function controls(a) {
+    const spec = Array.isArray(a.settings_spec) ? a.settings_spec : [];
+    const training = a.status === "training", paused = a.status === "paused";
+    const seen = a.last_seen_at ? `It last checked in ${ago(a.last_seen_at)}.` : "";
+    const pauseRow = training
+      ? `<p class="note">You can pause it here once it finishes training.</p>`
+      : `<div class="ctl pause-row"><div><b>${paused ? "Paused" : "Working"}</b><span>${paused
+          ? `Paused${a.paused_by ? " by " + esc(a.paused_by) : ""}${a.paused_at ? " " + esc(ago(a.paused_at)) : ""}. It does nothing until you turn it back on.`
+          : "Pausing stops it at its next check, usually within 15 minutes."}</span></div>
+          <button type="button" id="pausebtn" class="${paused ? "" : "ghost"}">${paused ? "Turn back on" : "Pause"}</button></div>`;
+    const rows = spec.map((s) => {
+      const v = settingVal(a, s), id = "set-" + esc(s.key);
+      const input = s.type === "bool"
+        ? `<label class="switch-ctl"><input type="checkbox" id="${id}" data-set="${esc(s.key)}"${v ? " checked" : ""}><i></i></label>`
+        : `<select id="${id}" data-set="${esc(s.key)}">${(s.options || []).map((o) => `<option${o === v ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+      return `<div class="ctl"><div><label for="${id}"><b>${esc(s.label)}</b></label>${s.help ? `<span>${esc(s.help)}</span>` : ""}</div>${input}</div>`;
+    }).join("");
+    return `<div class="panel noprint" id="controls"><h2>Controls</h2>${pauseRow}${rows}
+      <p class="note" id="ctlmsg" style="margin-top:12px">${seen} Every change is logged on your Account page and Gabe sees it.</p></div>`;
+  }
+  function wireControls(a) {
+    const msg = (t, bad) => { $("ctlmsg").textContent = t; $("ctlmsg").className = bad ? "err" : "note"; };
+    const pb = $("pausebtn");
+    if (pb) pb.onclick = async () => {
+      pb.disabled = true;
+      try {
+        a.status = await api.setPaused(a.id, a.status !== "paused");
+        a.paused_at = a.status === "paused" ? new Date().toISOString() : null;
+        a.paused_by = a.status === "paused" ? user.email : null;
+        data.requests = (await api.load(clientId)).requests;
+        agentView(a);
+        msg(a.status === "paused" ? "Paused. It stops at its next check." : "Turned back on. It starts again at its next check.");
+      } catch (err) { pb.disabled = false; msg(err.message, true); }
+    };
+    document.querySelectorAll("#controls [data-set]").forEach((el) => {
+      el.onchange = async () => {
+        const key = el.dataset.set, value = el.type === "checkbox" ? el.checked : el.value;
+        el.disabled = true;
+        try {
+          await api.setSetting(a.id, key, value);
+          a.settings = { ...(a.settings || {}), [key]: value };
+          data.requests = (await api.load(clientId)).requests;
+          msg("Saved. It uses the new setting from its next check.");
+        } catch (err) {
+          const s = a.settings_spec.find((x) => x.key === key);
+          if (el.type === "checkbox") el.checked = !!settingVal(a, s); else el.value = settingVal(a, s);
+          msg(err.message, true);
+        } finally { el.disabled = false; }
+      };
+    });
   }
 
   $("askform").addEventListener("submit", async (e) => {

@@ -140,3 +140,19 @@ textarea{min-height:120px;resize:vertical}
  .kpi span,.kpi em,.note,.rep pre,.list span{color:#444}
  .bar div i{background:#6A2BB8}
 }
+
+/* controls */
+.ctl{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.ctl:last-of-type{border-bottom:0}
+.ctl>div{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.ctl span{color:var(--soft);font-size:.92rem}
+.ctl select{width:auto;min-width:9rem}
+.ctl button{flex:none}
+.switch-ctl{position:relative;flex:none;width:52px;height:30px;cursor:pointer}
+.switch-ctl input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.switch-ctl i{position:absolute;inset:0;border-radius:999px;background:var(--dusk);border:1px solid var(--line);transition:background .15s}
+.switch-ctl i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--lilac);transition:transform .15s}
+.switch-ctl input:checked+i{background:var(--plum)}
+.switch-ctl input:checked+i::after{transform:translateX(22px);background:#fff}
+.switch-ctl input:focus-visible+i{outline:2px solid var(--glow);outline-offset:2px}
+@media (max-width:640px){.ctl.pause-row{flex-wrap:wrap}.ctl.pause-row button{width:100%;justify-content:center;text-align:center}.ctl select{min-width:7.5rem}}

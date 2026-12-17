@@ -30,7 +30,9 @@
     ];
     const agents = [
       { id: "a-quote", client_id: C1, name: "The quote prepper", job: "Reads customer drawings and gets each quote ready: materials, shop steps, and the questions email.", runs_on: "Runs in your Microsoft Copilot Studio", status: "working", unit: "quotes", minutes_per_task: 50, catch_types: ["Missing hole dimensions", "Material grade missing", "Finish not specified", "Tolerance conflict", "Quantity mismatch"], started_on: addDays(t, -100), sort: 1, rate: [1.6, 0.7] },
-      { id: "a-inbox", client_id: C1, name: "The inbox sorter", job: "Sorts the sales inbox every 15 minutes and labels new RFQs, orders and invoices.", runs_on: "Runs on your own cloud computer", status: "working", unit: "emails sorted", minutes_per_task: 1, catch_types: ["RFQ buried in a reply", "Invoice sent to the wrong person", "Order change after confirmation"], started_on: addDays(t, -58), sort: 2, rate: [52, 0.012] },
+      { id: "a-inbox", client_id: C1, name: "The inbox sorter", job: "Sorts the sales inbox every 15 minutes and labels new RFQs, orders and invoices.", runs_on: "Runs on your own cloud computer", status: "working", unit: "emails sorted", minutes_per_task: 1, catch_types: ["RFQ buried in a reply", "Invoice sent to the wrong person", "Order change after confirmation"], started_on: addDays(t, -58), sort: 2, rate: [52, 0.012],
+        settings_spec: [{ key: "label_newsletters", label: "Label newsletters and promotions", type: "bool", default: true }, { key: "label_notifications", label: "Label automatic notices", type: "bool", default: true }, { key: "urgent_after", label: "Flag unanswered customer emails after", type: "choice", options: ["4 hours", "1 day", "2 days"], default: "1 day" }],
+        settings: {}, last_seen_at: new Date(Date.now() - 6 * 60000).toISOString() },
       { id: "a-follow", client_id: C1, name: "The follow-up writer", job: "Drafts a polite follow-up for every quote with no answer after 7 days. You approve each one.", runs_on: "Runs on your own cloud computer", status: "training", unit: "drafts", minutes_per_task: 6, catch_types: [], started_on: addDays(t, -6), sort: 3, rate: [3, 0] },
       { id: "a-recall", client_id: C2, name: "The recall caller list", job: "Builds each morning's list of patients due for a cleaning, from the schedule export.", runs_on: "Runs on your own cloud computer", status: "working", unit: "patients listed", minutes_per_task: 2, catch_types: ["Duplicate patient", "Missing phone number"], started_on: addDays(t, -40), sort: 1, rate: [18, 0.05] },
     ];
@@ -134,6 +136,20 @@
       },
       async remove(table, id) { const l = db[table]; const i = l.findIndex((r) => r.id === id); if (i >= 0) l.splice(i, 1); },
       async newAgentKey() { return "cak_demo_" + uid() + uid() + uid(); },
+      async setPaused(agentId, paused) {
+        const a = db.agents.find((x) => x.id === agentId);
+        if (a.status === "training" && user.id !== "u-gabe") throw new Error("It is still in training. Ask Gabe to pause it.");
+        a.status = paused ? "paused" : "working"; a.paused_at = paused ? new Date().toISOString() : null; a.paused_by = paused ? user.email : null;
+        db.change_requests.unshift({ id: uid(), client_id: a.client_id, agent_id: a.id, user_id: user.id, body: paused ? "Paused it from the portal." : "Turned it back on from the portal.", done: true, created_at: new Date().toISOString() });
+        return a.status;
+      },
+      async setSetting(agentId, key, value) {
+        const a = db.agents.find((x) => x.id === agentId), s = (a.settings_spec || []).find((x) => x.key === key);
+        if (!s) throw new Error("That setting is not available.");
+        a.settings = { ...(a.settings || {}), [key]: value };
+        db.change_requests.unshift({ id: uid(), client_id: a.client_id, agent_id: a.id, user_id: user.id, body: `Set "${s.label}" to ${s.type === "bool" ? (value ? "on" : "off") : value} from the portal.`, done: true, created_at: new Date().toISOString() });
+        return a.settings;
+      },
       async billingPortal() { return { demo: true }; },
       config: { url: "https://your-project.supabase.co", key: "sb_publishable_demo" },
     };
@@ -182,6 +198,8 @@
       },
       async remove(table, id) { ok(await sb.from(table).delete().eq("id", id)); },
       async newAgentKey(agentId) { return ok(await sb.rpc("new_agent_key", { p_agent: agentId })); },
+      async setPaused(agentId, paused) { return ok(await sb.rpc("set_agent_paused", { p_agent: agentId, p_paused: paused })); },
+      async setSetting(agentId, key, value) { return ok(await sb.rpc("set_agent_setting", { p_agent: agentId, p_key: key, p_value: value })); },
       async billingPortal(clientId) {
         const { data } = await sb.auth.getSession();
         const r = await fetch(fnUrl + "/billing-portal", {
