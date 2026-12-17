@@ -256,3 +256,25 @@ button.small{padding:4px 12px;min-height:32px;font-size:.85rem}
 .waiting span{flex:1;color:var(--lav)}
 .waiting i{font-style:normal;color:var(--warn);font-weight:600;white-space:nowrap}
 @media print{.atab[hidden]{display:block!important}}
+/* agent page spacing */
+.atab>.kpis:first-child,.atab>.panel:first-child{margin-top:26px}
+/* chat composer, Claude-style */
+.composer{margin-top:14px;border:1px solid var(--line);border-radius:18px;background:var(--deep);padding:10px 10px 8px 14px;display:flex;flex-direction:column;gap:6px;transition:border-color .15s}
+.composer:focus-within{border-color:var(--glow)}
+.composer textarea{all:unset;box-sizing:border-box;width:100%;min-height:26px;max-height:220px;overflow-y:auto;resize:none;color:var(--lav);font:inherit;line-height:1.5;padding:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.composer textarea::placeholder{color:var(--lilac);opacity:.8}
+.comprow{display:flex;align-items:center;gap:10px}
+.comphint{flex:1;font-size:.75rem;color:var(--lilac);opacity:.75}
+.iconbtn,.sendbtn{all:unset;box-sizing:border-box;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;cursor:pointer;font-size:1.35rem;line-height:1;flex:none}
+.iconbtn{border:1px solid var(--line);color:var(--lav)}
+.iconbtn:hover,.iconbtn[aria-expanded=true]{background:rgba(180,156,255,.12)}
+.sendbtn{background:var(--lav);color:var(--deep);font-weight:700;font-size:1.1rem}
+.sendbtn:disabled{opacity:.35;cursor:default}
+.iconbtn:focus-visible,.sendbtn:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+.plus{position:relative}
+.plusmenu{position:absolute;left:0;bottom:46px;z-index:20;min-width:300px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,.45);display:flex;flex-direction:column}
+.plusmenu[hidden]{display:none}
+.plusmenu button{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:1px;padding:9px 12px;border-radius:10px;cursor:pointer}
+.plusmenu button b{font-weight:600;font-size:.92rem}.plusmenu button span{font-size:.78rem;color:var(--lilac);white-space:nowrap}
+.plusmenu button:hover,.plusmenu button:focus-visible{background:rgba(180,156,255,.12);outline:none}
+@media (max-width:640px){.comphint{visibility:hidden}.plusmenu{min-width:240px}}

@@ -91,7 +91,7 @@
     const cards = data.agents.map((a) => {
       const x = tot(m, a.id);
       return `<a class="agent" href="#agent-${esc(a.id)}"><div class="tilehead">${pill(a.status)}${a.waiting_count ? `<span class="tag due">${P.fmt(a.waiting_count)} need${a.waiting_count === 1 ? "s" : ""} you</span>` : ""}</div><h3>${esc(a.name)}</h3><p>${esc(a.job)}</p><span class="where">${esc(a.runs_on)}</span>
-        <div class="row3"><div><b>${P.fmt(x.hours)}</b><span>hours saved</span></div><div><b>${P.fmt(x.caught)}</b><span>caught</span></div><div><b>${P.fmt(x.done)}</b><span>${esc(a.unit)}</span></div></div></a>`;
+        <div class="row3"><div><b>${P.fmt(x.hours)}</b><span>hours saved</span></div><div><b>${P.fmt(x.caught)}</b><span>flagged</span></div><div><b>${P.fmt(x.done)}</b><span>${esc(a.unit)}</span></div></div></a>`;
     }).join("");
     $("v-overview").innerHTML = `
       <div class="head"><div><h1>${esc(hi)}</h1><p>Your AI employees have saved your team <b>${P.fmt(t.hours)} hours</b> so far in ${P.monthName(m, { month: "long" })}.</p></div>
@@ -99,7 +99,7 @@
       ${waiting.length ? `<div class="waiting">${waiting.map((a) => `<a href="#agent-${esc(a.id)}/needs"><b>${P.fmt(a.waiting_count)}</b><span>${a.waiting_count === 1 ? "item needs" : "items need"} you from ${esc(a.name)}</span><i>Review →</i></a>`).join("")}</div>` : ""}
       <div class="kpis">
         ${kpi(P.fmt(t.hours), "hours saved", "Last month: " + P.fmt(l.hours))}
-        ${kpi(P.fmt(t.caught), "mistakes caught", "Last month: " + P.fmt(l.caught))}
+        ${kpi(P.fmt(t.caught), "flagged for you", "Things that needed a person · last month: " + P.fmt(l.caught))}
         ${kpi("$" + P.fmt(t.value), "est. labor value", "at $" + P.fmt(data.client.hourly_value) + " an hour")}
         ${kpi(data.agents.length, data.agents.length === 1 ? "AI employee" : "AI employees", training ? training + " in training" : "")}
       </div>
@@ -131,7 +131,7 @@
     const wk = weeks(a.id, 8), mx = Math.max(1, ...wk.map((w) => w.done));
     const types = Object.entries(x.byType).sort((p, q) => q[1] - p[1]);
     const acts = [
-      ...data.summaries.filter((r) => r.agent_id === a.id).slice(-60).map((r) => ({ day: r.day, k: 0, text: `${cap(a.unit)}: ${P.fmt(r.done)}. ${r.caught ? P.fmt(r.caught) + " caught." : "Nothing to flag."}` })),
+      ...data.summaries.filter((r) => r.agent_id === a.id).slice(-60).map((r) => ({ day: r.day, k: 0, text: `${P.fmt(r.done)} ${a.unit}${r.caught ? ` · ${P.fmt(r.caught)} flagged for you` : " · nothing needed you"}` })),
       ...data.notes.filter((n) => n.agent_id === a.id).map((n) => ({ day: n.day, k: 1, text: n.note })),
     ].sort((p, q) => (q.day > p.day ? 1 : q.day < p.day ? -1 : q.k - p.k)).slice(0, 10);
     const training = a.status === "training";
@@ -146,21 +146,21 @@
       <section class="atab" data-tab="overview">
       <div class="kpis">
         ${kpi(P.fmt(x.hours), "hours saved", "this month")}
-        ${kpi(P.fmt(x.caught), "mistakes caught", "this month")}
+        ${kpi(P.fmt(x.caught), "flagged for you", "this month, things that needed a person")}
         ${kpi(P.fmt(x.done), esc(a.unit), "this month")}
         ${training ? kpi(D.parse(a.started_on).toLocaleString("en-US", { month: "short", day: "numeric" }), "in training since", "") : kpi(uptime, "uptime", "last 30 days")}
       </div>
       <div class="grid2">
         <div class="panel" style="margin-top:0"><h2>Work by week</h2>
           <div class="bars">${wk.map((w) => `<div class="bar"><span>${esc(w.label)}</span><div><i style="width:${(w.done / mx) * 100}%"></i></div><b>${P.fmt(w.done)}</b></div>`).join("")}</div>
-          <h2 style="margin-top:26px">What it caught this month</h2>
+          <h2 style="margin-top:26px">What it flagged this month</h2>
           ${types.length ? `<ul class="list">${types.map(([k, v]) => `<li><span>${esc(k)}</span><b>${P.fmt(v)}</b></li>`).join("")}</ul>` : `<p class="empty">${training ? "Nothing yet. It is still in training." : "Nothing flagged this month."}</p>`}
         </div>
         <div class="panel" style="margin-top:0"><h2>Recent activity</h2>
           ${acts.length ? `<ul class="list log">${acts.map((l) => `<li><time>${P.dayName(l.day)}${l.k ? " · Gabe" : ""}</time>${esc(l.text)}</li>`).join("")}</ul>` : `<p class="empty">No activity yet.</p>`}
         </div>
       </div>
-      ${privacy("Counts only.", `Your AI employee sends Calstead a short summary each day, like "41 ${esc(a.unit)}, 27 caught". The work itself never leaves your accounts.`)}
+      ${privacy("Counts only.", `Your AI employee sends Calstead a short summary each day, like "41 ${esc(a.unit)}, 27 flagged". The work itself never leaves your accounts.`)}
       </section>
       ${live ? `<section class="atab" data-tab="chat">${chatPanel(a)}</section><section class="atab" data-tab="did">${didPanel(a)}</section><section class="atab" data-tab="knows">${knowsPanel(a)}</section>` : ""}
       <section class="atab" data-tab="settings">${controls(a)}</section>`;
@@ -411,9 +411,23 @@
           <div class="chatlog" id="chatlog" aria-live="polite"><p class="empty">Loading the conversation…</p></div>
           <div class="ruleoffer" id="ruleoffer" hidden></div>
           <div class="chips" id="chips" hidden></div>
-          <form class="chatform" id="chatform">
-            <label class="attach" title="Attach files" aria-label="Attach files"><input type="file" id="chatfile" multiple hidden>📎</label>
-            <textarea id="chatin" rows="2" maxlength="4000" placeholder="Message ${esc(a.name)}" disabled></textarea><button id="chatsend" disabled>Send</button>
+          <form class="composer" id="chatform">
+            <textarea id="chatin" rows="1" maxlength="4000" placeholder="Message ${esc(a.name)}" aria-label="Message ${esc(a.name)}"></textarea>
+            <div class="comprow">
+              <div class="plus">
+                <button type="button" class="iconbtn" id="plusbtn" aria-label="Add files and more" aria-haspopup="menu" aria-expanded="false">+</button>
+                <div class="plusmenu" id="plusmenu" role="menu" hidden>
+                  <button type="button" role="menuitem" data-plus="files"><b>Add files or photos</b><span>PDF, Word, Excel, images, text</span></button>
+                  <button type="button" role="menuitem" data-plus="deck"><b>Make a slide deck</b><span>A themed PowerPoint you can download</span></button>
+                  <button type="button" role="menuitem" data-plus="summary"><b>Summarize today</b><span>What it handled and what needs you</span></button>
+                  <button type="button" role="menuitem" data-plus="rule"><b>Teach it a rule</b><span>Change how it handles something</span></button>
+                  <button type="button" role="menuitem" data-plus="new"><b>New conversation</b><span>Start fresh</span></button>
+                </div>
+                <input type="file" id="chatfile" multiple hidden>
+              </div>
+              <span class="comphint">Enter to send · Shift+Enter for a new line</span>
+              <button class="sendbtn" id="chatsend" aria-label="Send" disabled>↑</button>
+            </div>
           </form>
         </div>
       </div>
@@ -506,8 +520,16 @@
     const alertLine = (box, t) => box.insertAdjacentHTML("afterbegin", `<li class="err"><span>${esc(t)}</span></li>`);
     // --- chat ---
     let convos = [];
-    try { convos = (await call("/convos")).convos || []; input.disabled = send.disabled = false; setState("", "Online"); }
-    catch (err) { setState("pause", "Offline"); offline(log, "the chat"); offline($("needlist"), "waiting items"); offline($("didlist"), "its activity"); offline($("rulelist"), "its rules"); return; }
+    // If its computer is restarting, keep trying quietly instead of making the person reload.
+    for (let tries = 0; ; tries++) {
+      try { convos = (await call("/convos")).convos || []; send.disabled = false; setState("", "Online"); break; }
+      catch (err) {
+        setState("pause", tries ? "Offline · retrying" : "Offline");
+        if (!tries) { offline(log, "the chat"); offline($("needlist"), "waiting items"); offline($("didlist"), "its activity"); offline($("rulelist"), "its rules"); }
+        await new Promise((r) => setTimeout(r, 20000));
+        if (!document.body.contains(log)) return;   // they left this page
+      }
+    }
     loadNeeds(); loadDid(); loadRules();
     initChat(a, call, convos);
   }
@@ -550,12 +572,14 @@
     const fileCard = (f) => `<div class="filecard">
         ${f.previews ? `<div class="slides">${Array.from({ length: f.previews }, (_, i) => `<button type="button" class="slide" data-slide="${esc(f.id)}/${i + 1}/${f.previews}" aria-label="Slide ${i + 1}"><img data-src="/files/${esc(f.id)}/preview/${i + 1}" alt=""></button>`).join("")}</div>` : ""}
         <div class="filerow"><span class="ficon">${/\.pptx$/i.test(f.name) ? "▤" : "▢"}</span><div><b>${esc(f.name)}</b><span>${f.made ? "Made by " + esc(a.name) + " · " : ""}${size(f.size || 0)}</span></div><button type="button" class="ghost small" data-dl="${esc(f.id)}" data-name="${esc(f.name)}">Download</button></div></div>`;
+    // The blinking cursor goes at the end of the last line, not on a line of its own.
+    const withCaret = (html) => { const c = '<i class="caret"></i>'; const m = html.match(/<\/(?:p|li|h4)>(?:<\/(?:ul|ol)>)?$/); return m ? html.slice(0, m.index) + c + html.slice(m.index) : html + c; };
     const bubble = (m, i) => {
       const agent = m.role === "agent", last = i === msgs.length - 1;
       const who = agent ? a.name : m.who === user.email ? "You" : m.who;
       const body = agent ? md(m.text) : `<p>${esc(m.text)}</p>`;
       return `<div class="msg ${agent ? "them" : "me"}" data-i="${i}"><span>${esc(who)}${m.at ? " · " + esc(when(m.at)) : ""}</span>
-        ${m.text || !agent ? `<div class="bub">${body}${m.streaming && !m.status ? '<i class="caret"></i>' : ""}</div>` : ""}
+        ${m.text || !agent ? `<div class="bub">${m.streaming && !m.status ? withCaret(body) : body}</div>` : ""}
         ${m.status ? `<div class="bub status"><i class="spin"></i>${esc(m.status)}</div>` : ""}
         ${(m.files || []).map(fileCard).join("")}
         ${m.choices && m.choices.length ? `<div class="choices">${m.choices.map((c) => `<button type="button" class="ghost small" data-choice="${esc(c)}"${last && !busy ? "" : " disabled"}>${esc(c)}</button>`).join("")}</div>` : ""}
@@ -630,7 +654,7 @@
       if (busy) return;
       if (!cid) { const c = (await call("/convos", { method: "POST", body: "{}" })).convo; convos.unshift(c); cid = c.id; try { sessionStorage.setItem(skey, cid); } catch (_) {} }
       busy = true; send.disabled = true; offer(null);
-      const me = { role: "person", who: user.email, text, at: now(), files }, them = { role: "agent", text: "", streaming: true };
+      const me = { role: "person", who: user.email, text, at: now(), files }, them = { role: "agent", text: "", streaming: true, status: "Thinking…" };
       msgs.push(me, them); draw();
       try {
         const r = await call.raw(`/convos/${cid}/message`, { method: "POST", body: JSON.stringify({ text, files: files.map((f) => f.id), fileMetas: files }) });
@@ -668,10 +692,39 @@
       if (pending.some((f) => !f.id && !f.error)) return;   // still uploading
       const text = input.value.trim(), files = pending.filter((f) => f.id);
       if (!text && !files.length) return;
-      input.value = ""; pending = []; drawChips();
+      input.value = ""; input.style.height = ""; pending = []; drawChips();
       sendMsg(text, files);
     };
     input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("chatform").requestSubmit(); } };
+    const grow = () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 220) + "px"; };
+    input.oninput = grow;
+
+    // --- the + menu ---
+    const plusBtn = $("plusbtn"), menu = $("plusmenu");
+    const closeMenu = () => { menu.hidden = true; plusBtn.setAttribute("aria-expanded", "false"); };
+    plusBtn.onclick = (e) => {
+      e.stopPropagation();
+      const open = menu.hidden;
+      menu.hidden = !open; plusBtn.setAttribute("aria-expanded", String(open));
+      if (open) menu.querySelector("button").focus();
+    };
+    menu.onkeydown = (e) => {
+      const items = [...menu.querySelectorAll("button")], i = items.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+      if (e.key === "Escape") { closeMenu(); plusBtn.focus(); }
+    };
+    document.addEventListener("click", (e) => { if (!menu.hidden && !e.target.closest(".plus")) closeMenu(); });
+    const prefill = (t) => { input.value = t; grow(); input.focus(); input.setSelectionRange(t.length, t.length); };
+    menu.querySelectorAll("[data-plus]").forEach((b) => (b.onclick = () => {
+      closeMenu();
+      const k = b.dataset.plus;
+      if (k === "files") $("chatfile").click();
+      if (k === "deck") prefill("Make a short slide deck about ");
+      if (k === "summary") sendMsg("Summarize what you handled today and anything that needs me.", []);
+      if (k === "rule") prefill("From now on, ");
+      if (k === "new") newConvo();
+    }));
     drawConvos(); openConvo(cid);
   }
   $("askform").addEventListener("submit", async (e) => {
@@ -703,7 +756,7 @@
       <div class="head rep"><div><p class="note">${esc(data.client.name)} · Calstead Studios</p><h1 style="margin-top:8px">${P.monthName(month)} report</h1><p>${esc(r.headline)}</p></div>
         <button class="ghost noprint" type="button" onclick="window.print()">Save as PDF</button></div>
       <div class="kpis">
-        ${kpi(P.fmt(t.hours), "hours saved", "")}${kpi(P.fmt(t.caught), "mistakes caught", "")}
+        ${kpi(P.fmt(t.hours), "hours saved", "")}${kpi(P.fmt(t.caught), "flagged for you", "")}
         ${kpi("$" + P.fmt(t.value), "est. labor value", "")}${kpi(P.fmt(t.done), "tasks done", "")}
       </div>
       <div class="panel rep" style="margin-top:0"><h2 style="margin-top:0">By AI employee</h2>
