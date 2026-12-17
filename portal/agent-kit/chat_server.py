@@ -360,10 +360,38 @@ def strip_ev(e):
     return {"id": e["id"], "at": e["at"], "kind": e["kind"], "text": e["text"], "can_undo": bool(e.get("undo")) and not e["undone"], "undone": e["undone"]}
 
 
+def resolves(host, wait=120):
+    """Quick tunnels sometimes register but never get a public name. Ask Cloudflare's own DNS
+    (not this computer's resolver, so no failed lookup is cached) until the name exists."""
+    end = time.time() + wait
+    while time.time() < end:
+        try:
+            req = urllib.request.Request("https://cloudflare-dns.com/dns-query?type=A&name=" + host,
+                                         headers={"accept": "application/dns-json"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                if json.load(resp).get("Answer"):
+                    return True
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
+            pass
+        time.sleep(5)
+    return False
+
+
 def start_tunnel(port):
-    """Start a Cloudflare quick tunnel and tell the portal its address."""
+    """Start a Cloudflare quick tunnel and tell the portal its address once it is reachable."""
     proc = subprocess.Popen(["cloudflared", "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"],
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+    def announce(url):
+        if not resolves(url[len("https://"):]):
+            log(f"tunnel {url} never got a public name; starting a new one")
+            proc.kill()
+            return
+        try:
+            portal("set_chat_url", {"p_key": env("PORTAL_AGENT_KEY"), "p_url": url})
+            log(f"tunnel up at {url}; portal told")
+        except (urllib.error.URLError, TimeoutError) as err:
+            log(f"tunnel up at {url} but couldn't tell the portal: {err}")
 
     def watch():
         told = False
@@ -371,11 +399,7 @@ def start_tunnel(port):
             m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", line)
             if m and not told:
                 told = True
-                try:
-                    portal("set_chat_url", {"p_key": env("PORTAL_AGENT_KEY"), "p_url": m.group(0)})
-                    log(f"tunnel up at {m.group(0)}; portal told")
-                except (urllib.error.URLError, TimeoutError) as err:
-                    log(f"tunnel up at {m.group(0)} but couldn't tell the portal: {err}")
+                threading.Thread(target=announce, args=(m.group(0),), daemon=True).start()
         log("tunnel stopped")
         os._exit(1)   # let cron or the restart loop bring everything back
     threading.Thread(target=watch, daemon=True).start()
