@@ -360,9 +360,10 @@ def strip_ev(e):
     return {"id": e["id"], "at": e["at"], "kind": e["kind"], "text": e["text"], "can_undo": bool(e.get("undo")) and not e["undone"], "undone": e["undone"]}
 
 
-def resolves(host, wait=120):
-    """Quick tunnels sometimes register but never get a public name. Ask Cloudflare's own DNS
-    (not this computer's resolver, so no failed lookup is cached) until the name exists."""
+def resolves(host, wait=1800):
+    """New quick-tunnel names can take 5 to 20+ minutes to be published (cloudflare/cloudflared#1835).
+    Ask Cloudflare's own DNS over HTTPS (so no resolver caches the "not found") until the name exists.
+    Don't restart while waiting: a new tunnel gets a new name and the wait starts over."""
     end = time.time() + wait
     while time.time() < end:
         try:
@@ -373,7 +374,7 @@ def resolves(host, wait=120):
                     return True
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
             pass
-        time.sleep(5)
+        time.sleep(20)
     return False
 
 
@@ -383,8 +384,9 @@ def start_tunnel(port):
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
     def announce(url):
+        log(f"tunnel registered at {url}; waiting for its name to be published")
         if not resolves(url[len("https://"):]):
-            log(f"tunnel {url} never got a public name; starting a new one")
+            log(f"tunnel {url} still had no public name after 30 minutes; starting a new one")
             proc.kill()
             return
         try:
