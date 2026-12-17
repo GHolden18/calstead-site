@@ -278,3 +278,20 @@ button.small{padding:4px 12px;min-height:32px;font-size:.85rem}
 .plusmenu button b{font-weight:600;font-size:.92rem}.plusmenu button span{font-size:.78rem;color:var(--lilac);white-space:nowrap}
 .plusmenu button:hover,.plusmenu button:focus-visible{background:rgba(180,156,255,.12);outline:none}
 @media (max-width:640px){.comphint{visibility:hidden}.plusmenu{min-width:240px}}
+
+/* sidebar: stays put while the page scrolls, and folds to icons like Claude's */
+@media (min-width:821px){
+ aside{position:sticky;top:0;height:100svh;overflow-y:auto}
+ #app{transition:grid-template-columns .18s ease}
+ body.navmini #app{grid-template-columns:76px minmax(0,1fr)}
+ body.navmini aside{padding:18px 12px}
+ body.navmini aside .lbl,body.navmini aside .who,body.navmini aside .brandrow img{display:none}
+ body.navmini aside a{justify-content:center;padding:11px 0}
+ body.navmini .brandrow{justify-content:center}
+}
+.brandrow{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.brandrow img{margin-bottom:18px}
+.navtoggle{all:unset;box-sizing:border-box;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;cursor:pointer;color:var(--lilac);flex:none;margin-top:10px}
+.navtoggle:hover{background:rgba(180,156,255,.1)}.navtoggle:focus-visible{outline:2px solid var(--glow)}
+.ico{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:820px){.navtoggle{display:none}aside .ico{display:none}.brandrow img{margin:0}}

@@ -225,7 +225,11 @@ def content_blocks(meta):
                 {"type": "image", "source": {"type": "base64", "media_type": ctype, "data": base64.b64encode(raw).decode()}}]
     if ctype == "application/pdf" or name.lower().endswith(".pdf"):
         return [{"type": "document", "title": name, "source": {"type": "base64", "media_type": "application/pdf", "data": base64.b64encode(raw).decode()}}]
-    if name.lower().endswith((".docx", ".pptx", ".xlsx")):
+    if name.lower().endswith((".pptx", ".potx")):
+        text = _office_text(path)
+        return [{"type": "text", "text": f"<attached_file name=\"{name}\" id=\"{meta['id']}\" kind=\"PowerPoint\">\n"
+                 f"(Can be used as a deck template: pass template_file_id=\"{meta['id']}\" to make_deck.)\n{text[:40000]}\n</attached_file>"}]
+    if name.lower().endswith((".docx", ".xlsx")):
         text = _office_text(path)
     elif name.lower().endswith(TEXT_EXT) or ctype.startswith("text/"):
         text = raw.decode("utf-8", "replace")
@@ -283,7 +287,7 @@ def _as_text(m):
     """An earlier message as plain text for the model."""
     bits = [m.get("text") or ""]
     for f in m.get("files") or []:
-        bits.append(f"[{'Made' if f.get('made') else 'Attached'} file: {f['name']}]")
+        bits.append(f"[{'Made' if f.get('made') else 'Attached'} file: {f['name']}, id {f['id']}]")
     if m.get("choices"):
         bits.append("[Offered buttons: " + " / ".join(m["choices"]) + "]")
     return "\n".join(b for b in bits if b)
@@ -397,10 +401,16 @@ def run_turn(person, cid, context=""):
 
 def make_deck_file(plan, by):
     import decks
+    template = None
+    if plan.get("template_file_id"):
+        meta = file_meta(plan["template_file_id"])
+        if not meta or not meta["name"].lower().endswith((".pptx", ".potx")):
+            raise ValueError("that template isn't an attached .pptx or .potx file")
+        template = os.path.join(FILES, meta["id"], meta["name"])
     fid = _new_id()
     folder = _mkdir(os.path.join(FILES, fid))
     name = _safe_name(re.sub(r"\s+", " ", str(plan.get("title") or "Deck")).strip()[:60]) + ".pptx"
-    path, pngs = decks.build(plan, folder, name)
+    path, pngs = decks.build(plan, folder, name, template)
     meta = {"id": fid, "name": name, "size": os.path.getsize(path),
             "type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
             "by": env("AGENT_NAME", "agent"), "at": int(time.time()), "previews": len(pngs), "made": True}

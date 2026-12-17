@@ -8,6 +8,9 @@ and PNG previews (Pillow) for the portal. Both stay on this computer.
 """
 import os
 import re
+import shutil
+import tempfile
+import zipfile
 
 from PIL import Image, ImageDraw, ImageFont
 from pptx import Presentation
@@ -35,7 +38,8 @@ TOOL = {
         "Use it when they ask for slides, a deck or a presentation. Keep each slide short: a title and at most "
         "6 bullets of under 15 words. Use 4 to 12 slides unless they ask otherwise. Themes: calstead (dark purple), "
         "clean (white and blue), warm (cream, serif), forest (dark green), steel (light grey and teal). "
-        "Pass accent as a hex color to match their brand."),
+        "Pass accent as a hex color to match their brand. If the person attached a PowerPoint template (.pptx or .potx) "
+        "and wants it used, pass its file id as template_file_id: the deck then uses that template's layouts, colors and fonts."),
     "input_schema": {
         "type": "object",
         "properties": {
@@ -43,6 +47,7 @@ TOOL = {
             "subtitle": {"type": "string"},
             "theme": {"type": "string", "enum": list(THEMES)},
             "accent": {"type": "string", "description": "optional hex color like #1D4ED8"},
+            "template_file_id": {"type": "string", "description": "optional: id of an attached .pptx or .potx to use as the template"},
             "slides": {"type": "array", "items": {"type": "object", "properties": {
                 "layout": {"type": "string", "enum": list(LAYOUTS)},
                 "title": {"type": "string"},
@@ -271,6 +276,206 @@ def _png(shapes, path, scale=1.0):
     img.save(path)
 
 
+# ---------- the client's own template ----------
+_NS = {"a": "http://schemas.openxmlformats.org/drawingml/2006/main"}
+
+
+def _open_template(path):
+    """python-pptx opens .pptx; a .potx only differs in one content type, so copy and relabel it."""
+    if not path.lower().endswith(".potx"):
+        return Presentation(path)
+    tmp = tempfile.NamedTemporaryFile(suffix=".pptx", delete=False)
+    tmp.close()
+    with zipfile.ZipFile(path) as zin, zipfile.ZipFile(tmp.name, "w", zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            data = zin.read(item.filename)
+            if item.filename == "[Content_Types].xml":
+                data = data.replace(b"presentationml.template.main+xml", b"presentationml.presentation.main+xml")
+            zout.writestr(item, data)
+    try:
+        return Presentation(tmp.name)
+    finally:
+        os.unlink(tmp.name)
+
+
+def template_theme(path):
+    """Colors and font from the template's theme, so the previews look like the real thing."""
+    from lxml import etree
+    t = dict(THEMES["clean"])
+    try:
+        with zipfile.ZipFile(path) as z:
+            name = next(n for n in sorted(z.namelist()) if re.fullmatch(r"ppt/theme/theme\d+\.xml", n))
+            root = etree.fromstring(z.read(name))
+    except (StopIteration, zipfile.BadZipFile, etree.XMLSyntaxError, KeyError):
+        return t
+
+    def color(tag):
+        el = root.find(f".//a:clrScheme/a:{tag}", _NS)
+        if el is None:
+            return None
+        c = el.find("a:srgbClr", _NS)
+        if c is not None:
+            return "#" + c.get("val")
+        c = el.find("a:sysClr", _NS)
+        return "#" + c.get("lastClr") if c is not None and c.get("lastClr") else None
+
+    t["text"] = color("dk1") or t["text"]
+    t["bg"] = color("lt1") or t["bg"]
+    t["accent"] = color("accent1") or t["accent"]
+    t["muted"] = color("dk2") or t["muted"]
+    t["panel"] = color("lt2") or t["panel"]
+    font_el = root.find(".//a:majorFont/a:latin", _NS)
+    t["serif"] = bool(font_el is not None and re.search(r"georgia|times|garamond|serif|cambria|baskerville", font_el.get("typeface", ""), re.I))
+    return t
+
+
+_TITLE_TYPES = ("TITLE", "CENTER_TITLE")
+_BODY_TYPES = ("BODY", "SUBTITLE", "OBJECT")
+
+
+def _ph_type(ph):
+    return str(ph.placeholder_format.type).split(".")[-1].split(" ")[0]
+
+
+def _parts(container):
+    """(title placeholder, body placeholders in reading order) of a layout or slide."""
+    phs = list(container.placeholders)
+    title = next((p for p in phs if _ph_type(p) in _TITLE_TYPES), None)
+    bodies = [p for p in phs if _ph_type(p) in _BODY_TYPES]
+    bodies.sort(key=lambda p: ((p.left or 0) // 914400, p.top or 0))   # column by column, top to bottom
+    return title, bodies
+
+
+def _pick_layouts(prs):
+    """Find the template's layouts by name first, then by what placeholders they have."""
+    lays = []
+    for lay in prs.slide_layouts:
+        t, bodies = _parts(lay)
+        lays.append((lay, lay.name.lower(), t is not None, len(bodies)))
+
+    def find(name_re, test):
+        for lay, name, has_t, nb in lays:
+            if has_t and re.search(name_re, name) and test(nb):
+                return lay
+        for lay, name, has_t, nb in lays:
+            if has_t and test(nb) and not re.search(r"image|picture|closing|end", name):
+                return lay
+        return None
+    body = find(r"content|text|bullet", lambda nb: nb == 1)
+    title = find(r"title slide|cover|^.*\btitle$", lambda nb: nb >= 1) or body
+    pick = {
+        "title": title,
+        "bullets": body,
+        "two_column": find(r"two|comparison|column", lambda nb: nb >= 2) or body,
+        "section": find(r"section|divider", lambda nb: nb >= 0) or title,
+        "only": find(r"title only", lambda nb: nb == 0) or body,
+    }
+    if not pick["bullets"]:
+        raise ValueError("that template has no layout with a title and a text box")
+    return pick
+
+
+def _fill(ph, lines):
+    tf = ph.text_frame
+    tf.clear()
+    for i, line in enumerate(lines):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        p.text = line
+
+
+def _pptx_from_template(plan, template, path):
+    prs = _open_template(template)
+    # Drop any example slides the template came with; keep its layouts.
+    ids = prs.slides._sldIdLst
+    for sid in list(ids):
+        prs.part.drop_rel(sid.rId)
+        ids.remove(sid)
+    t = template_theme(template)
+    lays = _pick_layouts(prs)
+    W_, H_ = prs.slide_width, prs.slide_height
+    for sp in plan["slides"]:
+        kind = sp.get("layout") if sp.get("layout") in LAYOUTS else "bullets"
+        lay = lays[{"big_number": "only", "quote": "only"}.get(kind, kind)]
+        s = prs.slides.add_slide(lay)
+        title_ph, bodies = _parts(s)
+        if title_ph is not None and kind != "quote":
+            title_ph.text = str(sp.get("title") or "")[:140]
+        if kind in ("title", "section"):
+            if bodies and sp.get("caption"):
+                bodies[-1].text = str(sp["caption"])[:200]
+        elif kind == "two_column":
+            cols = [(str(sp.get(x + "_title") or ""), _clip(sp.get(x), 6, 140)) for x in ("left", "right")]
+            if len(bodies) >= 4:   # heading box and text box per column
+                for (head, items), (hb, bb) in zip(cols, ((bodies[0], bodies[1]), (bodies[2], bodies[3]))):
+                    hb.text = head
+                    _fill(bb, items)
+            else:
+                for (head, items), ph in zip(cols, bodies[:2]):
+                    _fill(ph, ([head] if head else []) + items)
+        elif kind == "big_number":
+            box = s.shapes.add_textbox(int(W_ * 0.08), int(H_ * 0.32), int(W_ * 0.84), int(H_ * 0.5))
+            tf = box.text_frame
+            tf.word_wrap = True
+            r = tf.paragraphs[0].add_run()
+            r.text = str(sp.get("number") or "")[:16]
+            r.font.size = Pt(96)
+            r.font.bold = True
+            r.font.color.rgb = _rgb(t["accent"])
+            if sp.get("caption"):
+                r2 = tf.add_paragraph().add_run()
+                r2.text = str(sp["caption"])[:220]
+                r2.font.size = Pt(22)
+        elif kind == "quote":
+            if title_ph is not None:
+                title_ph.text = str(sp.get("title") or "")[:140]
+            box = s.shapes.add_textbox(int(W_ * 0.1), int(H_ * 0.3), int(W_ * 0.8), int(H_ * 0.5))
+            tf = box.text_frame
+            tf.word_wrap = True
+            r = tf.paragraphs[0].add_run()
+            r.text = "“" + str(sp.get("quote") or "")[:400] + "”"
+            r.font.size = Pt(30)
+            if sp.get("by"):
+                r2 = tf.add_paragraph().add_run()
+                r2.text = "— " + str(sp["by"])[:100]
+                r2.font.size = Pt(18)
+        elif bodies:
+            _fill(bodies[0], _clip(sp.get("bullets")))
+        for ph in list(s.placeholders):   # empty boxes would show "Click to add text"
+            if _ph_type(ph) != "SLIDE_NUMBER" and ph.has_text_frame and not ph.text_frame.text.strip():
+                ph._element.getparent().remove(ph._element)
+        if sp.get("notes"):
+            s.notes_slide.notes_text_frame.text = str(sp["notes"])[:3000]
+    prs.save(path)
+    return t
+
+
+def _office_previews(pptx_path, folder, n):
+    """Real previews of a template deck, when LibreOffice and pdftoppm are installed. Else []."""
+    import subprocess
+    if not (shutil.which("soffice") and shutil.which("pdftoppm")):
+        return []
+    work = tempfile.mkdtemp(dir=folder)
+    try:
+        subprocess.run(["soffice", "--headless", "-env:UserInstallation=file://" + work + "/profile",
+                        "--convert-to", "pdf", "--outdir", work, pptx_path], capture_output=True, timeout=120, check=True)
+        pdf = os.path.join(work, os.path.splitext(os.path.basename(pptx_path))[0] + ".pdf")
+        subprocess.run(["pdftoppm", "-png", "-scale-to-x", "960", "-scale-to-y", "-1", pdf, os.path.join(work, "pg")],
+                       capture_output=True, timeout=120, check=True)
+        pages = sorted((f for f in os.listdir(work) if f.startswith("pg") and f.endswith(".png")), key=lambda f: int(re.sub(r"\D", "", f)))
+        if len(pages) != n:
+            return []
+        out = []
+        for i, f in enumerate(pages):
+            dest = os.path.join(folder, f"slide-{i + 1}.png")
+            shutil.move(os.path.join(work, f), dest)
+            out.append(dest)
+        return out
+    except (subprocess.SubprocessError, OSError):
+        return []
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def clean_plan(plan):
     slides = [s for s in (plan.get("slides") or []) if isinstance(s, dict)][:30]
     if not slides:
@@ -280,16 +485,25 @@ def clean_plan(plan):
     return {**plan, "slides": slides}
 
 
-def build(plan, folder, name):
-    """Write <name>.pptx and slide-N.png previews into folder. Returns (pptx_path, [png paths])."""
+def build(plan, folder, name, template=None):
+    """Write <name>.pptx and slide-N.png previews into folder. Returns (pptx_path, [png paths]).
+    With a template (.pptx/.potx path) the file uses its layouts; previews use its colors."""
     plan = clean_plan(plan)
-    t = theme_for(plan)
-    n = len(plan["slides"])
-    shapes = [layout(s, t, i + 1, n) for i, s in enumerate(plan["slides"])]
     os.makedirs(folder, mode=0o700, exist_ok=True)
     pptx_path = os.path.join(folder, name)
-    _pptx(plan, shapes, pptx_path)
-    pngs = []
+    n = len(plan["slides"])
+    if template:
+        t = _pptx_from_template(plan, template, pptx_path)
+        shapes = [layout(s, t, i + 1, n) for i, s in enumerate(plan["slides"])]
+    else:
+        t = theme_for(plan)
+        shapes = [layout(s, t, i + 1, n) for i, s in enumerate(plan["slides"])]
+        _pptx(plan, shapes, pptx_path)
+    pngs = _office_previews(pptx_path, folder, n) if template else []
+    if pngs:
+        for p in [pptx_path] + pngs:
+            os.chmod(p, 0o600)
+        return pptx_path, pngs
     for i, sh in enumerate(shapes):
         p = os.path.join(folder, f"slide-{i + 1}.png")
         _png(sh, p, 0.75)

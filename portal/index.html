@@ -39,13 +39,13 @@
 </section>
 
 <div id="app">
-  <aside>
-    <img src="/assets/calstead.svg" alt="Calstead Studios">
-    <a href="#overview" data-v="overview">Overview</a>
-    <a href="#reports" data-v="reports">Reports</a>
-    <a href="#billing" data-v="billing">Billing</a>
-    <a href="#account" data-v="account">Account</a>
-    <a href="/portal/admin/" id="adminlink" hidden>Admin</a>
+  <aside id="sidenav">
+    <div class="brandrow"><img src="/assets/calstead.svg" alt="Calstead Studios"><button type="button" class="navtoggle" id="navtoggle" aria-label="Collapse sidebar" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></button></div>
+    <a href="#overview" data-v="overview" title="Overview"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="lbl">Overview</span></a>
+    <a href="#reports" data-v="reports" title="Reports"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l5 5v13H6zM14 3v6h6M9 13h8M9 17h6"/></svg><span class="lbl">Reports</span></a>
+    <a href="#billing" data-v="billing" title="Billing"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 10h18M7 15h4"/></svg><span class="lbl">Billing</span></a>
+    <a href="#account" data-v="account" title="Account"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span class="lbl">Account</span></a>
+    <a href="/portal/admin/" id="adminlink" title="Admin" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><span class="lbl">Admin</span></a>
     <div class="who">
       <div class="switch" id="switchwrap" hidden><label for="switch" style="margin:0 0 6px">Viewing</label><select id="switch"></select></div>
       <b id="whoclient"></b><span id="whoname"></span><br>
@@ -85,5 +85,12 @@
 <script src="/portal/config.js"></script>
 <script src="/portal/data.js"></script>
 <script src="/portal/app.js"></script>
+<script>
+(function () {
+  const t = document.getElementById("navtoggle"), set = (on) => { document.body.classList.toggle("navmini", on); t.setAttribute("aria-pressed", String(on)); t.setAttribute("aria-label", on ? "Expand sidebar" : "Collapse sidebar"); };
+  try { set(localStorage.getItem("portal.navmini") === "1"); } catch (_) {}
+  t.onclick = () => { const on = !document.body.classList.contains("navmini"); set(on); try { localStorage.setItem("portal.navmini", on ? "1" : "0"); } catch (_) {} };
+})();
+</script>
 </body>
 </html>

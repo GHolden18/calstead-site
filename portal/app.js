@@ -99,7 +99,7 @@
       ${waiting.length ? `<div class="waiting">${waiting.map((a) => `<a href="#agent-${esc(a.id)}/needs"><b>${P.fmt(a.waiting_count)}</b><span>${a.waiting_count === 1 ? "item needs" : "items need"} you from ${esc(a.name)}</span><i>Review →</i></a>`).join("")}</div>` : ""}
       <div class="kpis">
         ${kpi(P.fmt(t.hours), "hours saved", "Last month: " + P.fmt(l.hours))}
-        ${kpi(P.fmt(t.caught), "flagged for you", "Things that needed a person · last month: " + P.fmt(l.caught))}
+        ${kpi(P.fmt(t.caught), "flagged for you", "Last month: " + P.fmt(l.caught))}
         ${kpi("$" + P.fmt(t.value), "est. labor value", "at $" + P.fmt(data.client.hourly_value) + " an hour")}
         ${kpi(data.agents.length, data.agents.length === 1 ? "AI employee" : "AI employees", training ? training + " in training" : "")}
       </div>
@@ -425,13 +425,13 @@
                 </div>
                 <input type="file" id="chatfile" multiple hidden>
               </div>
-              <span class="comphint">Enter to send · Shift+Enter for a new line</span>
+              <span class="comphint"></span>
               <button class="sendbtn" id="chatsend" aria-label="Send" disabled>↑</button>
             </div>
           </form>
         </div>
       </div>
-      <p class="note" style="margin-top:10px">Ask it for a slide deck, attach a file for it to read, or correct it and it offers to save a rule. ${ownNote(a)}</p></div>`;
+      </div>`;
   }
   function didPanel(a) {
     return `<div class="panel noprint" id="did"><h2>What it did</h2><ul class="list log" id="didlist"><li><span>Loading…</span></li></ul><p class="note" style="margin-top:10px">Last 7 days. Undo puts a label back the way it was.</p></div>`;
