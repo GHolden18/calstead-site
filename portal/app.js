@@ -241,11 +241,22 @@
   const when = (t) => (t ? new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
   const now = () => Math.floor(Date.now() / 1000);
   function demoAgent(a) {
+    const DECK = { id: "demodeck0001", name: "December inbox review.pptx", size: 38211, type: "application/vnd.openxmlformats-officedocument.presentationml.presentation", previews: 5, made: true };
     const d = (window.__demoAgent = window.__demoAgent || {
-      history: [
-        { role: "person", who: "dana@ridgelinefab.example", text: "Anything important in the sales inbox this morning?", at: now() - 3600 },
-        { role: "agent", who: a.name, text: "Two things. An RFQ from Northfield Ag was buried in a reply thread, so I labelled it as a new RFQ. And a supplier invoice went to Marco instead of accounts. Both are flagged in your inbox.", at: now() - 3560 },
+      convos: [
+        { id: "c00000000001", title: "Anything important this morning?", updated: now() - 3560 },
+        { id: "c00000000002", title: "December review deck", updated: now() - 86400 },
       ],
+      msgs: {
+        c00000000001: [
+          { id: "m1", role: "person", who: "dana@ridgelinefab.example", text: "Anything important in the sales inbox this morning?", at: now() - 3600 },
+          { id: "m2", role: "agent", who: a.name, text: "Two things:\n\n- An **RFQ from Northfield Ag** was buried in a reply thread, so I labelled it as a new RFQ.\n- A supplier invoice went to Marco instead of accounts.\n\nBoth are flagged in your inbox.", at: now() - 3560 },
+        ],
+        c00000000002: [
+          { id: "m3", role: "person", who: "dana@ridgelinefab.example", text: "Make a short deck on what you did in December for Monday's meeting. Use our blue.", at: now() - 86500 },
+          { id: "m4", role: "agent", who: a.name, text: "Here's a 5-slide deck in the **clean** theme with your blue. It covers hours saved, what I caught, and two ideas for January.", at: now() - 86400, files: [DECK] },
+        ],
+      },
       needs: [
         { id: "n1", at: now() - 1500, kind: "draft_reply", title: "Reply to Tom Becker: Quote for 40 brackets?", body: "Hi Tom,\n\nThanks for sending the drawing. We can quote the 40 brackets this week. Could you confirm the finish you need, powder coat or bare?\n\nGabe", context: "Hi, can you quote 40 of the attached brackets in A36? We need them by the end of January. Thanks, Tom", status: "waiting" },
         { id: "n2", at: now() - 5400, kind: "draft_reply", title: "Reply to Sara Lin: Invoice 1182 question", body: "Hi Sara,\n\nGood catch. I'll check invoice 1182 against the PO and get back to you by tomorrow.\n\nGabe", context: "The total on invoice 1182 doesn't match our PO. Can you take a look?", status: "waiting" },
@@ -262,20 +273,19 @@
       ],
     });
     const id = () => Math.random().toString(16).slice(2, 14);
-    return async (path, opt = {}) => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const fake = async (path, opt = {}) => {
       const body = opt.body ? JSON.parse(opt.body) : {};
       let m;
-      if (path === "/history") return { messages: d.history };
+      if (path === "/convos" && !opt.method) return { convos: [...d.convos].sort((p, q) => q.updated - p.updated) };
+      if (path === "/convos") { const c = { id: id(), title: "", updated: now() }; d.convos.push(c); d.msgs[c.id] = []; return { convo: c }; }
+      if ((m = path.match(/^\/convos\/(\w+)$/))) return { convo: d.convos.find((c) => c.id === m[1]), messages: [...(d.msgs[m[1]] || [])] };
+      if ((m = path.match(/^\/convos\/(\w+)\/delete$/))) { d.convos = d.convos.filter((c) => c.id !== m[1]); return { ok: true }; }
+      if ((m = path.match(/^\/convos\/(\w+)\/rename$/))) { d.convos.find((c) => c.id === m[1]).title = body.title; return { ok: true }; }
+      if (path === "/files") { const f = { id: id(), name: body.name, size: Math.round(body.data.length * 0.75), type: body.type, previews: 0, made: false }; return { file: f }; }
       if (path === "/needs") return { items: d.needs.filter((i) => i.status === "waiting") };
       if (path === "/activity") return { items: d.activity };
       if (path === "/rules" && !opt.method) return { rules: d.rules };
-      if (path === "/message") {
-        d.history.push({ role: "person", who: user.email, text: body.text, at: now() });
-        const rule = /don'?t|never|always|from now on|instead/i.test(body.text) ? body.text.replace(/^(please\s+)?/i, "").replace(/\.?$/, ".") : null;
-        const reply = rule ? "Understood. I'll handle it that way from now on once you save it as a rule." : "In this demo I can't really answer, but in the real portal I'd reply here from my own computer.";
-        d.history.push({ role: "agent", who: a.name, text: reply, at: now() });
-        return { reply, rule };
-      }
       if ((m = path.match(/^\/needs\/(\w+)$/))) {
         const it = d.needs.find((i) => i.id === m[1]); it.status = body.action === "skip" ? "skipped" : "approved";
         d.activity.unshift({ id: id(), at: now(), kind: it.status, text: `${body.action === "skip" ? "Skipped" : "Approved"}: ${it.title} (${user.email})${body.action === "skip" ? "" : ". Saved to your Gmail Drafts."}`, can_undo: false });
@@ -287,27 +297,104 @@
       if ((m = path.match(/^\/rules\/(\w+)$/))) { const r = d.rules.find((x) => x.id === m[1]); r.text = body.text; return { rule: r }; }
       throw new Error("not found");
     };
+    // A pretend reply, streamed the way the real one is.
+    async function* demoTurn(cid, body) {
+      const c = d.convos.find((x) => x.id === cid);
+      d.msgs[cid].push({ id: id(), role: "person", who: user.email, text: body.text, at: now(), files: body.fileMetas });
+      if (!c.title) c.title = body.text.slice(0, 60);
+      const t = body.text;
+      const deck = /deck|slides|presentation|powerpoint/i.test(t);
+      const choose = /which|choose|pick|option/i.test(t);
+      const rule = /don'?t|never|always|from now on|instead/i.test(t) ? t.replace(/^(please\s+)?/i, "").replace(/\.?$/, ".") : null;
+      const reply = deck ? "Sure. I'll make that a short deck in your theme.\n\nThere you go: **5 slides**. Tap a slide to see it bigger, or download the file to edit it in PowerPoint."
+        : choose ? "Happy to. Which inbox should I go through first?"
+        : rule ? "Understood. I'll handle it that way from now on once you save it as a rule."
+        : "In this demo I can't really answer, but in the real portal I reply here from my own computer, with **formatting**, files and slide decks.";
+      const msg = { id: id(), role: "agent", who: a.name, text: reply, at: now() };
+      const [first, rest] = deck ? reply.split("\n\n") : [reply, ""];
+      for (const w of first.split(/(?<= )/)) { await sleep(35); yield { t: "text", d: w }; }
+      if (deck) {
+        yield { t: "status", d: "Making the slides…" }; await sleep(900);
+        msg.files = [DECK]; yield { t: "file", file: DECK };
+        yield { t: "text", d: "\n\n" };
+        for (const w of rest.split(/(?<= )/)) { await sleep(35); yield { t: "text", d: w }; }
+      }
+      if (choose) { msg.choices = ["Sales", "Support", "Both"]; yield { t: "choices", choices: msg.choices }; }
+      if (rule) yield { t: "rule", rule };
+      d.msgs[cid].push(msg); c.updated = now();
+      yield { t: "done", message: msg, rule };
+    }
+    fake.raw = async (path, opt = {}) => {
+      let m;
+      if ((m = path.match(/^\/convos\/(\w+)\/message$/))) {
+        const gen = demoTurn(m[1], JSON.parse(opt.body)), enc = new TextEncoder();
+        return new Response(new ReadableStream({ async pull(ctl) { const n = await gen.next(); if (n.done) ctl.close(); else ctl.enqueue(enc.encode("data: " + JSON.stringify(n.value) + "\n\n")); } }),
+          { headers: { "Content-Type": "text/event-stream" } });
+      }
+      if ((m = path.match(/^\/files\/demodeck0001(?:\/preview\/(\d+))?$/))) return fetch(m[1] ? `demo/slide-${m[1]}.png` : "demo/deck.pptx");
+      return new Response(JSON.stringify(await fake(path, opt)), { headers: { "Content-Type": "application/json" } });
+    };
+    return fake;
   }
   function agentLink(a) {
-    if (api.demoChat) return demoAgent(a);
-    const key = "portal.chat." + a.id, base = a.chat_url.replace(/\/$/, "");
-    return async (path, opt = {}) => {
+    // ?demo&agent=http://localhost:PORT on localhost tests the page against a real agent helper.
+    const testAgent = api.demoChat && location.hostname === "localhost" && new URLSearchParams(location.search).get("agent");
+    if (api.demoChat && !testAgent) return demoAgent(a);
+    const key = "portal.chat." + a.id, base = (testAgent || a.chat_url).replace(/\/$/, "");
+    const raw = async (path, opt = {}) => {
       let tok = null; try { tok = sessionStorage.getItem(key); } catch (_) {}
       const go = (t) => fetch(base + path, { ...opt, headers: { "Content-Type": "application/json", ...(t ? { Authorization: "Bearer " + t } : {}) } });
       let r = tok ? await go(tok) : null;
       if (!r || r.status === 401) {
-        const ticket = await api.chatTicket(a.id);
+        const ticket = testAgent ? "cct_test" : await api.chatTicket(a.id);
         const s = await fetch(base + "/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ticket }) });
         const sj = await s.json().catch(() => ({}));
         if (!s.ok) throw new Error(sj.error || "Couldn't sign in to your AI employee.");
         try { sessionStorage.setItem(key, sj.session); } catch (_) {}
         r = await go(sj.session);
       }
+      return r;
+    };
+    const call = async (path, opt = {}) => {
+      const r = await raw(path, opt);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "Something went wrong.");
       return j;
     };
+    call.raw = raw;
+    return call;
   }
+
+  // Safe Markdown for agent replies: escape everything first, then add a few tags back.
+  function md(src) {
+    const inline = (t) => t
+      .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
+      .replace(/(^|[\s(])[*_]([^*_\n]+)[*_](?=[\s.,;:!?)]|$)/g, "$1<i>$2</i>")
+      .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    const lines = esc(src || "").split("\n"), out = [];
+    let list = null, para = [], code = null;
+    const flush = () => { if (para.length) out.push("<p>" + inline(para.join("<br>")) + "</p>"); para = []; if (list) { out.push(`</${list}>`); list = null; } };
+    for (const line of lines) {
+      if (code !== null) { if (/^```/.test(line)) { out.push("<pre><code>" + code.join("\n") + "</code></pre>"); code = null; } else code.push(line); continue; }
+      if (/^```/.test(line)) { flush(); code = []; continue; }
+      let m;
+      if ((m = line.match(/^#{1,4}\s+(.*)/))) { flush(); out.push("<h4>" + inline(m[1]) + "</h4>"); continue; }
+      if ((m = line.match(/^\s*(?:[-*•]|(\d+)[.)])\s+(.*)/))) {
+        const kind = m[1] ? "ol" : "ul";
+        if (para.length) { out.push("<p>" + inline(para.join("<br>")) + "</p>"); para = []; }
+        if (list !== kind) { if (list) out.push(`</${list}>`); out.push(`<${kind}>`); list = kind; }
+        out.push("<li>" + inline(m[2]) + "</li>"); continue;
+      }
+      if (!line.trim()) { flush(); continue; }
+      if (list) { out.push(`</${list}>`); list = null; }
+      para.push(line);
+    }
+    if (code !== null) out.push("<pre><code>" + code.join("\n") + "</code></pre>");
+    flush();
+    return out.join("");
+  }
+  const size = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
 
   const ownNote = (a) => `Kept on ${esc(a.name)}'s own computer and shared with your team. Calstead doesn't store it.`;
   function needsPanel(a) {
@@ -315,11 +402,22 @@
       <div id="needlist"><p class="empty">Checking…</p></div><p class="note" style="margin-top:10px">Nothing here happens until you approve it. ${ownNote(a)}</p></div>`;
   }
   function chatPanel(a) {
-    return `<div class="panel noprint" id="chat"><div class="chathead"><h2>Chat with ${esc(a.name)}</h2><span class="pill" id="chatstate"><i></i>Connecting…</span></div>
-      <div class="chatlog" id="chatlog" aria-live="polite"><p class="empty">Loading the conversation…</p></div>
-      <div class="ruleoffer" id="ruleoffer" hidden></div>
-      <form class="chatform" id="chatform"><textarea id="chatin" rows="2" maxlength="4000" placeholder="Message ${esc(a.name)}" disabled></textarea><button id="chatsend" disabled>Send</button></form>
-      <p class="note" style="margin-top:10px">Correct it here, like “don't label Fastenal as a newsletter”, and it offers to save that as a rule. ${ownNote(a)}</p></div>`;
+    return `<div class="panel noprint chat2" id="chat">
+      <div class="chathead"><h2>Chat with ${esc(a.name)}</h2><span class="pill" id="chatstate"><i></i>Connecting…</span></div>
+      <div class="chatgrid">
+        <aside class="convos" aria-label="Conversations"><button type="button" class="ghost small" id="newconvo">+ New conversation</button><ul id="convolist"></ul></aside>
+        <div class="chatmain">
+          <div class="convobar"><select id="convosel" aria-label="Conversation"></select><button type="button" class="ghost small" id="newconvo2">+ New</button></div>
+          <div class="chatlog" id="chatlog" aria-live="polite"><p class="empty">Loading the conversation…</p></div>
+          <div class="ruleoffer" id="ruleoffer" hidden></div>
+          <div class="chips" id="chips" hidden></div>
+          <form class="chatform" id="chatform">
+            <label class="attach" title="Attach files" aria-label="Attach files"><input type="file" id="chatfile" multiple hidden>📎</label>
+            <textarea id="chatin" rows="2" maxlength="4000" placeholder="Message ${esc(a.name)}" disabled></textarea><button id="chatsend" disabled>Send</button>
+          </form>
+        </div>
+      </div>
+      <p class="note" style="margin-top:10px">Ask it for a slide deck, attach a file for it to read, or correct it and it offers to save a rule. ${ownNote(a)}</p></div>`;
   }
   function didPanel(a) {
     return `<div class="panel noprint" id="did"><h2>What it did</h2><ul class="list log" id="didlist"><li><span>Loading…</span></li></ul><p class="note" style="margin-top:10px">Last 7 days. Undo puts a label back the way it was.</p></div>`;
@@ -335,12 +433,6 @@
     const state = $("chatstate"), log = $("chatlog"), input = $("chatin"), send = $("chatsend");
     const setState = (cls, t) => { state.className = "pill " + cls; state.innerHTML = `<i></i>${esc(t)}`; };
     const offline = (el, what) => { el.innerHTML = `<p class="empty">${esc(a.name)} isn't reachable right now, so ${what} can't load. Its computer may be off or restarting.</p>`; };
-    let msgs = [];
-    const drawChat = () => {
-      log.innerHTML = msgs.length ? msgs.map((m) => `<div class="msg ${m.role === "agent" ? "them" : "me"}"><span>${esc(m.role === "agent" ? a.name : m.who === user.email ? "You" : m.who)}${m.at ? " · " + esc(when(m.at)) : ""}</span><p>${esc(m.text)}</p></div>`).join("")
-        : `<p class="empty">No messages yet. Say hello.</p>`;
-      log.scrollTop = log.scrollHeight;
-    };
     // --- Needs you ---
     async function loadNeeds() {
       const box = $("needlist");
@@ -413,32 +505,175 @@
     };
     const alertLine = (box, t) => box.insertAdjacentHTML("afterbegin", `<li class="err"><span>${esc(t)}</span></li>`);
     // --- chat ---
-    try { msgs = (await call("/history")).messages || []; drawChat(); input.disabled = send.disabled = false; setState("", "Online"); }
+    let convos = [];
+    try { convos = (await call("/convos")).convos || []; input.disabled = send.disabled = false; setState("", "Online"); }
     catch (err) { setState("pause", "Offline"); offline(log, "the chat"); offline($("needlist"), "waiting items"); offline($("didlist"), "its activity"); offline($("rulelist"), "its rules"); return; }
     loadNeeds(); loadDid(); loadRules();
+    initChat(a, call, convos);
+  }
+
+  // The chat: conversations, streamed replies, files in and out, slide previews and buttons.
+  const blobs = new Map();   // file id (+ slide) -> object URL, so redraws don't refetch
+  async function blobURL(call, path) {
+    if (!blobs.has(path)) blobs.set(path, call.raw(path).then((r) => { if (!r.ok) throw new Error("missing"); return r.blob(); }).then((b) => URL.createObjectURL(b)));
+    return blobs.get(path);
+  }
+  function slideBox() {
+    let dlg = $("slidebox");
+    if (!dlg) {
+      document.body.insertAdjacentHTML("beforeend", `<dialog id="slidebox" class="slidebox"><img alt=""><div class="slidenav"><button type="button" class="ghost small" data-s="-1">← Previous</button><span></span><button type="button" class="ghost small" data-s="1">Next →</button><button type="button" class="small" data-close>Close</button></div></dialog>`);
+      dlg = $("slidebox");
+      dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+    }
+    return dlg;
+  }
+  function initChat(a, call, convos) {
+    const log = $("chatlog"), input = $("chatin"), send = $("chatsend"), skey = "portal.convo." + a.id;
+    let cid = null, msgs = [], pending = [], busy = false;
+    try { cid = sessionStorage.getItem(skey); } catch (_) {}
+    if (!convos.some((c) => c.id === cid)) cid = convos[0] ? convos[0].id : null;
+
     const offer = (rule) => {
       const o = $("ruleoffer");
       if (!rule) { o.hidden = true; return; }
       o.hidden = false;
       o.innerHTML = `<p><b>Save this as a rule?</b> ${esc(rule)}</p><div class="needbtns"><button type="button" id="rulesave">Save rule</button><button type="button" class="ghost" id="ruleno">No thanks</button></div>`;
-      $("rulesave").onclick = async () => { try { await call("/rules", { method: "POST", body: JSON.stringify({ text: rule }) }); o.innerHTML = `<p class="ok" style="margin:0">Saved. It's in What it knows.</p>`; loadRules(); } catch (err) { o.innerHTML = `<p class="err">${esc(err.message)}</p>`; } };
+      $("rulesave").onclick = async () => { try { await call("/rules", { method: "POST", body: JSON.stringify({ text: rule }) }); o.innerHTML = `<p class="ok" style="margin:0">Saved. It's in What it knows.</p>`; } catch (err) { o.innerHTML = `<p class="err">${esc(err.message)}</p>`; } };
       $("ruleno").onclick = () => (o.hidden = true);
     };
-    $("chatform").onsubmit = async (e) => {
-      e.preventDefault();
-      const text = input.value.trim(); if (!text) return;
-      input.value = ""; send.disabled = true; offer(null);
-      msgs.push({ role: "person", who: user.email, text, at: now() }, { role: "agent", text: "…" }); drawChat();
+    const drawConvos = () => {
+      const title = (c) => c.title || "New conversation";
+      $("convolist").innerHTML = convos.map((c) => `<li><button type="button" data-convo="${esc(c.id)}" aria-current="${c.id === cid}"><b>${esc(title(c))}</b><span>${esc(when(c.updated))}</span></button></li>`).join("") || `<li class="note">No conversations yet.</li>`;
+      $("convosel").innerHTML = convos.map((c) => `<option value="${esc(c.id)}"${c.id === cid ? " selected" : ""}>${esc(title(c))}</option>`).join("") || `<option>New conversation</option>`;
+      $("convolist").querySelectorAll("[data-convo]").forEach((b) => (b.onclick = () => openConvo(b.dataset.convo)));
+    };
+    const fileCard = (f) => `<div class="filecard">
+        ${f.previews ? `<div class="slides">${Array.from({ length: f.previews }, (_, i) => `<button type="button" class="slide" data-slide="${esc(f.id)}/${i + 1}/${f.previews}" aria-label="Slide ${i + 1}"><img data-src="/files/${esc(f.id)}/preview/${i + 1}" alt=""></button>`).join("")}</div>` : ""}
+        <div class="filerow"><span class="ficon">${/\.pptx$/i.test(f.name) ? "▤" : "▢"}</span><div><b>${esc(f.name)}</b><span>${f.made ? "Made by " + esc(a.name) + " · " : ""}${size(f.size || 0)}</span></div><button type="button" class="ghost small" data-dl="${esc(f.id)}" data-name="${esc(f.name)}">Download</button></div></div>`;
+    const bubble = (m, i) => {
+      const agent = m.role === "agent", last = i === msgs.length - 1;
+      const who = agent ? a.name : m.who === user.email ? "You" : m.who;
+      const body = agent ? md(m.text) : `<p>${esc(m.text)}</p>`;
+      return `<div class="msg ${agent ? "them" : "me"}" data-i="${i}"><span>${esc(who)}${m.at ? " · " + esc(when(m.at)) : ""}</span>
+        ${m.text || !agent ? `<div class="bub">${body}${m.streaming && !m.status ? '<i class="caret"></i>' : ""}</div>` : ""}
+        ${m.status ? `<div class="bub status"><i class="spin"></i>${esc(m.status)}</div>` : ""}
+        ${(m.files || []).map(fileCard).join("")}
+        ${m.choices && m.choices.length ? `<div class="choices">${m.choices.map((c) => `<button type="button" class="ghost small" data-choice="${esc(c)}"${last && !busy ? "" : " disabled"}>${esc(c)}</button>`).join("")}</div>` : ""}
+      </div>`;
+    };
+    const wire = (root) => {
+      root.querySelectorAll("img[data-src]").forEach((img) => blobURL(call, img.dataset.src).then((u) => (img.src = u)).catch(() => img.classList.add("broken")));
+      root.querySelectorAll("[data-dl]").forEach((b) => (b.onclick = async () => {
+        b.disabled = true;
+        try { const u = await blobURL(call, "/files/" + b.dataset.dl); const l = document.createElement("a"); l.href = u; l.download = b.dataset.name; document.body.appendChild(l); l.click(); l.remove(); }
+        catch (_) { b.textContent = "Couldn't download"; }
+        b.disabled = false;
+      }));
+      root.querySelectorAll("[data-slide]").forEach((b) => (b.onclick = () => showSlide(...b.dataset.slide.split("/"))));
+      root.querySelectorAll("[data-choice]").forEach((b) => (b.onclick = () => sendMsg(b.dataset.choice, [])));
+    };
+    const showSlide = (fid, n, total) => {
+      const dlg = slideBox(); n = Number(n); total = Number(total);
+      const go = (k) => { n = Math.min(total, Math.max(1, k)); dlg.querySelector("span").textContent = `Slide ${n} of ${total}`; blobURL(call, `/files/${fid}/preview/${n}`).then((u) => (dlg.querySelector("img").src = u)); };
+      dlg.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => go(n + Number(b.dataset.s))));
+      dlg.onkeydown = (e) => { if (e.key === "ArrowRight") go(n + 1); if (e.key === "ArrowLeft") go(n - 1); };
+      go(n); if (!dlg.open) dlg.showModal();
+    };
+    const draw = () => {
+      log.innerHTML = msgs.length ? msgs.map(bubble).join("") : `<p class="empty">Ask ${esc(a.name)} anything about its work, or ask it for a slide deck.</p>`;
+      wire(log); log.scrollTop = log.scrollHeight;
+    };
+    const redrawLast = () => {   // while streaming, only the last bubble changes
+      const el = log.querySelector(`[data-i="${msgs.length - 1}"]`);
+      if (!el) return draw();
+      const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+      el.outerHTML = bubble(msgs[msgs.length - 1], msgs.length - 1);
+      wire(log.querySelector(`[data-i="${msgs.length - 1}"]`));
+      if (nearBottom) log.scrollTop = log.scrollHeight;
+    };
+    async function openConvo(id) {
+      cid = id; try { sessionStorage.setItem(skey, id); } catch (_) {}
+      offer(null); drawConvos();
+      if (!id) { msgs = []; draw(); return; }
+      log.innerHTML = `<p class="empty">Loading…</p>`;
+      try { msgs = (await call("/convos/" + id)).messages || []; draw(); }
+      catch (err) { log.innerHTML = `<p class="err">${esc(err.message)}</p>`; }
+    }
+    const newConvo = async () => { if (busy) return; const c = (await call("/convos", { method: "POST", body: "{}" })).convo; convos.unshift(c); await openConvo(c.id); input.focus(); };
+    $("newconvo").onclick = $("newconvo2").onclick = newConvo;
+    $("convosel").onchange = (e) => openConvo(e.target.value);
+
+    // --- attachments ---
+    const drawChips = () => {
+      $("chips").hidden = !pending.length;
+      $("chips").innerHTML = pending.map((f, i) => `<span class="chip${f.error ? " bad" : ""}">${esc(f.name)} <em>${f.error ? esc(f.error) : f.id ? size(f.size) : "uploading…"}</em><button type="button" aria-label="Remove" data-rm="${i}">×</button></span>`).join("");
+      $("chips").querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => { pending.splice(Number(b.dataset.rm), 1); drawChips(); }));
+    };
+    const upload = async (file) => {
+      const item = { name: file.name, size: file.size };
+      pending.push(item); drawChips();
+      if (file.size > 10 * 1048576) { item.error = "over 10 MB"; return drawChips(); }
       try {
-        const r = await call("/message", { method: "POST", body: JSON.stringify({ text }) });
-        msgs[msgs.length - 1] = { role: "agent", text: r.reply, at: now() };
-        offer(r.rule);
-      } catch (err) { msgs[msgs.length - 1] = { role: "agent", text: "Not sent: " + err.message }; }
-      drawChat(); send.disabled = false; input.focus();
+        const data = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = bad; r.readAsDataURL(file); });
+        Object.assign(item, (await call("/files", { method: "POST", body: JSON.stringify({ name: file.name, type: file.type, data }) })).file);
+      } catch (err) { item.error = err.message || "couldn't upload"; }
+      drawChips();
+    };
+    $("chatfile").onchange = (e) => { [...e.target.files].slice(0, 5 - pending.length).forEach(upload); e.target.value = ""; };
+    const panel = $("chat");
+    panel.ondragover = (e) => { e.preventDefault(); panel.classList.add("drop"); };
+    panel.ondragleave = () => panel.classList.remove("drop");
+    panel.ondrop = (e) => { e.preventDefault(); panel.classList.remove("drop"); [...e.dataTransfer.files].slice(0, 5 - pending.length).forEach(upload); };
+
+    // --- sending, with the reply streamed in ---
+    async function sendMsg(text, files) {
+      if (busy) return;
+      if (!cid) { const c = (await call("/convos", { method: "POST", body: "{}" })).convo; convos.unshift(c); cid = c.id; try { sessionStorage.setItem(skey, cid); } catch (_) {} }
+      busy = true; send.disabled = true; offer(null);
+      const me = { role: "person", who: user.email, text, at: now(), files }, them = { role: "agent", text: "", streaming: true };
+      msgs.push(me, them); draw();
+      try {
+        const r = await call.raw(`/convos/${cid}/message`, { method: "POST", body: JSON.stringify({ text, files: files.map((f) => f.id), fileMetas: files }) });
+        if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || "Something went wrong."); }
+        const reader = r.body.getReader(), dec = new TextDecoder();
+        let buf = "", frame = 0;
+        const paint = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; redrawLast(); }); };
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let cut;
+          while ((cut = buf.indexOf("\n\n")) >= 0) {
+            const chunk = buf.slice(0, cut); buf = buf.slice(cut + 2);
+            if (!chunk.startsWith("data:")) continue;
+            const ev = JSON.parse(chunk.slice(5));
+            if (ev.t === "text") { them.text += ev.d; them.status = ""; }
+            else if (ev.t === "status") them.status = ev.d;
+            else if (ev.t === "file") { them.status = ""; (them.files = them.files || []).push(ev.file); }
+            else if (ev.t === "choices") them.choices = ev.choices;
+            else if (ev.t === "rule") offer(ev.rule);
+            else if (ev.t === "error") { them.text = "Not sent: " + ev.error; }
+            else if (ev.t === "done") { Object.assign(them, ev.message, { streaming: false, status: "" }); }
+            paint();
+          }
+        }
+        if (them.streaming) { them.streaming = false; if (!them.text && !them.files) them.text = "The reply was cut off. Try again."; }
+      } catch (err) { them.streaming = false; them.status = ""; them.text = "Not sent: " + err.message; }
+      busy = false; send.disabled = false; draw(); input.focus();
+      const c = convos.find((x) => x.id === cid);
+      if (c) { c.updated = now(); if (!c.title) c.title = text.slice(0, 60); convos.sort((p, q) => q.updated - p.updated); drawConvos(); }
+    }
+    $("chatform").onsubmit = (e) => {
+      e.preventDefault();
+      if (pending.some((f) => !f.id && !f.error)) return;   // still uploading
+      const text = input.value.trim(), files = pending.filter((f) => f.id);
+      if (!text && !files.length) return;
+      input.value = ""; pending = []; drawChips();
+      sendMsg(text, files);
     };
     input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("chatform").requestSubmit(); } };
+    drawConvos(); openConvo(cid);
   }
-
   $("askform").addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
