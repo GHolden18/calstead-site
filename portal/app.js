@@ -151,9 +151,11 @@
           ${acts.length ? `<ul class="list log">${acts.map((l) => `<li><time>${P.dayName(l.day)}${l.k ? " · Gabe" : ""}</time>${esc(l.text)}</li>`).join("")}</ul>` : `<p class="empty">No activity yet.</p>`}
         </div>
       </div>
+      ${a.chat_url ? chatPanel(a) : ""}
       ${controls(a)}
       ${privacy("Counts only.", `Your AI employee sends Calstead a short summary each day, like "41 ${esc(a.unit)}, 27 caught". The work itself never leaves your accounts.`)}`;
     wireControls(a);
+    if (a.chat_url) openChat(a);
     $("askbtn").onclick = () => { $("askerr").hidden = true; $("askbody").value = ""; $("ask").dataset.agent = a.id; $("ask").showModal(); };
   }
 
@@ -214,6 +216,66 @@
         } finally { el.disabled = false; }
       };
     });
+  }
+
+  // ---------- chat: straight to the agent's own computer; Calstead stores nothing ----------
+  function chatPanel(a) {
+    return `<div class="panel noprint" id="chat"><div class="chathead"><h2>Chat with ${esc(a.name)}</h2><span class="pill" id="chatstate"><i></i>Connecting…</span></div>
+      <div class="chatlog" id="chatlog" aria-live="polite"><p class="empty">Loading the conversation…</p></div>
+      <form class="chatform" id="chatform"><textarea id="chatin" rows="2" maxlength="4000" placeholder="Message ${esc(a.name)}" disabled></textarea><button id="chatsend" disabled>Send</button></form>
+      <p class="note" style="margin-top:10px">Messages go straight to ${esc(a.name)} on its own computer and are kept there, shared with your team. Calstead doesn't store them.</p></div>`;
+  }
+  const DEMO_CHAT = [
+    { role: "person", who: "dana@ridgelinefab.example", text: "Anything important in the sales inbox this morning?" },
+    { role: "agent", who: "The inbox sorter", text: "Two things. An RFQ from Northfield Ag was buried in a reply thread, so I labelled it as a new RFQ. And a supplier invoice went to Marco instead of accounts. Both are flagged in your inbox." },
+  ];
+  async function openChat(a) {
+    const log = $("chatlog"), state = $("chatstate"), input = $("chatin"), send = $("chatsend");
+    const setState = (cls, t) => { state.className = "pill " + cls; state.innerHTML = `<i></i>${esc(t)}`; };
+    const when = (t) => (t ? new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
+    const draw = (msgs) => {
+      log.innerHTML = msgs.length ? msgs.map((m) => `<div class="msg ${m.role === "agent" ? "them" : "me"}"><span>${esc(m.role === "agent" ? a.name : m.who === user.email ? "You" : m.who)}${m.at ? " · " + esc(when(m.at)) : ""}</span><p>${esc(m.text)}</p></div>`).join("")
+        : `<p class="empty">No messages yet. Say hello.</p>`;
+      log.scrollTop = log.scrollHeight;
+    };
+    let msgs = [];
+    const key = "portal.chat." + a.id;
+    const base = a.chat_url.replace(/\/$/, "");
+    const call = async (path, opt = {}) => {
+      let tok = null; try { tok = sessionStorage.getItem(key); } catch (_) {}
+      const go = (t) => fetch(base + path, { ...opt, headers: { "Content-Type": "application/json", ...(t ? { Authorization: "Bearer " + t } : {}) } });
+      let r = tok ? await go(tok) : null;
+      if (!r || r.status === 401) {
+        const ticket = await api.chatTicket(a.id);
+        const s = await fetch(base + "/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ticket }) });
+        const sj = await s.json().catch(() => ({}));
+        if (!s.ok) throw new Error(sj.error || "Couldn't sign in to the chat.");
+        try { sessionStorage.setItem(key, sj.session); } catch (_) {}
+        r = await go(sj.session);
+      }
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "Something went wrong.");
+      return j;
+    };
+    const ready = () => { input.disabled = send.disabled = false; setState("", "Online"); };
+    if (api.demoChat) { msgs = DEMO_CHAT.map((m, i) => ({ ...m, at: Math.floor(Date.now() / 1000) - 3600 + i * 40 })); draw(msgs); ready(); }
+    else {
+      try { msgs = (await call("/history")).messages || []; draw(msgs); ready(); }
+      catch (err) { setState("pause", "Offline"); log.innerHTML = `<p class="empty">${esc(a.name)} isn't reachable right now. Its computer may be off or restarting. Try again in a few minutes.</p>`; return; }
+    }
+    $("chatform").onsubmit = async (e) => {
+      e.preventDefault();
+      const text = input.value.trim(); if (!text) return;
+      input.value = ""; send.disabled = true;
+      msgs.push({ role: "person", who: user.email, text, at: Math.floor(Date.now() / 1000) });
+      msgs.push({ role: "agent", text: "…" }); draw(msgs);
+      try {
+        const r = api.demoChat ? { reply: "In this demo I can't really answer, but in the real portal I would reply here from my own computer." } : await call("/message", { method: "POST", body: JSON.stringify({ text }) });
+        msgs[msgs.length - 1] = { role: "agent", text: r.reply, at: Math.floor(Date.now() / 1000) };
+      } catch (err) { msgs.pop(); msgs.push({ role: "agent", text: "Not sent: " + err.message }); }
+      draw(msgs); send.disabled = false; input.focus();
+    };
+    input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("chatform").requestSubmit(); } };
   }
 
   $("askform").addEventListener("submit", async (e) => {

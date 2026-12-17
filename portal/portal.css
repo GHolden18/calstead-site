@@ -156,3 +156,18 @@ textarea{min-height:120px;resize:vertical}
 .switch-ctl input:checked+i::after{transform:translateX(22px);background:#fff}
 .switch-ctl input:focus-visible+i{outline:2px solid var(--glow);outline-offset:2px}
 @media (max-width:640px){.ctl.pause-row{flex-wrap:wrap}.ctl.pause-row button{width:100%;justify-content:center;text-align:center}.ctl select{min-width:7.5rem}}
+
+/* chat */
+.chathead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.chathead h2{margin:0}
+.chatlog{display:flex;flex-direction:column;gap:10px;max-height:420px;min-height:160px;overflow-y:auto;padding:4px 2px}
+.msg{max-width:80%;display:flex;flex-direction:column;gap:4px}
+.msg span{font-size:.8rem;color:var(--lilac)}
+.msg p{padding:10px 14px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.them{align-self:flex-start}.msg.them p{background:var(--card);border:1px solid var(--line);border-top-left-radius:4px}
+.msg.me{align-self:flex-end;text-align:right}.msg.me p{background:var(--plum);color:#fff;border-top-right-radius:4px;text-align:left}
+.chatform{display:flex;gap:10px;margin-top:14px;align-items:flex-end}
+.chatform textarea{flex:1;resize:vertical;min-height:52px}
+.chatform button{flex:none}
+@media (max-width:640px){.msg{max-width:92%}}
+.pill i{flex:none}.chathead .pill{flex:none}
