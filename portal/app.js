@@ -89,7 +89,7 @@
     const latest = data.reports.find((r) => r.published);
     const cards = data.agents.map((a) => {
       const x = tot(m, a.id);
-      return `<a class="agent" href="#agent-${esc(a.id)}">${pill(a.status)}<h3>${esc(a.name)}</h3><p>${esc(a.job)}</p><span class="where">${esc(a.runs_on)}</span>
+      return `<a class="agent" href="#agent-${esc(a.id)}"><div class="tilehead">${pill(a.status)}${a.waiting_count ? `<span class="tag due">${P.fmt(a.waiting_count)} need${a.waiting_count === 1 ? "s" : ""} you</span>` : ""}</div><h3>${esc(a.name)}</h3><p>${esc(a.job)}</p><span class="where">${esc(a.runs_on)}</span>
         <div class="row3"><div><b>${P.fmt(x.hours)}</b><span>hours saved</span></div><div><b>${P.fmt(x.caught)}</b><span>caught</span></div><div><b>${P.fmt(x.done)}</b><span>${esc(a.unit)}</span></div></div></a>`;
     }).join("");
     $("v-overview").innerHTML = `
@@ -135,6 +135,7 @@
     $("v-agent").innerHTML = `<a class="back" href="#overview">← All AI employees</a>
       <div class="head"><div>${pill(a.status)}<h1 style="margin-top:14px">${esc(a.name)}</h1><p>${esc(a.job)}</p><p class="where" style="margin-top:6px">${esc(a.runs_on)}</p></div>
         <button class="ghost noprint" type="button" id="askbtn">Ask for a change</button></div>
+      ${a.chat_url ? needsPanel(a) : ""}
       <div class="kpis">
         ${kpi(P.fmt(x.hours), "hours saved", "this month")}
         ${kpi(P.fmt(x.caught), "mistakes caught", "this month")}
@@ -151,11 +152,11 @@
           ${acts.length ? `<ul class="list log">${acts.map((l) => `<li><time>${P.dayName(l.day)}${l.k ? " · Gabe" : ""}</time>${esc(l.text)}</li>`).join("")}</ul>` : `<p class="empty">No activity yet.</p>`}
         </div>
       </div>
-      ${a.chat_url ? chatPanel(a) : ""}
+      ${a.chat_url ? chatPanel(a) + workPanels(a) : ""}
       ${controls(a)}
       ${privacy("Counts only.", `Your AI employee sends Calstead a short summary each day, like "41 ${esc(a.unit)}, 27 caught". The work itself never leaves your accounts.`)}`;
     wireControls(a);
-    if (a.chat_url) openChat(a);
+    if (a.chat_url) openAgent(a);
     $("askbtn").onclick = () => { $("askerr").hidden = true; $("askbody").value = ""; $("ask").dataset.agent = a.id; $("ask").showModal(); };
   }
 
@@ -218,30 +219,62 @@
     });
   }
 
-  // ---------- chat: straight to the agent's own computer; Calstead stores nothing ----------
-  function chatPanel(a) {
-    return `<div class="panel noprint" id="chat"><div class="chathead"><h2>Chat with ${esc(a.name)}</h2><span class="pill" id="chatstate"><i></i>Connecting…</span></div>
-      <div class="chatlog" id="chatlog" aria-live="polite"><p class="empty">Loading the conversation…</p></div>
-      <form class="chatform" id="chatform"><textarea id="chatin" rows="2" maxlength="4000" placeholder="Message ${esc(a.name)}" disabled></textarea><button id="chatsend" disabled>Send</button></form>
-      <p class="note" style="margin-top:10px">Messages go straight to ${esc(a.name)} on its own computer and are kept there, shared with your team. Calstead doesn't store them.</p></div>`;
-  }
-  const DEMO_CHAT = [
-    { role: "person", who: "dana@ridgelinefab.example", text: "Anything important in the sales inbox this morning?" },
-    { role: "agent", who: "The inbox sorter", text: "Two things. An RFQ from Northfield Ag was buried in a reply thread, so I labelled it as a new RFQ. And a supplier invoice went to Marco instead of accounts. Both are flagged in your inbox." },
-  ];
-  async function openChat(a) {
-    const log = $("chatlog"), state = $("chatstate"), input = $("chatin"), send = $("chatsend");
-    const setState = (cls, t) => { state.className = "pill " + cls; state.innerHTML = `<i></i>${esc(t)}`; };
-    const when = (t) => (t ? new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
-    const draw = (msgs) => {
-      log.innerHTML = msgs.length ? msgs.map((m) => `<div class="msg ${m.role === "agent" ? "them" : "me"}"><span>${esc(m.role === "agent" ? a.name : m.who === user.email ? "You" : m.who)}${m.at ? " · " + esc(when(m.at)) : ""}</span><p>${esc(m.text)}</p></div>`).join("")
-        : `<p class="empty">No messages yet. Say hello.</p>`;
-      log.scrollTop = log.scrollHeight;
+  // ---------- the agent's own computer: chat, Needs you, What it did, What it knows ----------
+  // Everything here is read live from the agent's computer through its tunnel. Calstead stores none of it.
+  const when = (t) => (t ? new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
+  const now = () => Math.floor(Date.now() / 1000);
+  function demoAgent(a) {
+    const d = (window.__demoAgent = window.__demoAgent || {
+      history: [
+        { role: "person", who: "dana@ridgelinefab.example", text: "Anything important in the sales inbox this morning?", at: now() - 3600 },
+        { role: "agent", who: a.name, text: "Two things. An RFQ from Northfield Ag was buried in a reply thread, so I labelled it as a new RFQ. And a supplier invoice went to Marco instead of accounts. Both are flagged in your inbox.", at: now() - 3560 },
+      ],
+      needs: [
+        { id: "n1", at: now() - 1500, kind: "draft_reply", title: "Reply to Tom Becker: Quote for 40 brackets?", body: "Hi Tom,\n\nThanks for sending the drawing. We can quote the 40 brackets this week. Could you confirm the finish you need, powder coat or bare?\n\nGabe", context: "Hi, can you quote 40 of the attached brackets in A36? We need them by the end of January. Thanks, Tom", status: "waiting" },
+        { id: "n2", at: now() - 5400, kind: "draft_reply", title: "Reply to Sara Lin: Invoice 1182 question", body: "Hi Sara,\n\nGood catch. I'll check invoice 1182 against the PO and get back to you by tomorrow.\n\nGabe", context: "The total on invoice 1182 doesn't match our PO. Can you take a look?", status: "waiting" },
+      ],
+      activity: [
+        { id: "e1", at: now() - 900, kind: "labelled", text: "Labelled “Quote for 40 brackets?” from Tom Becker as Needs reply", can_undo: true },
+        { id: "e2", at: now() - 1300, kind: "labelled", text: "Labelled “December specials” from Fastenal as Newsletters", can_undo: true },
+        { id: "e3", at: now() - 2000, kind: "labelled", text: "Labelled “Your order has shipped” from McMaster-Carr as Money", can_undo: true },
+        { id: "e4", at: now() - 7200, kind: "approved", text: "Approved: Reply to Northfield Ag (dana@ridgelinefab.example). Saved to your Gmail Drafts.", can_undo: false },
+      ],
+      rules: [
+        { id: "r1", text: "Emails from Northfield Ag are always client or lead, even when they look like newsletters.", by: "dana@ridgelinefab.example", at: now() - 86400 * 3 },
+        { id: "r2", text: "Never draft replies to job applicants.", by: "dana@ridgelinefab.example", at: now() - 86400 * 9 },
+      ],
+    });
+    const id = () => Math.random().toString(16).slice(2, 14);
+    return async (path, opt = {}) => {
+      const body = opt.body ? JSON.parse(opt.body) : {};
+      let m;
+      if (path === "/history") return { messages: d.history };
+      if (path === "/needs") return { items: d.needs.filter((i) => i.status === "waiting") };
+      if (path === "/activity") return { items: d.activity };
+      if (path === "/rules" && !opt.method) return { rules: d.rules };
+      if (path === "/message") {
+        d.history.push({ role: "person", who: user.email, text: body.text, at: now() });
+        const rule = /don'?t|never|always|from now on|instead/i.test(body.text) ? body.text.replace(/^(please\s+)?/i, "").replace(/\.?$/, ".") : null;
+        const reply = rule ? "Understood. I'll handle it that way from now on once you save it as a rule." : "In this demo I can't really answer, but in the real portal I'd reply here from my own computer.";
+        d.history.push({ role: "agent", who: a.name, text: reply, at: now() });
+        return { reply, rule };
+      }
+      if ((m = path.match(/^\/needs\/(\w+)$/))) {
+        const it = d.needs.find((i) => i.id === m[1]); it.status = body.action === "skip" ? "skipped" : "approved";
+        d.activity.unshift({ id: id(), at: now(), kind: it.status, text: `${body.action === "skip" ? "Skipped" : "Approved"}: ${it.title} (${user.email})${body.action === "skip" ? "" : ". Saved to your Gmail Drafts."}`, can_undo: false });
+        return { ok: true, note: body.action === "skip" ? "Skipped." : "Saved to your Gmail Drafts. Open it there to send." };
+      }
+      if ((m = path.match(/^\/activity\/(\w+)\/undo$/))) { const e = d.activity.find((x) => x.id === m[1]); e.undone = true; e.can_undo = false; return { ok: true, note: "Removed the label." }; }
+      if (path === "/rules") { const r = { id: id(), text: body.text, by: user.email, at: now() }; d.rules.push(r); return { rule: r }; }
+      if ((m = path.match(/^\/rules\/(\w+)\/delete$/))) { d.rules = d.rules.filter((r) => r.id !== m[1]); return { ok: true }; }
+      if ((m = path.match(/^\/rules\/(\w+)$/))) { const r = d.rules.find((x) => x.id === m[1]); r.text = body.text; return { rule: r }; }
+      throw new Error("not found");
     };
-    let msgs = [];
-    const key = "portal.chat." + a.id;
-    const base = a.chat_url.replace(/\/$/, "");
-    const call = async (path, opt = {}) => {
+  }
+  function agentLink(a) {
+    if (api.demoChat) return demoAgent(a);
+    const key = "portal.chat." + a.id, base = a.chat_url.replace(/\/$/, "");
+    return async (path, opt = {}) => {
       let tok = null; try { tok = sessionStorage.getItem(key); } catch (_) {}
       const go = (t) => fetch(base + path, { ...opt, headers: { "Content-Type": "application/json", ...(t ? { Authorization: "Bearer " + t } : {}) } });
       let r = tok ? await go(tok) : null;
@@ -249,7 +282,7 @@
         const ticket = await api.chatTicket(a.id);
         const s = await fetch(base + "/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ticket }) });
         const sj = await s.json().catch(() => ({}));
-        if (!s.ok) throw new Error(sj.error || "Couldn't sign in to the chat.");
+        if (!s.ok) throw new Error(sj.error || "Couldn't sign in to your AI employee.");
         try { sessionStorage.setItem(key, sj.session); } catch (_) {}
         r = await go(sj.session);
       }
@@ -257,23 +290,131 @@
       if (!r.ok) throw new Error(j.error || "Something went wrong.");
       return j;
     };
-    const ready = () => { input.disabled = send.disabled = false; setState("", "Online"); };
-    if (api.demoChat) { msgs = DEMO_CHAT.map((m, i) => ({ ...m, at: Math.floor(Date.now() / 1000) - 3600 + i * 40 })); draw(msgs); ready(); }
-    else {
-      try { msgs = (await call("/history")).messages || []; draw(msgs); ready(); }
-      catch (err) { setState("pause", "Offline"); log.innerHTML = `<p class="empty">${esc(a.name)} isn't reachable right now. Its computer may be off or restarting. Try again in a few minutes.</p>`; return; }
+  }
+
+  const ownNote = (a) => `Kept on ${esc(a.name)}'s own computer and shared with your team. Calstead doesn't store it.`;
+  function needsPanel(a) {
+    return `<div class="panel noprint needs" id="needs"><div class="chathead"><h2>Needs you</h2><span class="tag due" id="needcount" hidden></span></div>
+      <div id="needlist"><p class="empty">Checking…</p></div><p class="note" style="margin-top:10px">Nothing here happens until you approve it. ${ownNote(a)}</p></div>`;
+  }
+  function chatPanel(a) {
+    return `<div class="panel noprint" id="chat"><div class="chathead"><h2>Chat with ${esc(a.name)}</h2><span class="pill" id="chatstate"><i></i>Connecting…</span></div>
+      <div class="chatlog" id="chatlog" aria-live="polite"><p class="empty">Loading the conversation…</p></div>
+      <div class="ruleoffer" id="ruleoffer" hidden></div>
+      <form class="chatform" id="chatform"><textarea id="chatin" rows="2" maxlength="4000" placeholder="Message ${esc(a.name)}" disabled></textarea><button id="chatsend" disabled>Send</button></form>
+      <p class="note" style="margin-top:10px">Correct it here, like “don't label Fastenal as a newsletter”, and it offers to save that as a rule. ${ownNote(a)}</p></div>`;
+  }
+  function workPanels(a) {
+    return `<div class="grid2">
+      <div class="panel noprint" style="margin-top:0" id="did"><h2>What it did</h2><ul class="list log" id="didlist"><li><span>Loading…</span></li></ul><p class="note" style="margin-top:10px">Last 7 days. Undo puts a label back the way it was.</p></div>
+      <div class="panel noprint" style="margin-top:0" id="knows"><h2>What it knows</h2><ul class="list rules" id="rulelist"><li><span>Loading…</span></li></ul>
+        <form class="chatform" id="ruleform"><input id="rulein" maxlength="500" placeholder="Teach it a rule, like “Always flag emails from the bank”"><button class="ghost">Add</button></form>
+        <p class="note" style="margin-top:10px">It follows these on every run. Every change is kept, so a rule can be put back.</p></div></div>`;
+  }
+
+  async function openAgent(a) {
+    const call = agentLink(a);
+    const state = $("chatstate"), log = $("chatlog"), input = $("chatin"), send = $("chatsend");
+    const setState = (cls, t) => { state.className = "pill " + cls; state.innerHTML = `<i></i>${esc(t)}`; };
+    const offline = (el, what) => { el.innerHTML = `<p class="empty">${esc(a.name)} isn't reachable right now, so ${what} can't load. Its computer may be off or restarting.</p>`; };
+    let msgs = [];
+    const drawChat = () => {
+      log.innerHTML = msgs.length ? msgs.map((m) => `<div class="msg ${m.role === "agent" ? "them" : "me"}"><span>${esc(m.role === "agent" ? a.name : m.who === user.email ? "You" : m.who)}${m.at ? " · " + esc(when(m.at)) : ""}</span><p>${esc(m.text)}</p></div>`).join("")
+        : `<p class="empty">No messages yet. Say hello.</p>`;
+      log.scrollTop = log.scrollHeight;
+    };
+    // --- Needs you ---
+    async function loadNeeds() {
+      const box = $("needlist");
+      let items;
+      try { items = (await call("/needs")).items || []; } catch (_) { offline(box, "waiting items"); return; }
+      $("needcount").hidden = !items.length; $("needcount").textContent = items.length + " waiting";
+      box.innerHTML = items.length ? items.map((i) => `<div class="need" data-need="${esc(i.id)}">
+          <div class="needtop"><b>${esc(i.title)}</b><time>${esc(when(i.at))}</time></div>
+          ${i.context ? `<details><summary>Their email</summary><p>${esc(i.context)}</p></details>` : ""}
+          <label class="note" for="nb-${esc(i.id)}">Draft reply (edit before approving if you like)</label>
+          <textarea id="nb-${esc(i.id)}" rows="5">${esc(i.body)}</textarea>
+          <div class="needbtns"><button type="button" data-approve>Approve</button><button type="button" class="ghost" data-skip>Skip</button><span class="note" data-msg></span></div></div>`).join("")
+        : `<p class="empty">Nothing waiting. It will ask here before doing anything that needs a person.</p>`;
+      box.querySelectorAll(".need").forEach((el) => {
+        const id = el.dataset.need, msg = el.querySelector("[data-msg]");
+        const act = async (action) => {
+          el.querySelectorAll("button").forEach((b) => (b.disabled = true));
+          try {
+            const r = await call("/needs/" + id, { method: "POST", body: JSON.stringify({ action, body: el.querySelector("textarea").value }) });
+            el.classList.add("done"); el.innerHTML = `<p class="ok" style="margin:0">${esc(r.note || "Done.")}</p>`;
+            loadDid();
+            const left = box.querySelectorAll(".need:not(.done)").length;
+            $("needcount").hidden = !left; $("needcount").textContent = left + " waiting";
+          } catch (err) { msg.textContent = err.message; msg.className = "err"; el.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
+        };
+        el.querySelector("[data-approve]").onclick = () => act("approve");
+        el.querySelector("[data-skip]").onclick = () => act("skip");
+      });
     }
+    // --- What it did ---
+    async function loadDid() {
+      const box = $("didlist");
+      let items;
+      try { items = (await call("/activity")).items || []; } catch (_) { offline(box, "its activity"); return; }
+      box.innerHTML = items.length ? items.slice(0, 40).map((e) => `<li><time>${esc(when(e.at))}${e.undone ? " · undone" : ""}</time><span class="${e.undone ? "struck" : ""}">${esc(e.text)}</span>${e.can_undo ? `<button type="button" class="ghost small" data-undo="${esc(e.id)}">Undo</button>` : ""}</li>`).join("")
+        : `<li><span>Nothing yet this week.</span></li>`;
+      box.querySelectorAll("[data-undo]").forEach((b) => (b.onclick = async () => {
+        b.disabled = true;
+        try { await call(`/activity/${b.dataset.undo}/undo`, { method: "POST", body: "{}" }); loadDid(); }
+        catch (err) { b.disabled = false; b.textContent = "Couldn't undo"; b.title = err.message; }
+      }));
+    }
+    // --- What it knows ---
+    async function loadRules() {
+      const box = $("rulelist");
+      let rules;
+      try { rules = (await call("/rules")).rules || []; } catch (_) { offline(box, "its rules"); return; }
+      box.innerHTML = rules.length ? rules.map((r) => `<li data-rule="${esc(r.id)}"><span class="ruletext">${esc(r.text)}</span><span class="rulebtns"><button type="button" class="ghost small" data-edit>Edit</button><button type="button" class="ghost small" data-del>Delete</button></span></li>`).join("")
+        : `<li><span>No rules yet. Teach it one below, or correct it in the chat.</span></li>`;
+      box.querySelectorAll("[data-rule]").forEach((li) => {
+        const id = li.dataset.rule;
+        li.querySelector("[data-del]").onclick = async (e) => {
+          if (e.target.dataset.sure !== "1") { e.target.dataset.sure = "1"; e.target.textContent = "Sure?"; return; }
+          await call(`/rules/${id}/delete`, { method: "POST", body: "{}" }); loadRules();
+        };
+        li.querySelector("[data-edit]").onclick = () => {
+          const t = li.querySelector(".ruletext").textContent;
+          li.innerHTML = `<form class="chatform" style="margin:0;width:100%"><input maxlength="500" value="${esc(t)}"><button>Save</button></form>`;
+          const f = li.querySelector("form"); f.querySelector("input").focus();
+          f.onsubmit = async (ev) => { ev.preventDefault(); await call(`/rules/${id}`, { method: "POST", body: JSON.stringify({ text: f.querySelector("input").value }) }); loadRules(); };
+        };
+      });
+    }
+    $("ruleform").onsubmit = async (e) => {
+      e.preventDefault(); const t = $("rulein").value.trim(); if (!t) return;
+      try { await call("/rules", { method: "POST", body: JSON.stringify({ text: t }) }); $("rulein").value = ""; loadRules(); }
+      catch (err) { $("rulein").value = t; alertLine($("rulelist"), err.message); }
+    };
+    const alertLine = (box, t) => box.insertAdjacentHTML("afterbegin", `<li class="err"><span>${esc(t)}</span></li>`);
+    // --- chat ---
+    try { msgs = (await call("/history")).messages || []; drawChat(); input.disabled = send.disabled = false; setState("", "Online"); }
+    catch (err) { setState("pause", "Offline"); offline(log, "the chat"); offline($("needlist"), "waiting items"); offline($("didlist"), "its activity"); offline($("rulelist"), "its rules"); return; }
+    loadNeeds(); loadDid(); loadRules();
+    const offer = (rule) => {
+      const o = $("ruleoffer");
+      if (!rule) { o.hidden = true; return; }
+      o.hidden = false;
+      o.innerHTML = `<p><b>Save this as a rule?</b> ${esc(rule)}</p><div class="needbtns"><button type="button" id="rulesave">Save rule</button><button type="button" class="ghost" id="ruleno">No thanks</button></div>`;
+      $("rulesave").onclick = async () => { try { await call("/rules", { method: "POST", body: JSON.stringify({ text: rule }) }); o.innerHTML = `<p class="ok" style="margin:0">Saved. It's in What it knows.</p>`; loadRules(); } catch (err) { o.innerHTML = `<p class="err">${esc(err.message)}</p>`; } };
+      $("ruleno").onclick = () => (o.hidden = true);
+    };
     $("chatform").onsubmit = async (e) => {
       e.preventDefault();
       const text = input.value.trim(); if (!text) return;
-      input.value = ""; send.disabled = true;
-      msgs.push({ role: "person", who: user.email, text, at: Math.floor(Date.now() / 1000) });
-      msgs.push({ role: "agent", text: "…" }); draw(msgs);
+      input.value = ""; send.disabled = true; offer(null);
+      msgs.push({ role: "person", who: user.email, text, at: now() }, { role: "agent", text: "…" }); drawChat();
       try {
-        const r = api.demoChat ? { reply: "In this demo I can't really answer, but in the real portal I would reply here from my own computer." } : await call("/message", { method: "POST", body: JSON.stringify({ text }) });
-        msgs[msgs.length - 1] = { role: "agent", text: r.reply, at: Math.floor(Date.now() / 1000) };
-      } catch (err) { msgs.pop(); msgs.push({ role: "agent", text: "Not sent: " + err.message }); }
-      draw(msgs); send.disabled = false; input.focus();
+        const r = await call("/message", { method: "POST", body: JSON.stringify({ text }) });
+        msgs[msgs.length - 1] = { role: "agent", text: r.reply, at: now() };
+        offer(r.rule);
+      } catch (err) { msgs[msgs.length - 1] = { role: "agent", text: "Not sent: " + err.message }; }
+      drawChat(); send.disabled = false; input.focus();
     };
     input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("chatform").requestSubmit(); } };
   }

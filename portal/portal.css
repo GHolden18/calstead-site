@@ -171,3 +171,25 @@ textarea{min-height:120px;resize:vertical}
 .chatform button{flex:none}
 @media (max-width:640px){.msg{max-width:92%}}
 .pill i{flex:none}.chathead .pill{flex:none}
+
+/* needs you, what it did, what it knows */
+.tilehead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.needs{border-color:rgba(255,194,122,.45)}
+.need{border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px;display:flex;flex-direction:column;gap:10px;background:var(--dusk)}
+.need.done{padding:12px 16px}
+.needtop{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.needtop time{color:var(--lilac);font-size:.85rem;flex:none}
+.need details{color:var(--soft);font-size:.92rem}.need summary{cursor:pointer;color:var(--lilac)}
+.need details p{margin-top:6px;white-space:pre-wrap;border-left:2px solid var(--line);padding-left:10px}
+.need textarea{min-height:120px;resize:vertical}
+.needbtns{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ruleoffer{margin-top:12px;border:1px dashed var(--glow);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.list.log li{align-items:center}
+.list.log li>span{flex:1}
+.struck{text-decoration:line-through;opacity:.7}
+button.small{padding:4px 12px;min-height:32px;font-size:.85rem}
+.list.rules li{align-items:center}
+.rulebtns{display:flex;gap:6px;flex:none}
+.chatform input{flex:1}
+@media (max-width:640px){.list.rules li{flex-wrap:wrap}.needbtns button{flex:1}}
+#didlist li{display:grid;grid-template-columns:1fr auto;column-gap:12px;align-items:center}#didlist li time{grid-column:1/-1}
