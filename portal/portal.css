@@ -193,3 +193,21 @@ button.small{padding:4px 12px;min-height:32px;font-size:.85rem}
 .chatform input{flex:1}
 @media (max-width:640px){.list.rules li{flex-wrap:wrap}.needbtns button{flex:1}}
 #didlist li{display:grid;grid-template-columns:1fr auto;column-gap:12px;align-items:center}#didlist li time{grid-column:1/-1}
+
+/* agent page tabs */
+.atabs{display:flex;gap:4px;margin:6px 0 4px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;position:sticky;top:0;background:var(--dusk);z-index:2}
+.atabs::-webkit-scrollbar{display:none}
+.atabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--soft);padding:12px 14px;min-height:44px;font-weight:500;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;flex:none}
+.atabs button:hover{color:var(--lav);background:none}
+.atabs button[aria-selected="true"]{color:var(--lav);border-bottom-color:var(--glow)}
+.atabs em{font-style:normal;font-size:.78rem;font-weight:700;background:var(--warn);color:#1A0B3D;border-radius:999px;padding:1px 8px}
+.atab>.panel:first-child,.atab>.kpis:first-child{margin-top:20px}
+@media(max-width:820px){.atabs{top:61px;margin-left:-4px;margin-right:-4px}}
+/* home: items waiting */
+.waiting{display:flex;flex-direction:column;gap:10px;margin:4px 0 20px}
+.waiting a{display:flex;align-items:center;gap:14px;padding:16px 20px;border-radius:18px;border:1px solid rgba(255,194,122,.45);background:rgba(255,194,122,.08);color:inherit;text-decoration:none}
+.waiting a:hover{background:rgba(255,194,122,.14)}
+.waiting b{font-size:1.6rem;color:var(--warn);line-height:1}
+.waiting span{flex:1;color:var(--lav)}
+.waiting i{font-style:normal;color:var(--warn);font-weight:600;white-space:nowrap}
+@media print{.atab[hidden]{display:block!important}}

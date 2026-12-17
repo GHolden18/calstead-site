@@ -86,6 +86,7 @@
     const h = new Date().getHours();
     const hi = (h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") + (first ? ", " + first : "");
     const training = data.agents.filter((a) => a.status === "training").length;
+    const waiting = data.agents.filter((a) => a.chat_url && a.waiting_count > 0);
     const latest = data.reports.find((r) => r.published);
     const cards = data.agents.map((a) => {
       const x = tot(m, a.id);
@@ -95,6 +96,7 @@
     $("v-overview").innerHTML = `
       <div class="head"><div><h1>${esc(hi)}</h1><p>Your AI employees have saved your team <b>${P.fmt(t.hours)} hours</b> so far in ${P.monthName(m, { month: "long" })}.</p></div>
       ${latest ? `<a class="btn ghost" href="#report-${latest.month.slice(0, 7)}">${P.monthName(latest.month, { month: "long" })} report</a>` : ""}</div>
+      ${waiting.length ? `<div class="waiting">${waiting.map((a) => `<a href="#agent-${esc(a.id)}/needs"><b>${P.fmt(a.waiting_count)}</b><span>${a.waiting_count === 1 ? "item needs" : "items need"} you from ${esc(a.name)}</span><i>Review →</i></a>`).join("")}</div>` : ""}
       <div class="kpis">
         ${kpi(P.fmt(t.hours), "hours saved", "Last month: " + P.fmt(l.hours))}
         ${kpi(P.fmt(t.caught), "mistakes caught", "Last month: " + P.fmt(l.caught))}
@@ -120,7 +122,8 @@
     return out;
   }
 
-  function agentView(a) {
+  const TABS = [["needs", "Needs you"], ["overview", "Overview"], ["chat", "Chat"], ["did", "What it did"], ["knows", "What it knows"], ["settings", "Settings"]];
+  function agentView(a, tab) {
     const m = thisMonth(), x = tot(m, a.id);
     const recent = data.summaries.filter((r) => r.agent_id === a.id && r.day >= D.addDays(D.today(), -30));
     const up = recent.filter((r) => r.uptime_pct != null);
@@ -132,10 +135,15 @@
       ...data.notes.filter((n) => n.agent_id === a.id).map((n) => ({ day: n.day, k: 1, text: n.note })),
     ].sort((p, q) => (q.day > p.day ? 1 : q.day < p.day ? -1 : q.k - p.k)).slice(0, 10);
     const training = a.status === "training";
+    const live = !!a.chat_url;
+    const tabs = TABS.filter(([k]) => live || k === "overview" || k === "settings");
+    if (!tabs.some(([k]) => k === tab)) tab = live && a.waiting_count ? "needs" : "overview";
     $("v-agent").innerHTML = `<a class="back" href="#overview">← All AI employees</a>
       <div class="head"><div>${pill(a.status)}<h1 style="margin-top:14px">${esc(a.name)}</h1><p>${esc(a.job)}</p><p class="where" style="margin-top:6px">${esc(a.runs_on)}</p></div>
         <button class="ghost noprint" type="button" id="askbtn">Ask for a change</button></div>
-      ${a.chat_url ? needsPanel(a) : ""}
+      <nav class="atabs noprint" role="tablist" aria-label="${esc(a.name)}">${tabs.map(([k, t]) => `<button type="button" role="tab" data-atab="${k}" aria-selected="${k === tab}">${t}${k === "needs" ? `<em id="tabneed"${a.waiting_count ? "" : " hidden"}>${P.fmt(a.waiting_count || 0)}</em>` : ""}</button>`).join("")}</nav>
+      ${live ? `<section class="atab" data-tab="needs">${needsPanel(a)}</section>` : ""}
+      <section class="atab" data-tab="overview">
       <div class="kpis">
         ${kpi(P.fmt(x.hours), "hours saved", "this month")}
         ${kpi(P.fmt(x.caught), "mistakes caught", "this month")}
@@ -152,9 +160,18 @@
           ${acts.length ? `<ul class="list log">${acts.map((l) => `<li><time>${P.dayName(l.day)}${l.k ? " · Gabe" : ""}</time>${esc(l.text)}</li>`).join("")}</ul>` : `<p class="empty">No activity yet.</p>`}
         </div>
       </div>
-      ${a.chat_url ? chatPanel(a) + workPanels(a) : ""}
-      ${controls(a)}
-      ${privacy("Counts only.", `Your AI employee sends Calstead a short summary each day, like "41 ${esc(a.unit)}, 27 caught". The work itself never leaves your accounts.`)}`;
+      ${privacy("Counts only.", `Your AI employee sends Calstead a short summary each day, like "41 ${esc(a.unit)}, 27 caught". The work itself never leaves your accounts.`)}
+      </section>
+      ${live ? `<section class="atab" data-tab="chat">${chatPanel(a)}</section><section class="atab" data-tab="did">${didPanel(a)}</section><section class="atab" data-tab="knows">${knowsPanel(a)}</section>` : ""}
+      <section class="atab" data-tab="settings">${controls(a)}</section>`;
+    const show = (k) => {
+      document.querySelectorAll("#v-agent [data-atab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.atab === k)));
+      document.querySelectorAll("#v-agent .atab").forEach((sec) => (sec.hidden = sec.dataset.tab !== k));
+      history.replaceState(null, "", "#agent-" + a.id + "/" + k);
+      if (k === "chat") { const l = $("chatlog"); if (l) l.scrollTop = l.scrollHeight; }
+    };
+    document.querySelectorAll("#v-agent [data-atab]").forEach((b) => (b.onclick = () => show(b.dataset.atab)));
+    show(tab);
     wireControls(a);
     if (a.chat_url) openAgent(a);
     $("askbtn").onclick = () => { $("askerr").hidden = true; $("askbody").value = ""; $("ask").dataset.agent = a.id; $("ask").showModal(); };
@@ -304,12 +321,13 @@
       <form class="chatform" id="chatform"><textarea id="chatin" rows="2" maxlength="4000" placeholder="Message ${esc(a.name)}" disabled></textarea><button id="chatsend" disabled>Send</button></form>
       <p class="note" style="margin-top:10px">Correct it here, like “don't label Fastenal as a newsletter”, and it offers to save that as a rule. ${ownNote(a)}</p></div>`;
   }
-  function workPanels(a) {
-    return `<div class="grid2">
-      <div class="panel noprint" style="margin-top:0" id="did"><h2>What it did</h2><ul class="list log" id="didlist"><li><span>Loading…</span></li></ul><p class="note" style="margin-top:10px">Last 7 days. Undo puts a label back the way it was.</p></div>
-      <div class="panel noprint" style="margin-top:0" id="knows"><h2>What it knows</h2><ul class="list rules" id="rulelist"><li><span>Loading…</span></li></ul>
+  function didPanel(a) {
+    return `<div class="panel noprint" id="did"><h2>What it did</h2><ul class="list log" id="didlist"><li><span>Loading…</span></li></ul><p class="note" style="margin-top:10px">Last 7 days. Undo puts a label back the way it was.</p></div>`;
+  }
+  function knowsPanel(a) {
+    return `<div class="panel noprint" id="knows"><h2>What it knows</h2><ul class="list rules" id="rulelist"><li><span>Loading…</span></li></ul>
         <form class="chatform" id="ruleform"><input id="rulein" maxlength="500" placeholder="Teach it a rule, like “Always flag emails from the bank”"><button class="ghost">Add</button></form>
-        <p class="note" style="margin-top:10px">It follows these on every run. Every change is kept, so a rule can be put back.</p></div></div>`;
+        <p class="note" style="margin-top:10px">It follows these on every run. Every change is kept, so a rule can be put back.</p></div>`;
   }
 
   async function openAgent(a) {
@@ -329,6 +347,7 @@
       let items;
       try { items = (await call("/needs")).items || []; } catch (_) { offline(box, "waiting items"); return; }
       $("needcount").hidden = !items.length; $("needcount").textContent = items.length + " waiting";
+      if ($("tabneed")) { $("tabneed").hidden = !items.length; $("tabneed").textContent = items.length; }
       box.innerHTML = items.length ? items.map((i) => `<div class="need" data-need="${esc(i.id)}">
           <div class="needtop"><b>${esc(i.title)}</b><time>${esc(when(i.at))}</time></div>
           ${i.context ? `<details><summary>Their email</summary><p>${esc(i.context)}</p></details>` : ""}
@@ -346,6 +365,7 @@
             loadDid();
             const left = box.querySelectorAll(".need:not(.done)").length;
             $("needcount").hidden = !left; $("needcount").textContent = left + " waiting";
+            if ($("tabneed")) { $("tabneed").hidden = !left; $("tabneed").textContent = left; }
           } catch (err) { msg.textContent = err.message; msg.className = "err"; el.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
         };
         el.querySelector("[data-approve]").onclick = () => act("approve");
@@ -516,8 +536,9 @@
     if (!data) return;
     const h = location.hash.slice(1) || "overview";
     let v = "overview";
-    const agent = h.startsWith("agent-") && data.agents.find((a) => "agent-" + a.id === h);
-    if (agent) { v = "agent"; agentView(agent); }
+    const [ah, atab] = h.split("/");
+    const agent = ah.startsWith("agent-") && data.agents.find((a) => "agent-" + a.id === ah);
+    if (agent) { v = "agent"; agentView(agent, atab); }
     else if (/^report-\d{4}-\d{2}$/.test(h)) { v = "report"; report(h.slice(7)); }
     else if (["reports", "billing", "account"].includes(h)) { v = h; ({ reports, billing, account })[h](); }
     else overview();
