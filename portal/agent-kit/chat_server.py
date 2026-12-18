@@ -284,7 +284,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(429, {"error": "That's a lot of messages. Wait a few minutes."})
                 recent[p["e"]] = times + [now]
             chat_convos.add_message(c["id"], "person", p["e"], text, files)
-            events = chat_convos.run_turn(p, c["id"], context_tail())
+            before = agent_store.waiting_count()
+
+            def events_then_count():
+                yield from chat_convos.run_turn(p, c["id"], context_tail())
+                if agent_store.waiting_count() != before:   # a tool added something under Needs you
+                    tell_portal_waiting()
+            events = events_then_count()
             if m:
                 return self.stream(events)
             try:

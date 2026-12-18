@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""The money tracker: a read-only Stripe agent for the Calstead portal. Runs on the agent's own computer.
+"""The money tracker: a Stripe agent for the Calstead portal. Runs on the agent's own computer.
 
-It reads the business's Stripe account with a RESTRICTED key that only has Read access,
-so it can look at sales, refunds, disputes, the balance and payouts, and can never charge,
-refund, move money or change anything in Stripe.
+It reads the business's Stripe account: sales, refunds, disputes, the balance and payouts.
+The only thing it can change is a refund, and only like this: the agent PROPOSES a refund in
+chat, it waits under Needs you, and Stripe is called only when a signed-in person presses
+Approve in the portal (one refund per approval, with an idempotency key so a double click
+can't refund twice). It never charges, cancels, pays out or changes settings.
 
 What leaves this computer:
   - to the Calstead portal, once every 15 minutes: today's NUMBER of sales and of refunds/disputes
@@ -13,8 +15,10 @@ What leaves this computer:
 Dollar amounts reach the portal page live, straight from this computer through the chat tunnel.
 
 Settings (environment variables, e.g. in ~/.money.env):
-  STRIPE_READ_KEY     rk_live_... restricted key, Read only (Balance, Charges, Checkout Sessions,
-                      Disputes, Payouts). Made by the business owner in Stripe and pasted here by them.
+  STRIPE_KEY          the Stripe key the business owner made and pasted here (a restricted rk_ key with
+                      Read on Balance, Charges, Checkout Sessions, Disputes, Payouts and Write on Refunds,
+                      or a full key). STRIPE_READ_KEY is the older name and still works.
+  MONEY_READ_ONLY     optional, "1" turns refunds off even with a key that allows them
   MONEY_TZ            optional, default America/Chicago (what "today" means)
   MONEY_COSTS         optional, JSON of monthly costs in dollars, like {"Orgo computer": 29, "Buttondown Basic": 9},
                       or a path to a .json file with the same; used for margins and break-even
@@ -25,6 +29,7 @@ Use it:
   python3 stripe_money.py --check     test the key and print a summary (amounts stay on screen)
   python3 stripe_money.py --report    send today's counts to the portal (cron, every 15 minutes)
   AGENT_TOOLS=/root/stripe_money.py   lets chat_server.py answer money questions and show the Money panel
+  AGENT_ACTIONS=/root/stripe_money.py approve() runs an approved refund from Needs you
 """
 import argparse
 import base64
@@ -53,20 +58,24 @@ class StripeError(Exception):
 
 
 def _key():
-    k = os.environ.get("STRIPE_READ_KEY", "")
+    k = os.environ.get("STRIPE_KEY") or os.environ.get("STRIPE_READ_KEY", "")
     if not k:
-        raise StripeError("No Stripe key is set on this computer yet (STRIPE_READ_KEY).")
-    if k.startswith("sk_"):
-        # A full secret key could move money. Refuse it, so only a read-only key is ever used.
-        raise StripeError("STRIPE_READ_KEY is a full secret key. Use a restricted key (rk_...) with Read access only.")
+        raise StripeError("No Stripe key is set on this computer yet (STRIPE_KEY).")
     return k
 
 
-def _get(path, params=None):
+def refunds_allowed():
+    return os.environ.get("MONEY_READ_ONLY", "") not in ("1", "true", "yes")
+
+
+def _get(path, params=None, post=None, idempotency=None):
     q = urllib.parse.urlencode(params or {}, doseq=True)
-    req = urllib.request.Request(f"{API}{path}{'?' + q if q else ''}", method="GET", headers={
-        "Authorization": "Basic " + base64.b64encode((_key() + ":").encode()).decode(),
-        "Stripe-Version": os.environ.get("STRIPE_VERSION", "2025-03-31.basil")})
+    headers = {"Authorization": "Basic " + base64.b64encode((_key() + ":").encode()).decode(),
+               "Stripe-Version": os.environ.get("STRIPE_VERSION", "2025-03-31.basil")}
+    if idempotency:
+        headers["Idempotency-Key"] = idempotency
+    req = urllib.request.Request(f"{API}{path}{'?' + q if q else ''}", method="POST" if post is not None else "GET",
+                                 data=urllib.parse.urlencode(post).encode() if post is not None else None, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.loads(r.read().decode())
@@ -227,6 +236,50 @@ def disputes(start, end):
             for d in _list("/v1/disputes", {"created[gte]": _ts(start), "created[lt]": _ts(end)})]
 
 
+# ---------- refunds: proposed in chat, run only when a person approves under Needs you ----------
+def _store():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import agent_store
+    return agent_store
+
+
+def propose_refund(session_id, amount_cents=None, reason=""):
+    if not refunds_allowed():
+        return "Refunds are turned off for this agent."
+    if not str(session_id).startswith("cs_"):
+        return "Give the sale's id (cs_...), from recent_sales."
+    s = _get(f"/v1/checkout/sessions/{urllib.parse.quote(session_id)}")
+    pi = s.get("payment_intent")
+    total = s.get("amount_total") or 0
+    if not pi or s.get("payment_status") != "paid":
+        return "That sale has no completed payment to refund."
+    amount = int(amount_cents or total)
+    if amount <= 0 or amount > total:
+        return f"The refund must be between 1 cent and the sale total ({money(total)})."
+    product = products().get((s.get("metadata") or {}).get("product", ""), "a sale")
+    buyer = mask((s.get("customer_details") or {}).get("email", ""))
+    when = _when(s["created"])
+    title = f"Refund {money(amount)} for {product} ({buyer}, {when})"
+    body = (f"Refund {money(amount)} of {money(total)} for {product}, bought {when} by {buyer}.\n"
+            f"Reason: {reason or 'not given'}\n\nApproving sends this refund through Stripe right away. It can't be undone. "
+            "InternSignal's terms say all sales are final, so only approve an exception you mean to make.")
+    _store().add_need("refund", title, body, {"session": session_id, "payment_intent": pi, "amount": amount})
+    return f"Proposed. It is waiting under Needs you for approval: {title}. Nothing has been refunded yet."
+
+
+def approve(item, body):
+    """Called by chat_server when a signed-in person presses Approve under Needs you."""
+    if item.get("kind") != "refund":
+        raise ValueError("The money tracker only approves refunds.")
+    if not refunds_allowed():
+        raise ValueError("Refunds are turned off for this agent.")
+    d = item["data"]
+    r = _get("/v1/refunds", post={"payment_intent": d["payment_intent"], "amount": int(d["amount"]),
+                                  "metadata[approved_in]": "calstead portal", "metadata[need_id]": item["id"]},
+             idempotency="calstead-refund-" + item["id"])
+    return f"Refunded {money(r.get('amount', d['amount']))} ({r.get('status', 'pending')})."
+
+
 # ---------- margins ----------
 STRIPE_PCT, STRIPE_FIXED, TAX_PCT = 0.029, 30, 0.005   # card fee 2.9% + 30c, Stripe Tax 0.5%, on the amount charged
 
@@ -278,7 +331,9 @@ def report_today():
 
 # ---------- the chat: tools and the live panel (used by chat_server.py via AGENT_TOOLS) ----------
 BRIEF = ("You are the business's money tracker. You can READ its Stripe account (sales, refunds, disputes, balance, "
-         "payouts) and nothing else: you cannot charge, refund, cancel or move money, and you say so if asked. "
+         "payouts). The one change you can suggest is a refund, with propose_refund: it only waits under Needs you "
+         "until a person approves it, so never say a refund happened. You cannot charge, cancel, pay out or change "
+         "settings. Follow the business's policy (InternSignal: all sales are final) and mention it when asked for a refund. "
          "Use the money tools for every number; never guess or reuse old numbers. Amounts are in cents in tool "
          "results: show them as dollars. 'Today' means the business's time zone (" + os.environ.get("MONEY_TZ", "America/Chicago") +
          "). Buyer emails are shortened on purpose: don't try to recover them.")
@@ -300,6 +355,12 @@ TOOLS = [
     {"name": "margin",
      "description": "Profit after Stripe fees, refunds and the business's fixed monthly costs, what each sale keeps, and how many sales a month break even.",
      "input_schema": {"type": "object", "properties": {"period": {"type": "string", "enum": ["month", "last_month", "30d"]}}}},
+    {"name": "propose_refund",
+     "description": "Propose refunding one sale. It does NOT refund: it puts the refund under Needs you, and Stripe is called only if a person approves it there. Use only when the person in chat asks for a refund. Get the cs_ id from recent_sales.",
+     "input_schema": {"type": "object", "properties": {
+         "session_id": {"type": "string", "description": "the sale's id, cs_..."},
+         "amount_cents": {"type": "integer", "description": "omit for a full refund"},
+         "reason": {"type": "string"}}, "required": ["session_id"]}},
     {"name": "disputes",
      "description": "Chargebacks/disputes opened in a period.",
      "input_schema": {"type": "object", "properties": {"period": {"type": "string", "enum": ["7d", "30d", "month", "year", "all"]}}}},
@@ -321,6 +382,8 @@ def run(name, args):
             _, s, e = period(args.get("period") or "30d")
             rows = sales(s, e)[: int(args.get("limit") or 10)]
             return json.dumps([{**r, "at": _when(r["at"])} for r in rows]) if rows else "No sales in that period."
+        if name == "propose_refund":
+            return propose_refund(args.get("session_id", ""), args.get("amount_cents"), args.get("reason", ""))
         if name == "margin":
             return json.dumps(margin(args.get("period") or "month"))
         if name == "balance_and_payouts":

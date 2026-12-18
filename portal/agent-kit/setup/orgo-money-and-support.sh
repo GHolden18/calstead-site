@@ -35,6 +35,7 @@ fi
 grep -q SORTER_KNOWLEDGE /root/.sorter.env || echo "export SORTER_KNOWLEDGE=/root/internsignal-support.md" >> /root/.sorter.env
 
 # Money tracker settings (no secrets). Gabe adds the two keys at the end of this file.
+if [ -f /root/.money.env ]; then sed -i 's#^export AGENT_ACTIONS=$#export AGENT_ACTIONS=/root/stripe_money.py#' /root/.money.env; fi
 if [ ! -f /root/.money.env ]; then
   umask 077
   cat > /root/.money.env <<'ENV'
@@ -42,7 +43,7 @@ export AGENT_NAME="The money tracker"
 export AGENT_BRIEF="It watches the Calstead Studios Stripe account (InternSignal sales) and answers questions about money."
 export AGENT_DATA_DIR=/root/.money-chat
 export AGENT_TOOLS=/root/stripe_money.py
-export AGENT_ACTIONS=
+export AGENT_ACTIONS=/root/stripe_money.py
 export CHAT_CONTEXT_FILE=/root/money.log
 export CHAT_PORT=8788
 export MONEY_TZ=America/Chicago
@@ -56,11 +57,11 @@ cat > /root/start_money_chat.sh <<'SH'
 # Keeps the money tracker's chat helper running (its own tunnel, port 8788).
 while true; do
   . /root/.sorter.env; . /root/.money.env
-  if [ -n "${STRIPE_READ_KEY:-}" ]; then python3 /root/chat_server.py --tunnel >> /root/money-chat.log 2>&1; fi
+  if [ -n "${STRIPE_KEY:-}${STRIPE_READ_KEY:-}" ]; then python3 /root/chat_server.py --tunnel >> /root/money-chat.log 2>&1; fi
   sleep 20
 done
 SH
 chmod 700 /root/start_money_chat.sh
 tmux has-session -t money 2>/dev/null || tmux new-session -d -s money /root/start_money_chat.sh
-( crontab -l 2>/dev/null | grep -v stripe_money.py; echo '*/15 * * * * . /root/.sorter.env; . /root/.money.env; [ -n "$STRIPE_READ_KEY" ] && python3 /root/stripe_money.py --report >> /root/money.log 2>&1' ) | crontab -
+( crontab -l 2>/dev/null | grep -v stripe_money.py; echo '*/15 * * * * . /root/.sorter.env; . /root/.money.env; [ -n "$STRIPE_KEY$STRIPE_READ_KEY" ] && python3 /root/stripe_money.py --report >> /root/money.log 2>&1' ) | crontab -
 python3 -c 'import sys; sys.path.insert(0,"/root"); import stripe_money, chat_convos; print("setup ok")'

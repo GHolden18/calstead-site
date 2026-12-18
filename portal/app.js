@@ -455,7 +455,11 @@
       try { items = (await call("/needs")).items || []; } catch (_) { offline(box, "waiting items"); return; }
       $("needcount").hidden = !items.length; $("needcount").textContent = items.length + " waiting";
       if ($("tabneed")) { $("tabneed").hidden = !items.length; $("tabneed").textContent = items.length; }
-      box.innerHTML = items.length ? items.map((i) => `<div class="need" data-need="${esc(i.id)}">
+      box.innerHTML = items.length ? items.map((i) => i.kind === "refund" ? `<div class="need refund" data-need="${esc(i.id)}">
+          <div class="needtop"><b>${esc(i.title)}</b><time>${esc(when(i.at))}</time></div>
+          <p style="white-space:pre-line;margin:8px 0 12px">${esc(i.body)}</p><textarea hidden>${esc(i.body)}</textarea>
+          <div class="needbtns"><button type="button" data-approve>Approve refund</button><button type="button" class="ghost" data-skip>Don't refund</button><span class="note" data-msg></span></div></div>`
+        : `<div class="need" data-need="${esc(i.id)}">
           <div class="needtop"><b>${esc(i.title)}</b><time>${esc(when(i.at))}</time></div>
           ${i.context ? `<details><summary>Their email</summary><p>${esc(i.context)}</p></details>` : ""}
           <label class="note" for="nb-${esc(i.id)}">Draft reply (edit before approving if you like)</label>
