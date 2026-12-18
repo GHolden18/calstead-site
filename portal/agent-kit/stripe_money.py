@@ -16,6 +16,8 @@ Settings (environment variables, e.g. in ~/.money.env):
   STRIPE_READ_KEY     rk_live_... restricted key, Read only (Balance, Charges, Checkout Sessions,
                       Disputes, Payouts). Made by the business owner in Stripe and pasted here by them.
   MONEY_TZ            optional, default America/Chicago (what "today" means)
+  MONEY_COSTS         optional, JSON of monthly costs in dollars, like {"Orgo computer": 29, "Buttondown Basic": 9},
+                      or a path to a .json file with the same; used for margins and break-even
   MONEY_PRODUCTS      optional, JSON like {"playbook": "Playbook"}: names for Payment Link metadata "product"
   PORTAL_URL, PORTAL_PUBLISHABLE_KEY, PORTAL_AGENT_KEY   for the daily counts (same as other agents)
 
@@ -225,6 +227,39 @@ def disputes(start, end):
             for d in _list("/v1/disputes", {"created[gte]": _ts(start), "created[lt]": _ts(end)})]
 
 
+# ---------- margins ----------
+STRIPE_PCT, STRIPE_FIXED, TAX_PCT = 0.029, 30, 0.005   # card fee 2.9% + 30c, Stripe Tax 0.5%, on the amount charged
+
+
+def costs():
+    raw = os.environ.get("MONEY_COSTS", "")
+    try:
+        if raw and os.path.exists(os.path.expanduser(raw)):
+            raw = open(os.path.expanduser(raw)).read()
+        return {str(k): float(v) for k, v in json.loads(raw or "{}").items()}
+    except (ValueError, OSError):
+        return {}
+
+
+def kept_per_sale(price_cents, sales_tax=0.06):
+    """What one sale leaves after Stripe's card fee and Stripe Tax (sales tax itself is passed on to the state)."""
+    charged = price_cents * (1 + sales_tax)
+    return round(price_cents - charged * (STRIPE_PCT + TAX_PCT) - STRIPE_FIXED)
+
+
+def margin(name="month"):
+    c = costs()
+    monthly = round(sum(c.values()) * 100)
+    m = summary(name)
+    kept = m.get("net_after_fees_and_refunds", m["before_tax"])
+    per = {p: kept_per_sale(v["amount"] // max(v["count"], 1)) for p, v in m["by_product"].items()}
+    avg = round(sum(per.get(p, 0) * v["count"] for p, v in m["by_product"].items()) / m["sales"]) if m["sales"] else None
+    return {"period": m["period"], "sales": m["sales"], "kept_after_stripe": kept, "monthly_costs": monthly,
+            "cost_lines": c, "profit_after_costs": kept - monthly, "kept_per_sale_by_product": per,
+            "break_even_sales_per_month": (-(-monthly // avg) if avg else None),
+            "note": "Costs are the fixed monthly list on this computer; sales tax is passed on to the state, not kept."}
+
+
 # ---------- the portal's daily counts ----------
 def report_today():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -262,12 +297,15 @@ TOOLS = [
     {"name": "balance_and_payouts",
      "description": "Stripe balance (available and pending) and the latest payouts to the bank.",
      "input_schema": {"type": "object", "properties": {}}},
+    {"name": "margin",
+     "description": "Profit after Stripe fees, refunds and the business's fixed monthly costs, what each sale keeps, and how many sales a month break even.",
+     "input_schema": {"type": "object", "properties": {"period": {"type": "string", "enum": ["month", "last_month", "30d"]}}}},
     {"name": "disputes",
      "description": "Chargebacks/disputes opened in a period.",
      "input_schema": {"type": "object", "properties": {"period": {"type": "string", "enum": ["7d", "30d", "month", "year", "all"]}}}},
 ]
 STATUS = {"money_summary": "Checking Stripe…", "recent_sales": "Checking Stripe…",
-          "balance_and_payouts": "Checking your balance…", "disputes": "Checking disputes…"}
+          "balance_and_payouts": "Checking your balance…", "margin": "Working out margins…", "disputes": "Checking disputes…"}
 
 
 def _when(ts):
@@ -283,6 +321,8 @@ def run(name, args):
             _, s, e = period(args.get("period") or "30d")
             rows = sales(s, e)[: int(args.get("limit") or 10)]
             return json.dumps([{**r, "at": _when(r["at"])} for r in rows]) if rows else "No sales in that period."
+        if name == "margin":
+            return json.dumps(margin(args.get("period") or "month"))
         if name == "balance_and_payouts":
             return json.dumps({**balance(), "payouts": payouts()})
         if name == "disputes":
@@ -311,6 +351,13 @@ def panel():
                                              "sub": f"{len(rows)} sale{'s' if len(rows) != 1 else ''}" + sub}
             stats = [stat(pick(day0), "today", ""), stat(pick(day0 - dt.timedelta(days=6)), "last 7 days", ""),
                      stat(pick(day0.replace(day=1)), n.strftime("in %B"), "")]
+            if costs():
+                try:
+                    mg = margin("month")
+                    stats.append({"value": money(mg["profit_after_costs"]), "label": "kept in " + n.strftime("%B"),
+                                  "sub": f"after fees and {money(mg['monthly_costs'])}/mo costs"})
+                except StripeError:
+                    pass
             try:
                 b = balance()
                 stats.append({"value": money(b["available"]), "label": "available in Stripe", "sub": money(b["pending"]) + " on the way"})
