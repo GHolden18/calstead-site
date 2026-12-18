@@ -15,8 +15,8 @@ if ! grep -q SORTER_KNOWLEDGE /root/sorter.py; then
   cp -p /root/sorter.py /root/sorter.py.bak-$(date +%m%d%H%M)
   python3 - <<'PY'
 p = '/root/sorter.py'; s = open(p).read()
-a = '''              + (f"\\nRules {first} taught you:\\n{rules}" if rules else ""))'''
-b = '''              + (f"\\nRules {first} taught you:\\n{rules}" if rules else "")
+a = '''{rules}" if rules else ""))'''
+b = '''{rules}" if rules else "")
               + (f"\\nReference for replies (facts and wording to follow where the email fits it):\\n<reference>\\n{KNOWLEDGE}\\n</reference>" if KNOWLEDGE else ""))'''
 assert s.count(a) == 1, "draft prompt not found"
 s = s.replace(a, b)
