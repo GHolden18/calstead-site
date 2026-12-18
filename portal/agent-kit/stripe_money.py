@@ -18,7 +18,7 @@ Settings (environment variables, e.g. in ~/.money.env):
   STRIPE_KEY          the Stripe key the business owner made and pasted here (a restricted rk_ key with
                       Read on Balance, Charges, Checkout Sessions, Disputes, Payouts and Write on Refunds,
                       or a full key). STRIPE_READ_KEY is the older name and still works.
-  MONEY_READ_ONLY     optional, "1" turns refunds off even with a key that allows them
+  MONEY_REFUNDS       optional, "1" offers refunds (proposed in chat, run on Approve). Off by default.
   MONEY_TZ            optional, default America/Chicago (what "today" means)
   MONEY_COSTS         optional, JSON of monthly costs in dollars, like {"Orgo computer": 29, "Buttondown Basic": 9},
                       or a path to a .json file with the same; used for margins and break-even
@@ -65,7 +65,8 @@ def _key():
 
 
 def refunds_allowed():
-    return os.environ.get("MONEY_READ_ONLY", "") not in ("1", "true", "yes")
+    # Off unless turned on: InternSignal sales are final (Gabe, Dec 18), so refunds aren't offered.
+    return os.environ.get("MONEY_REFUNDS", "") in ("1", "true", "yes")
 
 
 def _get(path, params=None, post=None, idempotency=None):
@@ -331,9 +332,8 @@ def report_today():
 
 # ---------- the chat: tools and the live panel (used by chat_server.py via AGENT_TOOLS) ----------
 BRIEF = ("You are the business's money tracker. You can READ its Stripe account (sales, refunds, disputes, balance, "
-         "payouts). The one change you can suggest is a refund, with propose_refund: it only waits under Needs you "
-         "until a person approves it, so never say a refund happened. You cannot charge, cancel, pay out or change "
-         "settings. Follow the business's policy (InternSignal: all sales are final) and mention it when asked for a refund. "
+         "payouts) and nothing else: you cannot charge, refund, cancel or move money. InternSignal sales are final: "
+         "never suggest or offer refunds. "
          "Use the money tools for every number; never guess or reuse old numbers. Amounts are in cents in tool "
          "results: show them as dollars. 'Today' means the business's time zone (" + os.environ.get("MONEY_TZ", "America/Chicago") +
          "). Buyer emails are shortened on purpose: don't try to recover them.")
@@ -365,6 +365,8 @@ TOOLS = [
      "description": "Chargebacks/disputes opened in a period.",
      "input_schema": {"type": "object", "properties": {"period": {"type": "string", "enum": ["7d", "30d", "month", "year", "all"]}}}},
 ]
+if not refunds_allowed():
+    TOOLS = [t for t in TOOLS if t["name"] != "propose_refund"]
 STATUS = {"money_summary": "Checking Stripe…", "recent_sales": "Checking Stripe…",
           "balance_and_payouts": "Checking your balance…", "margin": "Working out margins…", "disputes": "Checking disputes…"}
 
