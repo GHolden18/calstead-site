@@ -240,6 +240,23 @@ def content_blocks(meta):
 
 # ---------- the reply: a streamed model call with tools ----------
 TOOLS = None
+_PLUGIN = False
+
+
+def plugin():
+    """Extra tools for this agent: AGENT_TOOLS names a Python file with TOOLS, run(name, args),
+    and optionally BRIEF, STATUS and panel() (e.g. stripe_money.py). None when not set."""
+    global _PLUGIN
+    if _PLUGIN is False:
+        _PLUGIN = None
+        path = env("AGENT_TOOLS")
+        if path:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("agent_tools", os.path.expanduser(path))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            _PLUGIN = mod
+    return _PLUGIN
 
 
 def tools():
@@ -263,6 +280,8 @@ def tools():
             TOOLS.insert(0, decks.TOOL)
         except ImportError:
             pass
+        if plugin():
+            TOOLS = list(plugin().TOOLS) + TOOLS
     return TOOLS
 
 
@@ -271,6 +290,7 @@ def system_prompt(person, context):
     rules = agent_store.rules_text() if agent_store.rules() else ""
     return (
         f"You are {name}, an AI employee that Calstead Studios set up and manages for this business. {env('AGENT_BRIEF', '')}\n"
+        + (getattr(plugin(), "BRIEF", "") + "\n" if plugin() else "") +
         f"You are chatting with {person.get('n') or person['e']} ({person['e']}) in their Calstead portal.\n"
         "Write clearly and briefly. You may use simple Markdown: **bold**, lists, short headings, `code`, and links.\n"
         "You can make slide decks with make_deck, offer buttons with offer_choices, and propose rules with propose_rule. "
@@ -346,6 +366,8 @@ def run_turn(person, cid, context=""):
                     b["json"] = ""
                     if b["name"] == "make_deck":
                         yield {"t": "status", "d": "Making the slides…"}
+                    elif plugin() and b["name"] in getattr(plugin(), "STATUS", {}):
+                        yield {"t": "status", "d": plugin().STATUS[b["name"]]}
                 blocks[ev["index"]] = b
             elif t == "content_block_delta":
                 d, b = ev["delta"], blocks.get(ev["index"])
@@ -388,6 +410,11 @@ def run_turn(person, cid, context=""):
                     if rule:
                         yield {"t": "rule", "rule": rule}
                     result = "They will be asked to confirm it."
+                elif plugin() and any(t["name"] == b["name"] for t in plugin().TOOLS):
+                    try:
+                        result = str(plugin().run(b["name"], args))[:60000]
+                    except Exception as err:   # tell the model so it can explain
+                        result = f"That tool failed: {err}"
                 results.append({"type": "tool_result", "tool_use_id": b["id"], "content": result})
         if stop != "tool_use" or not results:
             break

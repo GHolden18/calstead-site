@@ -144,7 +144,8 @@
       <nav class="atabs noprint" role="tablist" aria-label="${esc(a.name)}">${tabs.map(([k, t]) => `<button type="button" role="tab" data-atab="${k}" aria-selected="${k === tab}">${t}${k === "needs" ? `<em id="tabneed"${a.waiting_count ? "" : " hidden"}>${P.fmt(a.waiting_count || 0)}</em>` : ""}</button>`).join("")}</nav>
       ${live ? `<section class="atab" data-tab="needs">${needsPanel(a)}</section>` : ""}
       <section class="atab" data-tab="overview">
-      <div class="kpis">
+      ${live ? `<div class="panel livepanel" id="livepanel" hidden></div>` : ""}
+      <div class="kpis" id="countkpis">
         ${kpi(P.fmt(x.hours), "hours saved", "this month")}
         ${kpi(P.fmt(x.caught), "flagged for you", "this month, things that needed a person")}
         ${kpi(P.fmt(x.done), esc(a.unit), "this month")}
@@ -479,6 +480,20 @@
       });
     }
     // --- What it did ---
+    // --- a live panel some agents offer, like Money (amounts come straight from the agent's computer) ---
+    async function loadPanel() {
+      const box = $("livepanel");
+      if (!box) return;
+      let p;
+      try { p = await call("/panel"); } catch (_) { return; }   // most agents have none
+      box.hidden = false;
+      if (p.hide_counts && $("countkpis")) $("countkpis").hidden = true;
+      box.innerHTML = `<div class="chathead"><h2>${esc(p.title || "Live")}</h2><span class="pill"><i></i>Live</span></div>` + (p.error
+        ? `<p class="empty">${esc(p.error)}</p>`
+        : `<div class="kpis inpanel">${(p.stats || []).map((k) => kpi(esc(k.value), esc(k.label), esc(k.sub || ""))).join("")}</div>
+           ${p.rows ? `<h2 style="margin-top:22px">Latest sales</h2>${p.rows.length ? `<ul class="list log">${p.rows.map((r) => `<li><time>${esc(r.when)}</time><span>${esc(r.what)}${r.who ? ` · ${esc(r.who)}` : ""}</span><b>${esc(r.amount)}</b></li>`).join("")}</ul>` : `<p class="empty">${esc(p.empty || "Nothing yet.")}</p>`}` : ""}
+           ${p.note ? `<p class="note" style="margin-top:12px">${esc(p.note)}</p>` : ""}`);
+    }
     async function loadDid() {
       const box = $("didlist");
       let items;
@@ -530,7 +545,7 @@
         if (!document.body.contains(log)) return;   // they left this page
       }
     }
-    loadNeeds(); loadDid(); loadRules();
+    loadNeeds(); loadDid(); loadRules(); loadPanel();
     initChat(a, call, convos);
   }
 

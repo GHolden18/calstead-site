@@ -17,6 +17,8 @@ Settings (environment variables, e.g. in ~/.sorter.env):
   CHAT_CONTEXT_FILE      optional, a log the agent may read from, e.g. ~/sorter.log
   CHAT_PORT              optional, default 8787
   CHAT_ALLOWED_ORIGIN    optional, default https://calsteadstudios.com
+  AGENT_TOOLS            optional, a Python file with extra chat tools and a live panel,
+                         e.g. ~/stripe_money.py for the money tracker
   AGENT_ACTIONS          optional, a Python file with undo(event) and approve(item, body),
                          e.g. ~/sorter.py, used by Undo and Approve in the portal
 
@@ -238,6 +240,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"items": [strip_ev(e) for e in agent_store.activity(150, 7)]})
         if self.path == "/rules":
             return self.send(200, {"rules": agent_store.rules()})
+        if self.path == "/panel":   # a live panel for the agent's Overview, e.g. Money (never stored by Calstead)
+            pl = chat_convos.plugin()
+            if not pl or not hasattr(pl, "panel"):
+                return self.send(404, {"error": "no panel"})
+            return self.send(200, pl.panel())
         self.send(404, {"error": "not found"})
 
     def do_POST(self):
