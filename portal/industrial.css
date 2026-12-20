@@ -172,3 +172,28 @@ td .sub{display:block;color:var(--lilac);font-size:13px}
 }
 @media print{aside,.statusline,.crumb .sp{display:none!important}body{background:#fff}}
 .atabs button,.atabs button:hover{box-shadow:none;filter:none}
+/* logo: the home link is an <a> inside the bar, so undo the tab styling and center it */
+.brandrow{display:flex;align-items:center!important;align-self:stretch;gap:0;margin-right:20px}
+aside .brandhome{display:flex!important;align-items:center;height:auto;padding:0!important;margin:0!important;border:0!important;background:none!important;min-height:0!important}
+.brandrow img,aside img{height:28px!important;width:auto;margin:0!important;align-self:center!important;display:block}
+.brandrow::after{margin-left:14px;padding-left:14px;line-height:18px}
+
+/* one spacing scale everywhere: 20px page gutter, 16px between blocks, crumb row on every page */
+.crumb{min-height:52px;padding:10px 20px 0;gap:10px}
+.crumb b{font-size:17px}
+.crumb a{color:var(--lilac);font-weight:500;text-decoration:none}
+.crumb a:hover{color:var(--brand)}
+.crumb .slash{font-style:normal;color:var(--line);font-size:16px}
+.crumb .pill{margin-left:4px}
+.view>.sub{margin:0 20px 14px;font-size:13px;color:var(--soft);max-width:none}
+.view>.sub span{color:var(--lilac);margin-left:8px;padding-left:10px;border-left:1px solid var(--line)}
+.view>.crumb+.panel,.view>.crumb+.due-card,.view>.crumb+.kpis{margin-top:8px}
+.view>.panel,.view>.due-card,.view>.kpis,.view>.privacy{margin-top:0;margin-bottom:16px}
+.atabs{margin:0 20px 16px!important}
+.atab>.kpis,.atab>.grid2,.atab>.panel,.atab>.privacy{margin-top:0;margin-bottom:16px}
+.grid2{gap:16px}
+.panel h2{margin-bottom:10px}
+.head.rep{margin-top:8px}
+.head.rep h1{margin-top:6px!important}
+@media (max-width:820px){.crumb{padding:10px 14px 0}.view>.sub{margin:0 14px 12px}.view>.sub span{display:block;border:0;padding:0;margin:4px 0 0}.atabs{margin:0 14px 12px!important}}
+.crumb>.pill{display:inline-flex!important}

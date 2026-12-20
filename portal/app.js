@@ -174,9 +174,9 @@
     const live = !!a.chat_url;
     const tabs = TABS.filter(([k]) => live || k === "overview" || k === "settings");
     if (!tabs.some(([k]) => k === tab)) tab = live && a.waiting_count ? "needs" : "overview";
-    $("v-agent").innerHTML = `<a class="back" href="#overview">← All AI employees</a>
-      <div class="head"><div>${pill(a.status)}<h1 style="margin-top:14px">${esc(a.name)}</h1><p>${esc(a.job)}</p><p class="where" style="margin-top:6px">${esc(a.runs_on)}</p></div>
-        <div class="noprint" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start">${a.settings && a.settings.app === "reader" && live ? `<a class="btn" href="/portal/reader/?a=${encodeURIComponent(a.id)}">Open drawing reader</a>` : ""}<button class="ghost" type="button" id="askbtn">Ask for a change</button></div></div>
+    $("v-agent").innerHTML = `<div class="crumb"><a href="#overview">Home</a><i class="slash">/</i><b>${esc(a.name)}</b>${pill(a.status)}
+        <span class="sp noprint">${a.settings && a.settings.app === "reader" && live ? `<a class="btn" href="/portal/reader/?a=${encodeURIComponent(a.id)}">Open drawing reader</a>` : ""}<button class="ghost" type="button" id="askbtn">Ask for a change</button></span></div>
+      <p class="sub">${esc(a.job)} <span>${esc(a.runs_on)}</span></p>
       <nav class="atabs noprint" role="tablist" aria-label="${esc(a.name)}">${tabs.map(([k, t]) => `<button type="button" role="tab" data-atab="${k}" aria-selected="${k === tab}">${t}${k === "needs" ? `<em id="tabneed"${a.waiting_count ? "" : " hidden"}>${P.fmt(a.waiting_count || 0)}</em>` : ""}</button>`).join("")}</nav>
       ${live ? `<section class="atab" data-tab="needs">${needsPanel(a)}</section>` : ""}
       <section class="atab" data-tab="overview">
@@ -794,7 +794,7 @@
 
   function reports() {
     const list = data.reports.filter((r) => r.published);
-    $("v-reports").innerHTML = `<div class="head"><div><h1>Monthly reports</h1><p>One page a month: what each AI employee did, what it caught, and what we tuned.</p></div></div>
+    $("v-reports").innerHTML = `<div class="crumb"><b>Reports</b><span>One page a month per AI employee</span></div>
       <div class="panel">${list.length ? list.map((r) => `<div class="report"><div><h3>${P.monthName(r.month)}</h3><p>${esc(r.headline)}</p></div><a class="btn ghost" href="#report-${r.month.slice(0, 7)}">Open</a></div>`).join("")
         : `<p class="empty">Your first monthly report arrives after your first full month.</p>`}</div>`;
   }
@@ -807,9 +807,8 @@
     const types = Object.entries(t.byType).sort((p, q) => q[1] - p[1]).slice(0, 8);
     const notes = data.notes.filter((n) => D.monthOf(n.day) === month).sort((p, q) => (p.day > q.day ? 1 : -1));
     const name = (id) => (data.agents.find((a) => a.id === id) || {}).name || "";
-    $("v-report").innerHTML = `<a class="back noprint" href="#reports">← All reports</a>
-      <div class="head rep"><div><p class="note">${esc(data.client.name)} · Calstead Studios</p><h1 style="margin-top:8px">${P.monthName(month)} report</h1><p>${esc(r.headline)}</p></div>
-        <button class="ghost noprint" type="button" onclick="window.print()">Save as PDF</button></div>
+    $("v-report").innerHTML = `<div class="crumb noprint"><a href="#reports">Reports</a><i class="slash">/</i><b>${P.monthName(month)}</b><span class="sp"><button class="ghost" type="button" onclick="window.print()">Save as PDF</button></span></div>
+      <div class="head rep"><div><p class="note">${esc(data.client.name)} · Calstead Studios</p><h1>${P.monthName(month)} report</h1><p>${esc(r.headline)}</p></div></div>
       <div class="kpis">
         ${kpi(P.fmt(t.hours), "hours saved", "")}${kpi(P.fmt(t.caught), "flagged for you", "")}
         ${kpi("$" + P.fmt(t.value), "est. labor value", "")}${kpi(P.fmt(t.done), "tasks done", "")}
@@ -831,7 +830,7 @@
     const dueLbl = (d) => (d ? D.parse(d).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
     const tag = (i) => i.status === "paid" ? '<span class="tag">Paid</span>' : i.status === "open" ? `<span class="tag due">Due ${esc(dueLbl(i.due_date))}</span>` : `<span class="tag due">${esc(i.status)}</span>`;
     const act = (i) => i.status === "open" && i.hosted_url ? `<button data-pay="${esc(i.hosted_url)}">Pay</button>` : i.pdf_url ? `<a class="btn ghost" href="${esc(i.pdf_url)}" data-receipt target="_blank" rel="noopener" style="padding:8px 16px;min-height:40px">Receipt</a>` : "";
-    $("v-billing").innerHTML = `<div class="head"><div><h1>Billing</h1><p>Your monthly Calstead fee. AI and computer usage is billed to you directly by each vendor.</p></div></div>
+    $("v-billing").innerHTML = `<div class="crumb"><b>Billing</b><span>Calstead fee only. AI and computer usage is billed by each vendor.</span></div>
       ${due ? `<div class="due-card"><div><span>Due ${esc(dueLbl(due.due_date))}</span><b>${P.money(due.amount_cents)}</b><span class="note" style="color:var(--lav)">Invoice ${esc(due.number)} · ${esc(due.description)}${due.period ? ", " + esc(due.period) : ""}</span></div>
         ${due.hosted_url ? `<button data-pay="${esc(due.hosted_url)}">Pay invoice</button>` : `<span class="note" style="color:var(--lav)">Payment details are on the emailed invoice.</span>`}</div>`
         : `<div class="due-card"><div><span>Nothing due</span><b>$0.00</b><span class="note" style="color:var(--lav)">You're all paid up.</span></div></div>`}
@@ -864,7 +863,7 @@
 
   function account() {
     const name = (id) => (data.agents.find((a) => a.id === id) || {}).name || "General";
-    $("v-account").innerHTML = `<div class="head"><div><h1>Account</h1><p>Who at ${esc(data.client.name)} can sign in, and how to reach us.</p></div></div>
+    $("v-account").innerHTML = `<div class="crumb"><b>Account</b><span>Who at ${esc(data.client.name)} can sign in</span></div>
       <div class="panel"><h2>People</h2><ul class="list">
         ${data.members.map((m) => `<li><b>${esc(m.name || m.email)}</b><span>${esc([m.title, m.can_pay ? "can pay invoices" : "reports only"].filter(Boolean).join(" · "))}</span></li>`).join("")}
       </ul><p class="note" style="margin-top:12px">To add or remove someone, email Gabe.</p></div>
