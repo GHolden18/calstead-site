@@ -64,6 +64,8 @@
     const me = data.members.find((m) => m.user_id === user.id) || {};
     $("whoclient").textContent = data.client.name;
     $("whoname").textContent = admin && !me.name ? "Calstead admin" : [me.name, me.title].filter(Boolean).join(" · ");
+    applyTheme(data.client.theme);
+    statusLine();
     route();
   }
 
@@ -78,34 +80,68 @@
   const privacy = (title, text) => `<div class="privacy"><b>●</b><p><b>${title}</b> ${text}</p></div>`;
 
   // ---------- views ----------
+  const agoISO = (iso) => {
+    if (!iso) return "—";
+    const min = Math.round((Date.now() - new Date(iso)) / 60000);
+    if (min < 1) return "just now"; if (min < 60) return min + " min ago";
+    if (min < 60 * 24) return Math.round(min / 60) + " h ago";
+    return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  };
+  const online = (a) => a.last_seen_at && Date.now() - new Date(a.last_seen_at) < 30 * 60000;
+  function statusLine() {
+    const live = data.agents.filter(online).length;
+    const last = data.agents.map((a) => a.last_seen_at).filter(Boolean).sort().pop();
+    $("statusline").innerHTML = `<span><i></i>${live} of ${data.agents.length} AI employees checked in</span><span class="hidesm">Last check-in ${last ? new Date(last).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }) : "—"}</span><span class="r">Your data stays on your computers · Calstead stores counts only</span>`;
+    const w = data.agents.reduce((n, a) => n + (a.chat_url ? a.waiting_count || 0 : 0), 0);
+    $("navcount").hidden = !w; $("navcount").textContent = w;
+  }
+
+  // ---------- views ----------
+  // Each client's portal wears its own brand color: client.theme = {brand, brandInk}. Same layout for everyone.
+  function applyTheme(t) {
+    const r = document.documentElement.style, ok = (c) => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
+    if (t && ok(t.brand)) {
+      r.setProperty("--brand", t.brand);
+      r.setProperty("--brand-ink", ok(t.brandInk) ? t.brandInk : "#ffffff");
+      r.setProperty("--brand-soft", t.brand + "1a");
+    } else ["--brand", "--brand-ink", "--brand-soft"].forEach((k) => r.removeProperty(k));
+  }
+
   function overview() {
     const m = thisMonth(), last = D.addMonths(m, -1);
     const t = tot(m), l = tot(last);
-    const me = data.members.find((x) => x.user_id === user.id);
-    const first = me && me.name ? me.name.split(" ")[0] : "";
-    const h = new Date().getHours();
-    const hi = (h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") + (first ? ", " + first : "");
     const training = data.agents.filter((a) => a.status === "training").length;
     const waiting = data.agents.filter((a) => a.chat_url && a.waiting_count > 0);
+    const nWait = waiting.reduce((n, a) => n + a.waiting_count, 0);
     const latest = data.reports.find((r) => r.published);
-    const cards = data.agents.map((a) => {
+    const mon = P.monthName(m, { month: "long" });
+    const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+    const cell = (k, v, sub) => `<div><span class="k">${k}</span><b>${v}</b><small>${sub}</small></div>`;
+    const rows = data.agents.map((a) => {
       const x = tot(m, a.id);
-      return `<a class="agent" href="#agent-${esc(a.id)}"><div class="tilehead">${pill(a.status)}${a.waiting_count ? `<span class="tag due">${P.fmt(a.waiting_count)} need${a.waiting_count === 1 ? "s" : ""} you</span>` : ""}</div><h3>${esc(a.name)}</h3><p>${esc(a.job)}</p><span class="where">${esc(a.runs_on)}</span>
-        <div class="row3"><div><b>${P.fmt(x.hours)}</b><span>hours saved</span></div><div><b>${P.fmt(x.caught)}</b><span>flagged</span></div><div><b>${P.fmt(x.done)}</b><span>${esc(a.unit)}</span></div></div></a>`;
+      return `<tr class="go" data-go="#agent-${esc(a.id)}"><td><b>${esc(a.name)}</b><span class="sub">${esc(a.job.length > 70 ? a.job.slice(0, 68) + "…" : a.job)}</span></td>
+        <td>${pill(a.status)}</td><td class="mono" style="color:var(--lilac)">${esc(agoISO(a.last_seen_at))}</td>
+        <td class="num">${P.fmt(x.done)}</td><td class="num"${a.chat_url && a.waiting_count ? ' style="color:var(--warn);font-weight:600"' : ""}>${a.chat_url ? P.fmt(a.waiting_count || 0) : "—"}</td>
+        <td class="num">${P.fmt(x.hours)}</td><td class="r"><a class="btn ghost small" href="#agent-${esc(a.id)}">Open</a></td></tr>`;
     }).join("");
     $("v-overview").innerHTML = `
-      <div class="head"><div><h1>${esc(hi)}</h1><p>Your AI employees have saved your team <b>${P.fmt(t.hours)} hours</b> so far in ${P.monthName(m, { month: "long" })}.</p></div>
-      ${latest ? `<a class="btn ghost" href="#report-${latest.month.slice(0, 7)}">${P.monthName(latest.month, { month: "long" })} report</a>` : ""}</div>
-      ${waiting.length ? `<div class="waiting">${waiting.map((a) => `<a href="#agent-${esc(a.id)}/needs"><b>${P.fmt(a.waiting_count)}</b><span>${a.waiting_count === 1 ? "item needs" : "items need"} you from ${esc(a.name)}</span><i>Review →</i></a>`).join("")}</div>` : ""}
-      <div class="kpis">
-        ${kpi(P.fmt(t.hours), "hours saved", "Last month: " + P.fmt(l.hours))}
-        ${kpi(P.fmt(t.caught), "flagged for you", "Last month: " + P.fmt(l.caught))}
-        ${kpi("$" + P.fmt(t.value), "est. labor value", "at $" + P.fmt(data.client.hourly_value) + " an hour")}
-        ${kpi(data.agents.length, data.agents.length === 1 ? "AI employee" : "AI employees", training ? training + " in training" : "")}
-      </div>
-      <h2 style="margin-bottom:14px">Your AI employees</h2>
-      ${data.agents.length ? `<div class="agents">${cards}</div>` : `<p class="empty">Your first AI employee will show up here once its build starts.</p>`}
-      ${privacy("Your data stays with you.", "Your AI employees run on accounts you own. This page only shows the summary counts they report, never your files, emails or drawings.")}`;
+      <div class="crumb"><b>Home</b><span>${esc(today)}</span><span class="sp">${latest ? `<a class="btn ghost" href="#report-${latest.month.slice(0, 7)}">${P.monthName(latest.month, { month: "long" })} report</a>` : ""}</span></div>
+      <div class="pad">
+        <div class="strip">
+          ${cell("Hours saved", P.fmt(t.hours), mon + " · last month " + P.fmt(l.hours))}
+          ${cell("Items handled", P.fmt(t.done), mon)}
+          ${cell("Needs you", P.fmt(nWait), nWait ? "waiting now" : "nothing waiting")}
+          ${cell("Flagged for you", P.fmt(t.caught), mon)}
+          ${cell("Est. labor value", "$" + P.fmt(t.value), "at $" + P.fmt(data.client.hourly_value) + " an hour")}
+        </div>
+        <div class="pn"><div class="ph">AI employees<span>${data.agents.length} on your account${training ? " · " + training + " in training" : ""}</span></div>
+          ${data.agents.length ? `<table class="agtable"><tr><th>AI employee</th><th>Status</th><th>Last check-in</th><th class="r">Done in ${esc(P.monthName(m, { month: "short" }))}</th><th class="r">Needs you</th><th class="r">Hours saved</th><th></th></tr>${rows}</table>`
+            : `<p class="empty">Your first AI employee will show up here once its build starts.</p>`}</div>
+        <div class="pn"><div class="ph">Needs you<span>${nWait ? nWait + " waiting" : "All clear"}</span></div>
+          ${waiting.length ? `<table class="needtable">${waiting.map((a) => `<tr class="go" data-go="#agent-${esc(a.id)}/needs"><td><b>${esc(a.name)}</b></td><td>${P.fmt(a.waiting_count)} ${a.waiting_count === 1 ? "item is" : "items are"} waiting for your OK</td><td class="mono" style="color:var(--lilac)">${esc(agoISO(a.last_seen_at))}</td><td class="r"><a class="btn small" href="#agent-${esc(a.id)}/needs">Review</a></td></tr>`).join("")}</table>`
+            : `<p class="empty">Nothing is waiting on you.</p>`}</div>
+      </div>`;
+    $("v-overview").querySelectorAll("tr[data-go]").forEach((tr) => tr.addEventListener("click", (e) => { if (!e.target.closest("a")) location.hash = tr.dataset.go; }));
   }
 
   function weeks(agentId, n) {
