@@ -19,6 +19,8 @@ Settings (environment variables, e.g. in ~/.sorter.env):
   CHAT_ALLOWED_ORIGIN    optional, default https://calsteadstudios.com
   AGENT_TOOLS            optional, a Python file with extra chat tools and a live panel,
                          e.g. ~/stripe_money.py for the money tracker
+  AGENT_TOOLS can also answer its own pages under /x/ with handle(method, path, data, person),
+                         e.g. ~/drawing_reader.py for the drawing reader
   AGENT_ACTIONS          optional, a Python file with undo(event) and approve(item, body),
                          e.g. ~/sorter.py, used by Undo and Approve in the portal
 
@@ -147,6 +149,7 @@ class Handler(BaseHTTPRequestHandler):
         allowed = [o.strip() for o in env("CHAT_ALLOWED_ORIGIN", "https://calsteadstudios.com").split(",")]
         if origin in allowed:
             self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Access-Control-Expose-Headers", "Content-Disposition")
             self.send_header("Vary", "Origin")
             self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
@@ -197,13 +200,28 @@ class Handler(BaseHTTPRequestHandler):
 
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
-        if n > (15_000_000 if self.path == "/files" else 20000):
+        if n > (15_000_000 if self.path == "/files" or self.path.startswith("/x/") else 20000):
             raise ValueError("too big")
         return json.loads(self.rfile.read(n) or b"{}")
 
     def person(self):
         auth = self.headers.get("Authorization", "")
         return read_session(auth[7:]) if auth.startswith("Bearer ") else None
+
+    def plugin_page(self, method, data, person):
+        """Pages of the agent's own app (e.g. the drawing reader). The plugin answers
+        ("json", code, obj) or ("file", path, content_type, download_name)."""
+        pl = chat_convos.plugin()
+        if not pl or not hasattr(pl, "handle"):
+            return self.send(404, {"error": "not found"})
+        try:
+            out = pl.handle(method, self.path[2:], data, person)
+        except Exception as err:   # the plugin's own failure: say so, keep serving
+            log(f"plugin page failed: {err}")
+            return self.send(500, {"error": "Something went wrong on the agent computer."})
+        if out[0] == "file":
+            return self.send_file(out[1], out[2], out[3] if len(out) > 3 else None)
+        return self.send(out[1], out[2])
 
     def do_OPTIONS(self):
         self.send_response(204)
@@ -240,6 +258,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"items": [strip_ev(e) for e in agent_store.activity(150, 7)]})
         if self.path == "/rules":
             return self.send(200, {"rules": agent_store.rules()})
+        if self.path.startswith("/x/"):
+            return self.plugin_page("GET", {}, p)
         if self.path == "/panel":   # a live panel for the agent's Overview, e.g. Money (never stored by Calstead)
             pl = chat_convos.plugin()
             if not pl or not hasattr(pl, "panel"):
@@ -264,6 +284,8 @@ class Handler(BaseHTTPRequestHandler):
         p = self.person()
         if not p:
             return self.send(401, {"error": "sign in again"})
+        if self.path.startswith("/x/"):
+            return self.plugin_page("POST", data, p)
         m = re.fullmatch(r"/convos/([0-9a-f]{12}|main)/message", self.path)
         if m or self.path == "/message":
             if m:
