@@ -140,7 +140,7 @@
     if (!tabs.some(([k]) => k === tab)) tab = live && a.waiting_count ? "needs" : "overview";
     $("v-agent").innerHTML = `<a class="back" href="#overview">← All AI employees</a>
       <div class="head"><div>${pill(a.status)}<h1 style="margin-top:14px">${esc(a.name)}</h1><p>${esc(a.job)}</p><p class="where" style="margin-top:6px">${esc(a.runs_on)}</p></div>
-        <button class="ghost noprint" type="button" id="askbtn">Ask for a change</button></div>
+        <div class="noprint" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start">${a.settings && a.settings.app === "reader" && live ? `<a class="btn" href="/portal/reader/?a=${encodeURIComponent(a.id)}">Open drawing reader</a>` : ""}<button class="ghost" type="button" id="askbtn">Ask for a change</button></div></div>
       <nav class="atabs noprint" role="tablist" aria-label="${esc(a.name)}">${tabs.map(([k, t]) => `<button type="button" role="tab" data-atab="${k}" aria-selected="${k === tab}">${t}${k === "needs" ? `<em id="tabneed"${a.waiting_count ? "" : " hidden"}>${P.fmt(a.waiting_count || 0)}</em>` : ""}</button>`).join("")}</nav>
       ${live ? `<section class="atab" data-tab="needs">${needsPanel(a)}</section>` : ""}
       <section class="atab" data-tab="overview">
