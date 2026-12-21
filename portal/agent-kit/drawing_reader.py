@@ -6,10 +6,11 @@ here in AGENT_DATA_DIR/reader/ and never sent to Calstead. Calstead's portal
 only gets daily counts: drawings read, questions found, ITAR files stopped.
 
 Pages (all need a signed-in portal session, see chat_server.py):
-  POST /x/read                {name, type, data (base64), commercial: true}   start a read
+  POST /x/read                {files: [{name, type, data (base64)}], commercial: true}   start a read
+                              (the older {name, type, data} shape still works)
   GET  /x/reads               recent reads (newest first)
   GET  /x/reads/<id>          one read: status, steps, result
-  GET  /x/reads/<id>/image    the drawing as the PNG Claude read (boxes are in its pixels)
+  GET  /x/reads/<id>/image    the drawing as the PNG Claude read (boxes are in its pixels); ?sheet=N for sheet N
   GET  /x/reads/<id>/xlsx     the quote sheet as an Excel file
   POST /x/reads/<id>/field    {key, value}   an estimator's correction
   POST /x/reads/<id>/answer   {index, answer}   answer to an open question
@@ -21,12 +22,23 @@ marking is stopped before any AI sees it, and is deleted. Image files have no
 text layer, so the person must confirm the drawing is commercial work, and the
 reader still stops and deletes the result if it finds a marking while reading.
 
+A request can be a whole RFQ package: multi-sheet PDFs, images, multi-page TIFFs, DXF flat patterns
+(drawn and measured here), STEP / IGES headers, Excel, CSV, Word, saved emails (.eml) with their
+attachments, and zip files. Each sheet is read on its own, then one combine step builds the quote sheet,
+a sheet index and a parts list. Two checks run in code, apart from the model: every made part on a
+parts list needs a detail sheet, and missing annual usage is always the first question.
+Files it can't read (DWG, native CAD, meshes, .msg, 7z/rar, links) are listed with what to ask for.
+
 Settings (environment): ANTHROPIC_API_KEY, READER_MODEL (default claude-opus-5-5),
 AGENT_DATA_DIR, and the portal settings used by report_counts.
 Needs pdftoppm (poppler-utils) for PDFs and Pillow; openpyxl for Excel export.
 """
 import base64
+import concurrent.futures as cf
 import datetime as dt
+import email
+import email.policy
+import io
 import json
 import math
 import os
@@ -38,15 +50,26 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import zipfile
 import zlib
 
 DIR = os.path.join(os.path.expanduser(os.environ.get("AGENT_DATA_DIR", "~/.agent-chat")), "reader")
 LOCK = threading.Lock()
-MAX_BYTES = 30_000_000
+MAX_BYTES = 50_000_000          # one file
+MAX_TOTAL = 52_000_000          # one request (chat_server takes 70 MB of base64)
+MAX_SHEETS = 24
+MAX_FILES = 60
+DOC_CHARS, ALL_DOC_CHARS = 12000, 40000
 MINUTES = int(os.environ.get("READER_MINUTES_SAVED", "23"))   # estimator time one first read saves
 STEPS = ["Export-control check", "Prepare the drawing", "Read the drawing", "Check against your shop", "Quote sheet ready"]
 MARKINGS = re.compile(r"\bITAR\b|\bEAR\s*99\b|\bEAR[- ]controlled\b|export[- ]controlled|22\s*CFR\s*12[0-9]|15\s*CFR\s*7[3-9][0-9]"
                       r"|International Traffic in Arms|Export Administration Regulations|ECCN\s*[0-9][A-E][0-9]", re.I)
+MARKINGS_CASE = re.compile(r"\bUSML\b|\bNOFORN\b|\bCUI\b|Controlled Unclassified|Distribution Statement [B-F]\b|\bECCN\b")
+
+
+def find_marking(text):
+    m = MARKINGS.search(text or "") or MARKINGS_CASE.search(text or "")
+    return m.group(0) if m else ""
 
 EXAMPLE_SHOP = {
     "example": True,
@@ -210,17 +233,6 @@ def pdf_text(raw):
     return text + "\n" + "".join(re.findall(r"\(((?:[^()\\]|\\.)*)\)\s*Tj", text))
 
 
-def marking(name, raw, ctype):
-    hit = MARKINGS.search(name or "")
-    if hit:
-        return f'file name: "{hit.group(0)}"'
-    if ctype == "application/pdf":
-        hit = MARKINGS.search(pdf_text(raw))
-        if hit:
-            return f'drawing text: "{hit.group(0)}"'
-    return ""
-
-
 # ---------- prepare: one PNG at the size Claude reads it ----------
 def resized_size(width, height, max_edge=2576, max_tokens=4784):
     """The size Claude reads an image at (Claude 4.7 and later), so boxes map 1:1 to our PNG."""
@@ -241,28 +253,6 @@ def resized_size(width, height, max_edge=2576, max_tokens=4784):
         else:
             hi = mid
     return lo, max(round(lo / aspect), 1)
-
-
-def prepare(folder, src, ctype):
-    from PIL import Image
-    out = os.path.join(folder, "page.png")
-    pages = 1
-    if ctype == "application/pdf":
-        info = subprocess.run(["pdfinfo", src], capture_output=True, text=True, timeout=60) if shutil.which("pdfinfo") else None
-        m = re.search(r"Pages:\s+(\d+)", info.stdout if info else "")
-        pages = int(m.group(1)) if m else 1
-        subprocess.run(["pdftoppm", "-r", "200", "-png", "-f", "1", "-l", "1", "-singlefile", src, os.path.join(folder, "raw")],
-                       check=True, capture_output=True, timeout=120)
-        src = os.path.join(folder, "raw.png")
-    im = Image.open(src)
-    im = im.convert("RGB") if im.mode not in ("RGB", "L") else im
-    w, h = resized_size(*im.size)
-    if (w, h) != im.size:
-        im = im.resize((w, h), Image.LANCZOS)
-    im.save(out, optimize=False)
-    if src.endswith("raw.png"):
-        os.remove(src)
-    return out, w, h, pages
 
 
 # ---------- the read ----------
@@ -314,7 +304,676 @@ def _clean(res, w, h):
     return {**res, "fields": fields, "questions": [{**q, "answer": ""} for q in res.get("questions", [])]}
 
 
-def _read_job(rid):
+def _stop(rec, folder, why):
+    """Export-controlled: delete the drawing and anything read from it. Keep only the fact."""
+    for n in os.listdir(folder):
+        if n != "read.json":
+            q = os.path.join(folder, n)
+            shutil.rmtree(q) if os.path.isdir(q) else os.remove(q)
+    rec.update(status="itar", reason=why, result=None, file=None)
+    _put(rec)
+
+
+def start(data, person):
+    files = data.get("files")
+    if not isinstance(files, list):   # the older one-file shape
+        files = [{"name": data.get("name"), "type": data.get("type"), "data": data.get("data")}]
+    files = [f for f in files if isinstance(f, dict)][:MAX_FILES]
+    if not files:
+        return 400, {"error": "Send a drawing or an RFQ package."}
+    if data.get("commercial") is not True:
+        return 400, {"error": "Confirm the drawing is commercial work, not ITAR or export-controlled."}
+    got, total = [], 0
+    for f in files:
+        name = os.path.basename(str(f.get("name") or "drawing"))[:120] or "drawing"
+        if "." not in name and TYPE_EXT.get(str(f.get("type", ""))):
+            name += "." + TYPE_EXT[str(f.get("type"))]
+        try:
+            raw = base64.b64decode(str(f.get("data", "")), validate=True)
+        except ValueError:
+            return 400, {"error": f"{name} couldn't be read."}
+        total += len(raw)
+        if total > MAX_TOTAL:
+            return 400, {"error": "One request can be up to 50 MB in all. Send the drawings in smaller groups."}
+        got.append((name, raw))
+    names = [n for n, _ in got]
+    rid = secrets.token_hex(6)
+    folder = _path("reads", rid)
+    os.makedirs(os.path.join(folder, "in"), mode=0o700, exist_ok=True)
+    label = names[0] if len(names) == 1 else f"{names[0]} + {len(names) - 1} more"
+    rec = {"id": rid, "at": dt.datetime.now().isoformat(timespec="seconds"), "name": label, "names": names,
+           "by": person.get("e", ""), "status": "running", "step": 0}
+    hit = next((f'file name: "{find_marking(n)}"' for n in names if find_marking(n)), "")
+    if hit:   # stopped before anything is kept
+        shutil.rmtree(os.path.join(folder, "in"), ignore_errors=True)
+        rec.update(status="itar", reason=hit)
+        _put(rec)
+        _report()
+        return 200, {"read": rec}
+    for i, (name, raw) in enumerate(got):
+        with open(os.path.join(folder, "in", f"{i:03d}_{name}"), "wb") as fh:
+            fh.write(raw)
+    _put(rec)
+    threading.Thread(target=_read_package, args=(rid,), daemon=True).start()
+    return 200, {"read": rec}
+
+
+# ---------- a whole RFQ package: files in, sheets and text out ----------
+REJECT = [
+    (r"dwg|dwf|dwfx", "AutoCAD DWG files can't be read here.", "Ask for a PDF of the drawing, or a DXF of the flat pattern."),
+    (r"sldprt|sldasm|slddrw|ipt|iam|idw|catpart|catproduct|catdrawing|prt|asm|par|psm|f3d|f3z|3dm|x_t|x_b|sat|jt|neu",
+     "Native CAD files can't be read here.", "Ask for a PDF drawing and a STEP model."),
+    (r"stl|obj|3mf|ply", "Mesh files have no dimensions or notes.", "Ask for a PDF drawing and a STEP model."),
+    (r"msg", "Outlook .msg files can't be opened here.", "Save the email as .eml, or drop its attachments in directly."),
+    (r"7z|rar|tar|gz|tgz|bz2", "That archive type can't be opened here.", "Send a .zip, or the files themselves."),
+    (r"url|webloc|lnk|html?", "A link or web page isn't a drawing.", "Download the files from the customer's portal and drop them in."),
+    (r"doc|rtf|pages|key|numbers", "That document type can't be read here.", "Save it as PDF, .docx or .xlsx."),
+    (r"xls", "Old .xls spreadsheets can't be read here.", "Save it as .xlsx or .csv."),
+    (r"heic|heif", "iPhone HEIC photos can't be read here.", "Send it as JPG (on the iPhone: Settings > Camera > Formats > Most Compatible)."),
+]
+IMG_EXT = {"png", "jpg", "jpeg", "gif", "bmp", "webp"}
+TEXT_EXT = {"csv", "txt", "md", "tsv"}
+TYPE_EXT = {"application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg", "image/tiff": "tif"}
+
+
+class Package:
+    """Everything one request holds: sheets to look at, text to read, and files it couldn't use."""
+
+    def __init__(self, folder):
+        self.folder = folder
+        self.sheets = []    # {"png", "src", "flat", "text"}
+        self.docs = []      # {"name", "kind", "text"}
+        self.log = []       # {"name", "status", "why"}
+        self.texts = []     # (where, text) for the export-control screen
+        self.over = 0
+        self.count = 0
+
+    def note(self, name, status, why=""):
+        self.log.append({"name": name, "status": status, "why": why})
+
+    def sheet_png(self, im, src, flat=False, text=""):
+        from PIL import Image
+        if len(self.sheets) >= MAX_SHEETS:
+            self.over += 1
+            return False
+        im = im.convert("RGB") if im.mode not in ("RGB", "L") else im
+        w, h = resized_size(*im.size)
+        if (w, h) != im.size:
+            im = im.resize((w, h), Image.LANCZOS)
+        n = len(self.sheets) + 1
+        out = os.path.join(self.folder, f"sheet-{n:02d}.png")
+        im.save(out, optimize=False)
+        self.sheets.append({"png": out, "src": src, "flat": flat, "text": text, "w": w, "h": h})
+        return True
+
+    def add(self, name, raw, depth=0):
+        name = os.path.basename(name or "file")[:120] or "file"
+        self.count += 1
+        if self.count > MAX_FILES:
+            return self.note(name, "skipped", f"More than {MAX_FILES} files in one request.")
+        self.texts.append(("file name", name))
+        ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+        if len(raw) > MAX_BYTES:
+            return self.note(name, "skipped", "Over 50 MB. Ask for a smaller PDF, or split the package.")
+        for pat, why, ask in REJECT:
+            if re.fullmatch(pat, ext):
+                return self.note(name, "skipped", f"{why} {ask}")
+        try:
+            if ext == "pdf" or raw[:5] == b"%PDF-":
+                return self.pdf(name, raw)
+            if ext in ("tif", "tiff"):
+                return self.tiff(name, raw)
+            if ext in IMG_EXT:
+                return self.image(name, raw)
+            if ext == "svg":
+                return self.svg(name, raw)
+            if ext == "dxf":
+                return self.dxf(name, raw)
+            if ext in ("step", "stp", "p21"):
+                return self.doc(name, "3D model (STEP)", step_summary(raw))
+            if ext in ("igs", "iges"):
+                return self.doc(name, "3D model (IGES)", iges_summary(raw))
+            if ext in ("xlsx", "xlsm"):
+                return self.doc(name, "spreadsheet", xlsx_text(raw))
+            if ext in TEXT_EXT:
+                return self.doc(name, "text", raw.decode("utf-8", "replace"))
+            if ext == "docx":
+                return self.doc(name, "Word document", docx_text(raw))
+            if ext == "eml":
+                return self.eml(name, raw, depth)
+            if ext == "zip":
+                return self.zip(name, raw, depth)
+        except Exception as err:   # one bad file shouldn't sink the request
+            return self.note(name, "skipped", f"Couldn't open it ({str(err)[:80]}). Ask the customer to send it again.")
+        return self.note(name, "skipped", "Unknown file type. Ask for a PDF drawing.")
+
+    def doc(self, name, kind, text):
+        text = (text or "").strip()
+        self.texts.append((name, text))
+        if not text:
+            return self.note(name, "skipped", "Nothing readable inside.")
+        self.docs.append({"name": name, "kind": kind, "text": text[:DOC_CHARS]})
+        self.note(name, "text", kind)
+
+    def pdf(self, name, raw):
+        if b"/Encrypt" in raw[:4096] or b"/Encrypt" in raw[-4096:]:
+            return self.note(name, "skipped", "The PDF is password-protected. Ask for an unlocked copy.")
+        self.texts.append((name, pdf_text(raw)))
+        src = os.path.join(self.folder, "files", f"{len(self.log):02d}.pdf")
+        os.makedirs(os.path.dirname(src), exist_ok=True)
+        with open(src, "wb") as f:
+            f.write(raw)
+        info = subprocess.run(["pdfinfo", src], capture_output=True, text=True, timeout=60) if shutil.which("pdfinfo") else None
+        m = re.search(r"Pages:\s+(\d+)", info.stdout if info else "")
+        pages = int(m.group(1)) if m else 1
+        from PIL import Image
+        took = 0
+        for pg in range(1, pages + 1):
+            if len(self.sheets) >= MAX_SHEETS:
+                self.over += pages - pg + 1
+                break
+            base = os.path.join(self.folder, "files", "pg")
+            subprocess.run(["pdftoppm", "-r", "200", "-png", "-f", str(pg), "-l", str(pg), "-singlefile", src, base],
+                           check=True, capture_output=True, timeout=180)
+            with Image.open(base + ".png") as im:
+                im.load()
+                self.sheet_png(im, f"{name} p{pg}" if pages > 1 else name)
+            os.remove(base + ".png")
+            took += 1
+        self.note(name, "read", f"{took} sheet{'s' if took != 1 else ''}")
+
+    def tiff(self, name, raw):
+        from PIL import Image, ImageSequence
+        im = Image.open(io.BytesIO(raw))
+        n = 0
+        for i, fr in enumerate(ImageSequence.Iterator(im)):
+            if not self.sheet_png(fr.copy(), f"{name} p{i + 1}" if getattr(im, "n_frames", 1) > 1 else name):
+                break
+            n += 1
+        self.note(name, "read", f"{n} sheet{'s' if n != 1 else ''}")
+
+    def image(self, name, raw):
+        from PIL import Image
+        im = Image.open(io.BytesIO(raw))
+        im.load()
+        low = max(im.size) < 900
+        self.sheet_png(im, name)
+        self.note(name, "read", "image, low resolution: small text may be misread" if low else "image")
+
+    def svg(self, name, raw):
+        text = re.sub(r"<[^>]+>", " ", raw.decode("utf-8", "replace"))
+        self.doc(name, "SVG drawing (text only)", re.sub(r"\s+", " ", text))
+
+    def dxf(self, name, raw):
+        im, summary = dxf_render(raw.decode("utf-8", "replace"))
+        self.texts.append((name, summary))
+        if im is None:
+            return self.doc(name, "DXF (text only)", summary)
+        self.sheet_png(im, name, flat=True, text=summary)
+        self.note(name, "read", "DXF flat pattern, drawn and measured here")
+
+    def eml(self, name, raw, depth):
+        msg = email.message_from_bytes(raw, policy=email.policy.default)
+        head = "\n".join(f"{k}: {msg[k]}" for k in ("From", "To", "Date", "Subject") if msg[k])
+        body = msg.get_body(preferencelist=("plain", "html"))
+        text = body.get_content() if body else ""
+        if body and body.get_content_type() == "text/html":
+            text = re.sub(r"<[^>]+>", " ", text)
+        self.doc(name, "email", head + "\n\n" + re.sub(r"[ \t]+", " ", text))
+        if depth < 2:
+            for part in msg.iter_attachments():
+                data = part.get_payload(decode=True)
+                if data:
+                    self.add(part.get_filename() or "attachment", data, depth + 1)
+
+    def zip(self, name, raw, depth):
+        if depth >= 2:
+            return self.note(name, "skipped", "A zip inside a zip inside a zip. Ask for the files directly.")
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            items = [i for i in z.infolist() if not i.is_dir() and "__MACOSX" not in i.filename
+                     and not os.path.basename(i.filename).startswith(".") and os.path.basename(i.filename) != "Thumbs.db"]
+            self.note(name, "read", f"zip with {len(items)} files")
+            for i in items:
+                if i.file_size > MAX_BYTES:
+                    self.note(os.path.basename(i.filename), "skipped", "Over 50 MB.")
+                    continue
+                self.add(os.path.basename(i.filename), z.read(i), depth + 1)
+
+    def marking(self):
+        for where, text in self.texts:
+            hit = find_marking(text)
+            if hit:
+                return f'{where}: "{hit}"'
+        return ""
+
+
+def xlsx_text(raw):
+    from openpyxl import load_workbook
+    wb = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+    out = []
+    for ws in wb.worksheets:
+        rows = []
+        for row in ws.iter_rows(values_only=True):
+            cells = ["" if v is None else str(v) for v in row]
+            if any(c.strip() for c in cells):
+                rows.append(",".join(c.replace(",", " ") for c in cells).rstrip(","))
+        if rows:
+            out.append(f"[tab: {ws.title}]\n" + "\n".join(rows))
+    return "\n\n".join(out)
+
+
+def docx_text(raw):
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        xml = z.read("word/document.xml").decode("utf-8", "replace")
+    xml = re.sub(r"</w:p>|<w:br/>|</w:tr>", "\n", xml)
+    xml = re.sub(r"</w:tc>", " | ", xml)
+    return re.sub(r"[ \t]+", " ", re.sub(r"<[^>]+>", "", xml))
+
+
+def step_summary(raw):
+    t = raw[:4_000_000].decode("latin-1")
+    lines = []
+    for key in ("FILE_DESCRIPTION", "FILE_NAME", "FILE_SCHEMA"):
+        m = re.search(key + r"\s*\((.*?)\);", t, re.S)
+        if m:
+            val = re.sub(r"\s+", " ", m.group(1))[:300]
+            lines.append(f"{key}: {val}")
+    prods = sorted(set(re.findall(r"PRODUCT\s*\(\s*'([^']*)'\s*,\s*'([^']*)'", t)))
+    if prods:
+        lines.append("Parts in the model: " + "; ".join(f"{a} {b}".strip() for a, b in prods[:40]))
+    n = len(re.findall(r"NEXT_ASSEMBLY_USAGE_OCCURRENCE", t))
+    if n:
+        lines.append(f"Assembly with {n} part placements")
+    unit = "inch" if re.search(r"'INCH'", t, re.I) else "mm" if re.search(r"\.MILLI\.", t) else "unknown"
+    lines.append(f"Units: {unit}")
+    props = re.findall(r"DESCRIPTIVE_REPRESENTATION_ITEM\s*\(\s*'([^']*)'\s*,\s*'([^']*)'", t)
+    if props:
+        lines.append("Properties: " + "; ".join(f"{a}={b}" for a, b in props[:20]))
+    pmi = bool(re.search(r"DIMENSIONAL_SIZE|GEOMETRIC_TOLERANCE|DATUM_FEATURE", t))
+    lines.append("Has model-based dimensions or tolerances (PMI)" if pmi else
+                 "No dimensions or tolerances in the model: the drawing still governs")
+    lines.append("Read from the STEP header only. Geometry is not measured here.")
+    return "\n".join(lines)
+
+
+def iges_summary(raw):
+    t = raw[:2_000_000].decode("latin-1")
+    g = "".join(l[:72] for l in t.splitlines() if len(l) >= 73 and l[72] == "G")
+    unit = "inch" if "INCH" in g.upper() else "mm" if "MM" in g.upper() else "unknown"
+    solid = any(len(l) >= 73 and l[72] == "D" and l[:8].strip() in ("186", "514") for l in t.splitlines())
+    return (f"IGES model. Units: {unit}. {'Solid model' if solid else 'Surfaces only (no solid)'}.\n"
+            f"Header: {g[:300]}\nRead from the header only. Geometry is not measured here. Ask for STEP if possible.")
+
+
+def dxf_render(text):
+    """Draw a DXF and measure it: blank size, holes by size, inner cutouts, bend lines, text."""
+    pairs, it = [], iter(text.splitlines())
+    for code in it:
+        try:
+            pairs.append((int(code.strip()), next(it).strip()))
+        except (ValueError, StopIteration):
+            continue
+    ents, cur, sec, units = [], None, "", 0
+    for i, (c, v) in enumerate(pairs):
+        if c == 0:
+            if v == "SECTION":
+                sec = ""
+            if cur:
+                ents.append(cur)
+                cur = None
+            if v == "ENDSEC":
+                sec = ""
+                continue
+            if sec == "ENTITIES" and v in ("LINE", "CIRCLE", "ARC", "LWPOLYLINE", "TEXT", "MTEXT"):
+                cur = {"t": v, "pts": [], "layer": ""}
+            continue
+        if c == 2 and pairs[i - 1] == (0, "SECTION"):
+            sec = v
+        if c == 9 and v == "$INSUNITS" and i + 1 < len(pairs):
+            try:
+                units = int(pairs[i + 1][1])
+            except ValueError:
+                pass
+        if cur is None:
+            continue
+        try:
+            f = float(v) if c in (10, 20, 11, 21, 40, 42, 50, 51) else None
+        except ValueError:
+            continue
+        if c == 8:
+            cur["layer"] = v
+        elif c == 10:
+            cur["pts"].append([f, None])
+        elif c == 20 and cur["pts"]:
+            cur["pts"][-1][1] = f
+        elif c == 11:
+            cur["x2"] = f
+        elif c == 21:
+            cur["y2"] = f
+        elif c == 40:
+            cur["r"] = f
+        elif c == 50:
+            cur["a0"] = f
+        elif c == 51:
+            cur["a1"] = f
+        elif c in (1, 3) and cur["t"] in ("TEXT", "MTEXT"):
+            cur["text"] = cur.get("text", "") + re.sub(r"\\[A-Za-z][^;]*;|[{}]|\\P", " ", v).replace("%%d", "°").replace("%%c", "Ø")
+        elif c == 42 and cur["t"] == "LWPOLYLINE" and cur["pts"]:
+            cur.setdefault("bulge", {})[len(cur["pts"]) - 1] = f
+        elif c == 70 and cur["t"] == "LWPOLYLINE":
+            cur["closed"] = int(v) & 1
+    if cur:
+        ents.append(cur)
+    for e in ents:   # arcs in polylines (bulges) become short chords
+        if e["t"] == "LWPOLYLINE" and e.get("bulge"):
+            p = [q for q in e["pts"] if q[1] is not None]
+            out = []
+            for i, a in enumerate(p):
+                out.append(a)
+                b = e["bulge"].get(i, 0.0)
+                if not b or (i == len(p) - 1 and not e.get("closed")):
+                    continue
+                z = p[(i + 1) % len(p)]
+                ang = 4 * math.atan(b)
+                ch = math.hypot(z[0] - a[0], z[1] - a[1])
+                if ch == 0:
+                    continue
+                r = ch / (2 * math.sin(abs(ang) / 2))
+                mx, my = (a[0] + z[0]) / 2, (a[1] + z[1]) / 2
+                h = math.sqrt(max(r * r - ch * ch / 4, 0)) * (1 if b > 0 else -1) * (1 if abs(ang) < math.pi else -1)
+                cx, cy = mx - (z[1] - a[1]) / ch * h, my + (z[0] - a[0]) / ch * h
+                a0 = math.atan2(a[1] - cy, a[0] - cx)
+                for k in range(1, 16):
+                    t = a0 + ang * k / 16
+                    out.append([cx + r * math.cos(t), cy + r * math.sin(t)])
+            e["pts"] = out
+    xs, ys, holes, texts, bends, cut, cutouts = [], [], {}, [], 0, 0.0, []
+    for e in ents:
+        p = [q for q in e["pts"] if q[1] is not None]
+        bend = bool(re.search(r"bend", e["layer"], re.I))
+        if e["t"] == "LINE" and p and "x2" in e:
+            xs += [p[0][0], e["x2"]]; ys += [p[0][1], e.get("y2", 0)]
+            if bend:
+                bends += 1
+            else:
+                cut += math.hypot(e["x2"] - p[0][0], e.get("y2", 0) - p[0][1])
+        elif e["t"] == "CIRCLE" and p and "r" in e:
+            d = round(2 * e["r"], 3)
+            holes[d] = holes.get(d, 0) + 1
+            xs += [p[0][0] - e["r"], p[0][0] + e["r"]]; ys += [p[0][1] - e["r"], p[0][1] + e["r"]]
+            cut += math.pi * 2 * e["r"]
+        elif e["t"] == "ARC" and p and "r" in e:
+            xs += [p[0][0] - e["r"], p[0][0] + e["r"]]; ys += [p[0][1] - e["r"], p[0][1] + e["r"]]
+            sweep = ((e.get("a1", 360) - e.get("a0", 0)) % 360) or 360
+            cut += math.radians(sweep) * e["r"]
+        elif e["t"] == "LWPOLYLINE" and p:
+            xs += [q[0] for q in p]; ys += [q[1] for q in p]
+            seg = p + ([p[0]] if e.get("closed") else [])
+            cut += sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(seg, seg[1:]))
+            if e.get("closed") and len(p) >= 4:
+                w = max(q[0] for q in p) - min(q[0] for q in p)
+                h = max(q[1] for q in p) - min(q[1] for q in p)
+                cutouts.append((round(min(w, h), 3), round(max(w, h), 3)))
+        elif e["t"] in ("TEXT", "MTEXT") and p:
+            texts.append(e.get("text", "").strip())
+            xs.append(p[0][0]); ys.append(p[0][1])
+    unit = {1: "in", 4: "mm"}.get(units, "in (assumed: no units set)")
+    if not xs:
+        return None, "DXF has no drawable geometry."
+    bx0, bx1, by0, by1 = min(xs), max(xs), min(ys), max(ys)
+    # the blank is the largest closed outline; smaller closed outlines are cutouts
+    cutouts.sort(key=lambda c: c[0] * c[1], reverse=True)
+    inner = cutouts[1:]
+    geo = [e for e in ents if e["t"] not in ("TEXT", "MTEXT")]
+    gxs = [q[0] for e in geo for q in e["pts"] if q[1] is not None] + [e["x2"] for e in geo if "x2" in e]
+    gys = [q[1] for e in geo for q in e["pts"] if q[1] is not None] + [e["y2"] for e in geo if "y2" in e]
+    W_, H_ = (max(gxs) - min(gxs), max(gys) - min(gys)) if gxs else (bx1 - bx0, by1 - by0)
+    ins = {}
+    for c in inner:
+        ins[c] = ins.get(c, 0) + 1
+    lines = [f"Flat blank (overall outline): {W_:.3f} x {H_:.3f} {unit}",
+             "Holes: " + (", ".join(f"{n}x Ø{d:.3f}" for d, n in sorted(holes.items())) or "none"),
+             "Inner cutouts / slots: " + (", ".join(f"{n}x {a:.3f} x {b:.3f}" for (a, b), n in ins.items()) or "none"),
+             f"Bend lines (on a layer named bend): {bends}",
+             f"Cut length, about: {cut:.1f} {unit.split()[0]}",
+             "Text in the file: " + ("; ".join(t for t in texts if t)[:600] or "none"),
+             "Measured here from the DXF geometry. This is the flat blank, bigger than the formed part."]
+    # draw
+    from PIL import Image, ImageDraw
+    span = max(bx1 - bx0, by1 - by0) or 1
+    k = 1600 / span
+    pad = 60
+    Wp, Hp = int((bx1 - bx0) * k) + 2 * pad, int((by1 - by0) * k) + 2 * pad
+    im = Image.new("RGB", (max(Wp + (420 if texts else 0), 400), max(Hp, 300)), "white")
+    d = ImageDraw.Draw(im)
+    X = lambda x: pad + (x - bx0) * k
+    Y = lambda y: Hp - pad - (y - by0) * k
+    for e in ents:
+        p = [q for q in e["pts"] if q[1] is not None]
+        bend = bool(re.search(r"bend", e["layer"], re.I))
+        col = (30, 90, 200) if bend else (0, 0, 0)
+        if e["t"] == "LINE" and p and "x2" in e:
+            d.line([X(p[0][0]), Y(p[0][1]), X(e["x2"]), Y(e.get("y2", 0))], fill=col, width=2)
+        elif e["t"] in ("CIRCLE", "ARC") and p and "r" in e:
+            r = e["r"] * k
+            box = [X(p[0][0]) - r, Y(p[0][1]) - r, X(p[0][0]) + r, Y(p[0][1]) + r]
+            if e["t"] == "CIRCLE":
+                d.ellipse(box, outline=col, width=2)
+            else:
+                d.arc(box, -e.get("a1", 360), -e.get("a0", 0), fill=col, width=2)
+        elif e["t"] == "LWPOLYLINE" and p:
+            seg = p + ([p[0]] if e.get("closed") else [])
+            d.line([(X(a), Y(b)) for a, b in seg], fill=col, width=2)
+        elif e["t"] in ("TEXT", "MTEXT") and p:
+            d.text((X(p[0][0]), Y(p[0][1]) - 12), e.get("text", ""), fill=(0, 0, 0))
+    d.text((10, 10), "Drawn by the reader from " + "DXF: " + lines[0], fill=(30, 90, 200))
+    return im, "\n".join(lines)
+
+
+# ---------- many sheets: read each, then combine ----------
+SHEET_EXTRA = {
+    "sheet_no": {"type": "string"}, "sheet_title": {"type": "string"},
+    "kind": {"type": "string", "enum": ["assembly", "detail", "parts list", "flat pattern", "other"]},
+    "parts": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False,
+        "required": ["part_no", "description", "qty", "material", "source"],
+        "properties": {"part_no": {"type": "string"}, "description": {"type": "string"}, "qty": {"type": "string"},
+                       "material": {"type": "string"},
+                       "source": {"type": "string", "enum": ["make", "buy", "customer"]}}}},
+}
+SHEET_SCHEMA = {**SCHEMA, "required": SCHEMA["required"] + list(SHEET_EXTRA),
+                "properties": {**SCHEMA["properties"], **SHEET_EXTRA}}
+
+SHEET_NOTE = """
+This image is one sheet of a larger request ({src}). Also report:
+sheet_no (as printed, e.g. "2 of 4", or ""), sheet_title, kind (assembly, detail, parts list, flat pattern, other),
+and parts: every row of a parts list / BOM on this sheet, or for a detail sheet the part it details.
+source: "make" for parts the shop fabricates, "buy" for purchased hardware (PEMs, fasteners, feet, gaskets),
+"customer" when the drawing says customer supplied.
+Fill the fields from this sheet only; leave a field "" when it is on another sheet.
+{flat}"""
+FLAT_NOTE = """This sheet was drawn by the reader from a DXF file. It is not a customer sheet and has no title block.
+Use these measurements, made from the DXF geometry, instead of guessing from the picture:
+{text}"""
+
+COMBINE_SCHEMA = {
+    "type": "object", "additionalProperties": False,
+    "required": ["fields", "questions", "route", "shop_check", "unreadable", "sheets", "parts", "bom_check", "due"],
+    "properties": {
+        "fields": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False,
+            "required": ["key", "value", "source", "status", "sheet"],
+            "properties": {"key": {"type": "string", "enum": [k for k, _ in FIELDS]}, "value": {"type": "string"},
+                           "source": {"type": "string"}, "status": {"type": "string", "enum": ["ok", "ask", "missing"]},
+                           "sheet": {"type": "integer"}}}},
+        "questions": SCHEMA["properties"]["questions"],
+        "route": SCHEMA["properties"]["route"],
+        "shop_check": SCHEMA["properties"]["shop_check"],
+        "unreadable": SCHEMA["properties"]["unreadable"],
+        "sheets": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False, "required": ["sheet", "number", "title", "kind"],
+            "properties": {"sheet": {"type": "integer"}, "number": {"type": "string"}, "title": {"type": "string"},
+                           "kind": {"type": "string"}}}},
+        "parts": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False,
+            "required": ["part_no", "description", "qty", "material", "thickness", "source", "sheet", "route"],
+            "properties": {"part_no": {"type": "string"}, "description": {"type": "string"}, "qty": {"type": "string"},
+                           "material": {"type": "string"}, "thickness": {"type": "string"},
+                           "source": {"type": "string", "enum": ["make", "buy", "customer"]},
+                           "sheet": {"type": "integer"}, "route": {"type": "string"}}}},
+        "bom_check": {"type": "array", "items": {"type": "string"}},
+        "due": {"type": "string"},
+    },
+}
+
+COMBINE_PROMPT = """You are the first-read estimator at a sheet metal fabrication shop. A customer sent one request
+for quote. Below is what was read from each sheet, one at a time, plus the text of the other files that came with it.
+Build one quote sheet for the whole request. Never price anything.
+
+fields: the same keys as the sheet reads ({keys}), for the top-level part or assembly. sheet: the 1-based sheet
+number the value came from (0 if from the other files). A value on a detail sheet or in the other files answers a
+field that an assembly sheet leaves blank, so don't ask the customer for what another sheet already shows.
+questions: one list for the whole request, most important first, no repeats across sheets. suggested: from the shop
+standards when they apply, else "".
+sheets: one row per sheet (sheet = 1-based index below, number as printed, title, kind).
+parts: one row per distinct part, merging the parts list with the detail sheets: material and thickness from
+whichever sheet gives them, source make / buy / customer, sheet = its detail sheet (0 if none), and route: a short
+operation chain for made parts, e.g. "laser > deburr > brake > PEM".
+bom_check: only problems: a made part on a parts list with no detail sheet, a detail sheet not on the parts list,
+quantity or material that disagree between sheets, revisions that disagree. Empty if everything matches.
+due: the quote due date if any file states one, else "".
+route and shop_check: for the whole request, against the shop setup below.
+unreadable: anything that could not be read, including sheets that failed.
+{flat}
+Sheets that could not be read: {failed}
+
+Annual usage: if no sheet or file gives an annual or yearly quantity (EAU), asking for it is the first question.
+
+Shop setup:
+{shop}
+
+Sheet reads:
+{reads}
+
+Other files in the request:
+{docs}
+"""
+
+
+def _api(content, schema, max_tokens=16000):
+    payload = {
+        "model": os.environ.get("READER_MODEL", "claude-opus-5-5"),
+        "max_tokens": max_tokens,
+        "output_config": {"effort": "high", "format": {"type": "json_schema", "schema": schema}},
+        "fallbacks": "default",
+        "messages": [{"role": "user", "content": content}],
+    }
+    req = urllib.request.Request(
+        os.environ.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com").rstrip("/") + "/v1/messages",
+        data=json.dumps(payload).encode(),
+        headers={"x-api-key": os.environ.get("ANTHROPIC_API_KEY", ""), "anthropic-version": "2023-06-01",
+                 "anthropic-beta": "server-side-fallback-2026-07-01", "content-type": "application/json"})
+    with urllib.request.urlopen(req, timeout=600) as resp:
+        msg = json.loads(resp.read())
+    if msg.get("stop_reason") == "refusal":
+        raise RuntimeError("The AI model declined to read this.")
+    if msg.get("stop_reason") == "max_tokens":
+        raise RuntimeError("Too detailed to finish in one read.")
+    return json.loads("".join(b.get("text", "") for b in msg.get("content", []) if b.get("type") == "text"))
+
+
+def read_sheet(sh, docs_hint=""):
+    with open(sh["png"], "rb") as f:
+        b64 = base64.b64encode(f.read()).decode()
+    text = PROMPT.format(keys=", ".join(k for k, _ in FIELDS), w=sh["w"], h=sh["h"], shop=json.dumps(shop(), indent=1))
+    text += SHEET_NOTE.format(src=sh["src"], flat=FLAT_NOTE.format(text=sh["text"]) if sh["flat"] else "")
+    return _api([{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": b64}},
+                 {"type": "text", "text": text}], SHEET_SCHEMA)
+
+
+def combine(reads, sheets, docs, failed):
+    slim = []
+    for i, r in enumerate(reads):
+        if r is None:
+            continue
+        slim.append({"sheet": i + 1, "from": sheets[i]["src"], "drawn_from_dxf": sheets[i]["flat"],
+                     **{k: r.get(k) for k in ("sheet_no", "sheet_title", "kind", "parts", "questions", "unreadable")},
+                     "fields": [{k: f[k] for k in ("key", "value", "source", "status")} for f in r.get("fields", [])]})
+    left, parts = ALL_DOC_CHARS, []
+    for d in docs:
+        t = d["text"][:left]
+        left -= len(t)
+        parts.append(f"--- {d['name']} ({d['kind']}) ---\n{t}")
+        if left <= 0:
+            break
+    flat = ("Sheets marked drawn_from_dxf were drawn by the reader from a DXF flat pattern: don't count them as "
+            "customer sheets, and remember the flat blank is bigger than the formed part.") if any(s["flat"] for s in sheets) else ""
+    text = COMBINE_PROMPT.format(keys=", ".join(k for k, _ in FIELDS), flat=flat, failed=", ".join(failed) or "none",
+                                 shop=json.dumps(shop(), indent=1), reads=json.dumps(slim, indent=1),
+                                 docs="\n\n".join(parts) or "(none)")
+    return _api([{"type": "text", "text": text}], COMBINE_SCHEMA, 24000)
+
+
+HARDWARE = re.compile(r"\bPEM\b|\bscrew|\bnut\b|\bwasher|\bbolt|\brivet|\bstud\b|standoff|\bfoot\b|\bfeet\b|grommet|gasket"
+                      r"|\blabel|\bdecal|\bhinge|\blatch|\bhandle|\bcaster|\bwheel|\bbearing|\bclip\b", re.I)
+
+
+def _norm(pn):
+    return re.sub(r"[^A-Z0-9]", "", (pn or "").upper())
+
+
+def bom_check(reads, sheets, failed):
+    """Every made part on a parts list should have its own detail sheet in the package."""
+    out = []
+    lists = [(i, r) for i, r in enumerate(reads) if r and not sheets[i]["flat"]
+             and (r.get("kind") in ("assembly", "parts list") or (r.get("kind") != "detail" and len(r.get("parts", [])) > 1))]
+    details = [(i, r) for i, r in enumerate(reads) if r and not sheets[i]["flat"] and (i, r) not in lists]
+    have = set()
+    for i, r in details:
+        for p in r.get("parts", []):
+            have.add(_norm(p.get("part_no")))
+        for f in r.get("fields", []):
+            if f["key"] == "part_no":
+                have.add(_norm(f["value"]))
+        have.add(_norm(r.get("sheet_no")))
+    have.discard("")
+    tail = " It may be on a sheet that could not be read." if failed else ""
+    seen = set()
+    for i, r in lists:
+        top = {_norm(f["value"]) for f in r.get("fields", []) if f["key"] == "part_no"}
+        for p in r.get("parts", []):
+            pn = _norm(p.get("part_no"))
+            if not pn or pn in seen or pn in top or p.get("source") != "make":
+                continue
+            if HARDWARE.search(p.get("description", "")):
+                continue
+            seen.add(pn)
+            if not any(pn in h or h in pn for h in have if len(h) >= 4):
+                out.append(f"{p.get('part_no')} {p.get('description', '')}".strip()
+                           + f" is on the parts list (sheet {i + 1}) but has no detail sheet in this package." + tail)
+    return out
+
+
+EAU = re.compile(r"annual|per\s*(?:year|yr)|/\s*(?:year|yr)\b|\byearly\b|\bEAU\b|\bper\s*annum", re.I)
+
+
+def ensure_eau(res, docs_text=""):
+    """Missing annual usage is always the first question."""
+    q = {f["key"]: f for f in res.get("fields", [])}.get("quantity")
+    known = EAU.search((q or {}).get("value", "")) or EAU.search(docs_text or "")
+    if known:
+        return res
+    qs = [x for x in res.get("questions", []) if not EAU.search(x.get("title", "") + " " + x.get("detail", ""))]
+    qs.insert(0, {"key": "quantity", "title": "About how many per year, and how many per release?",
+                  "detail": "No annual usage on the drawing" + (f" (it says: {q['value']})" if q and q.get("value") else "")
+                  + ". Price breaks and material buys depend on it.", "suggested": ""})
+    res["questions"] = qs
+    if q and q.get("status") == "ok":
+        q["status"] = "ask"
+    return res
+
+
+def _read_package(rid):
     rec = get_read(rid)
     folder = _path("reads", rid)
     t0 = time.time()
@@ -325,61 +984,87 @@ def _read_job(rid):
 
     try:
         step(1)
-        png, w, h, pages = prepare(folder, os.path.join(folder, rec["file"]), rec["type"])
-        step(2, w=w, h=h, pages=pages)
-        res = call_claude(png, w, h)
-        if res.get("export_marking_found"):
-            _stop(rec, folder, "drawing: " + (res.get("export_marking_text") or "export-control marking")[:120])
-            return
-        step(3)
-        res = _clean(res, w, h)
+        pkg = Package(folder)
+        for f in sorted(os.listdir(os.path.join(folder, "in"))):
+            with open(os.path.join(folder, "in", f), "rb") as fh:
+                pkg.add(f.split("_", 1)[1], fh.read())
+        shutil.rmtree(os.path.join(folder, "in"), ignore_errors=True)
+        hit = pkg.marking()
+        if hit:
+            return _stop(rec, folder, hit)
+        # DXF flats go last, after the customer's own sheets
+        pkg.sheets.sort(key=lambda s: s["flat"])
+        for n, sh in enumerate(pkg.sheets, 1):
+            new = os.path.join(folder, f"s{n:02d}.png")
+            os.replace(sh["png"], new)
+            sh["png"] = new
+        if not pkg.sheets:
+            raise RuntimeError("No drawing to read in these files. "
+                               + " ".join(f"{x['name']}: {x['why']}" for x in pkg.log if x["status"] == "skipped")[:200])
+        shutil.copy(pkg.sheets[0]["png"], os.path.join(folder, "page.png"))
+        sizes = [[s["w"], s["h"]] for s in pkg.sheets]
+        step(2, w=sizes[0][0], h=sizes[0][1], pages=len(pkg.sheets), sizes=sizes, files=pkg.log, over=pkg.over,
+             sub=f"Reading {len(pkg.sheets)} sheet{'s' if len(pkg.sheets) != 1 else ''}")
+        if len(pkg.sheets) == 1 and not pkg.docs and not pkg.sheets[0]["flat"]:
+            res = call_claude(pkg.sheets[0]["png"], *sizes[0])   # one plain drawing: the original read
+            if res.get("export_marking_found"):
+                return _stop(rec, folder, "drawing: " + (res.get("export_marking_text") or "export-control marking")[:120])
+            step(3)
+            res = _clean(res, *sizes[0])
+            res = ensure_eau(res)
+        else:
+            reads, failed, done = [None] * len(pkg.sheets), [], [0]
+
+            def one(i):
+                try:
+                    reads[i] = read_sheet(pkg.sheets[i])
+                except Exception as err:
+                    failed.append(f"sheet {i + 1} ({pkg.sheets[i]['src']}): {str(err)[:80]}")
+                with LOCK:
+                    done[0] += 1
+                rec["sub"] = f"Read {done[0]} of {len(pkg.sheets)} sheets"
+                _put(rec)
+
+            with cf.ThreadPoolExecutor(max_workers=4) as ex:
+                list(ex.map(one, range(len(pkg.sheets))))
+            for r in reads:
+                if r and r.get("export_marking_found"):
+                    return _stop(rec, folder, "drawing: " + (r.get("export_marking_text") or "export-control marking")[:120])
+            if all(r is None for r in reads):
+                raise RuntimeError("No sheet could be read. " + "; ".join(failed)[:200])
+            step(3, sub="Building one quote sheet for the whole request")
+            res = combine(reads, pkg.sheets, pkg.docs, failed)
+            # boxes: take each field's box from the sheet it came from
+            per = []
+            for i, r in enumerate(reads):
+                per.append({f["key"]: f.get("box") or [] for f in (_clean(r, *sizes[i])["fields"] if r else [])})
+            labels = dict(FIELDS)
+            fields, seen = [], set()
+            for f in res.get("fields", []):
+                if f["key"] in seen:
+                    continue
+                seen.add(f["key"])
+                sh = f.get("sheet", 0)
+                box = per[sh - 1].get(f["key"], []) if 1 <= sh <= len(per) else []
+                fields.append({**f, "sheet": sh, "box": box, "label": labels[f["key"]], "edited": False})
+            order = {k: i for i, (k, _) in enumerate(FIELDS)}
+            fields.sort(key=lambda f: order[f["key"]])
+            res["fields"] = fields
+            res["questions"] = [{**q, "answer": ""} for q in res.get("questions", [])]
+            mine = bom_check(reads, pkg.sheets, failed)
+            theirs = [x for x in res.get("bom_check", [])
+                      if not any(_norm(m.split(" ")[0]) and _norm(m.split(" ")[0]) in _norm(x) for m in mine)]
+            res["bom_check"] = mine + theirs
+            res["failed"] = failed
+            res = ensure_eau(res, "\n".join(d["text"] for d in pkg.docs))
         res["shop_example"] = bool(shop().get("example"))
-        step(4, status="done", result=res, seconds=round(time.time() - t0))
+        res["files"] = pkg.log
+        res["over"] = pkg.over
+        step(4, status="done", result=res, seconds=round(time.time() - t0), sub="")
     except Exception as err:   # report the failure on the page; the person can try again
         step(rec.get("step", 0), status="failed", error=str(err)[:300])
     finally:
         _report()
-
-
-def _stop(rec, folder, why):
-    """Export-controlled: delete the drawing and anything read from it. Keep only the fact."""
-    for n in os.listdir(folder):
-        if n != "read.json":
-            os.remove(os.path.join(folder, n))
-    rec.update(status="itar", reason=why, result=None, file=None)
-    _put(rec)
-
-
-def start(data, person):
-    name = os.path.basename(str(data.get("name", "drawing")))[:120] or "drawing"
-    ctype = str(data.get("type", ""))
-    ext = {"application/pdf": ".pdf", "image/png": ".png", "image/jpeg": ".jpg", "image/tiff": ".tif"}.get(ctype)
-    if not ext:
-        return 400, {"error": "Send a PDF, PNG, JPG or TIF drawing."}
-    if data.get("commercial") is not True:
-        return 400, {"error": "Confirm the drawing is commercial work, not ITAR or export-controlled."}
-    try:
-        raw = base64.b64decode(str(data.get("data", "")), validate=True)
-    except ValueError:
-        return 400, {"error": "That file couldn't be read."}
-    if not raw or len(raw) > MAX_BYTES:
-        return 400, {"error": "Drawings can be up to 30 MB."}
-    rid = secrets.token_hex(6)
-    folder = _path("reads", rid)
-    os.makedirs(folder, mode=0o700, exist_ok=True)
-    rec = {"id": rid, "at": dt.datetime.now().isoformat(timespec="seconds"), "name": name, "type": ctype,
-           "by": person.get("e", ""), "status": "running", "step": 0, "file": "drawing" + ext}
-    hit = marking(name, raw, ctype)
-    if hit:
-        rec.update(status="itar", reason=hit, file=None)
-        _put(rec)
-        _report()
-        return 200, {"read": rec}
-    with open(os.path.join(folder, rec["file"]), "wb") as f:
-        f.write(raw)
-    _put(rec)
-    threading.Thread(target=_read_job, args=(rid,), daemon=True).start()
-    return 200, {"read": rec}
 
 
 # ---------- counts for the portal: numbers only ----------
@@ -452,6 +1137,31 @@ def xlsx(rec):
             ws.cell(r, 2, q["detail"] + (f"  Answer: {q['answer']}" if q.get("answer") else ""))
     for col, wdt in zip("ABCDE", (22, 44, 22, 12, 13)):
         ws.column_dimensions[col].width = wdt
+    if res.get("parts") or res.get("bom_check") or res.get("sheets"):
+        wp = wb.create_sheet("Package")
+        r = 1
+        for title, headers, rows in (
+                ("Sheets", ["Sheet", "Number", "Title", "Kind"],
+                 [[x["sheet"], x["number"], x["title"], x["kind"]] for x in res.get("sheets", [])]),
+                ("Parts", ["Part no.", "Description", "Qty", "Material", "Thickness", "Make / buy", "Sheet", "Route"],
+                 [[x["part_no"], x["description"], x["qty"], x["material"], x["thickness"],
+                   {"make": "Make", "buy": "Buy", "customer": "Customer supplied"}.get(x["source"], x["source"]),
+                   x["sheet"] or "", x["route"]] for x in res.get("parts", [])]),
+                ("Package check", ["Problem"], [[x] for x in res.get("bom_check", []) + res.get("failed", [])])):
+            if not rows:
+                continue
+            wp.cell(r, 1, title).font = Font(bold=True, size=12)
+            r += 1
+            for i, h in enumerate(headers):
+                c = wp.cell(r, i + 1, h)
+                c.font, c.fill = Font(bold=True, color="FFFFFF"), head
+            for row in rows:
+                r += 1
+                for i, v in enumerate(row):
+                    wp.cell(r, i + 1, v).alignment = Alignment(wrap_text=True, vertical="top")
+            r += 2
+        for col, wdt in zip("ABCDEFGH", (16, 34, 8, 18, 12, 16, 8, 34)):
+            wp.column_dimensions[col].width = wdt
     out = _path("reads", rec["id"], "quote-sheet.xlsx")
     wb.save(out)
     return out
@@ -462,6 +1172,7 @@ def handle(method, path, data, person):
     if method == "POST" and path == "/read":
         code, obj = start(data, person)
         return "json", code, obj
+    path = path if method == "POST" or "/image" in path else path.partition("?")[0]
     if method == "GET" and path == "/reads":
         return "json", 200, {"reads": reads()[:200]}
     if method == "GET" and path == "/stats":
@@ -476,6 +1187,7 @@ def handle(method, path, data, person):
             _save(_path("shop.json"), s)
             return "json", 200, {"shop": s}
         return "json", 200, {"shop": shop()}
+    path, _, query = path.partition("?")
     m = re.fullmatch(r"/reads/([0-9a-f]{12})(?:/(image|xlsx|field|answer))?", path)
     if not m:
         return "json", 404, {"error": "not found"}
@@ -486,7 +1198,8 @@ def handle(method, path, data, person):
     if what is None:
         return "json", 200, {"read": rec}
     if what == "image":
-        png = _path("reads", rec["id"], "page.png")
+        sm = re.search(r"(?:^|&)sheet=(\d+)", query)
+        png = _path("reads", rec["id"], f"s{int(sm.group(1)):02d}.png" if sm else "page.png")
         return ("file", png, "image/png") if os.path.exists(png) else ("json", 404, {"error": "no image"})
     if rec.get("status") != "done":
         return "json", 409, {"error": "The read isn't finished."}

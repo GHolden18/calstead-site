@@ -83,6 +83,10 @@ tr.sel td{background:var(--brand-soft)}
 .mini i{position:absolute;border:2px solid var(--ru)}
 .view.zoomed .mini{display:block}
 .zoomctl{position:absolute;left:12px;top:12px;display:flex;gap:6px}
+.pager{display:flex;align-items:center;gap:8px;padding:6px 14px;border-bottom:1px solid var(--line)}
+.pager .mu{margin-left:6px;font-size:12px}
+ul.chk{margin:0;padding:10px 14px 12px 32px;line-height:1.5}
+ul.chk li{margin:3px 0}
 .kpis{display:flex;border-top:1px solid var(--line)}
 .kpis div{flex:1;padding:12px 14px;border-right:1px solid var(--line)}
 .kpis div:last-child{border-right:0}
@@ -145,7 +149,7 @@ tr.sel td{background:var(--brand-soft)}
   <div class="user"><b id="co"></b><span id="who"></span><a href="/portal/">Back to portal</a></div>
 </div>
 <main id="main"><div class="wrap"><div class="empty">Loading…</div></div></main>
-<input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,application/pdf,image/png,image/jpeg,image/tiff" hidden>
+<input type="file" id="file" multiple hidden>
 <div class="toast" id="toast"></div>
 
 <script src="/portal/vendor/supabase.js"></script>
@@ -256,8 +260,8 @@ tr.sel td{background:var(--brand-soft)}
             <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a drawing to read">
               <div>
                 <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
-                <h2>Drop a drawing here</h2>
-                <div>PDF, PNG, JPG or TIF · up to 30 MB · or <u>browse</u></div>
+                <h2>Drop a drawing or a whole RFQ here</h2>
+                <div>Multi-sheet PDFs, images, TIFF, DXF, STEP, Excel, Word, saved emails (.eml) and zip files · up to 50 MB · or <u>browse</u></div>
                 <div class="warn">Commercial work only. ITAR and EAR-marked files are stopped before reading.</div>
               </div>
             </div>
@@ -274,8 +278,8 @@ tr.sel td{background:var(--brand-soft)}
     drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); file.click(); } });
     drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
     drop.addEventListener("dragleave", () => drop.classList.remove("over"));
-    drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]); });
-    file.onchange = () => { if (file.files[0]) upload(file.files[0]); file.value = ""; };
+    drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files.length) upload([...e.dataTransfer.files]); });
+    file.onchange = () => { if (file.files.length) upload([...file.files]); file.value = ""; };
     try {
       const [st, rs] = await Promise.all([call("/stats"), call("/reads")]);
       $("#mon").textContent = new Date().toLocaleDateString([], { month: "long" });
@@ -286,18 +290,19 @@ tr.sel td{background:var(--brand-soft)}
     } catch (e) { $("#err").innerHTML = `<div class="err">${esc(e.message)}</div>`; $("#recent").innerHTML = ""; $("#stats").innerHTML = ""; }
   }
 
-  async function upload(f) {
+  async function upload(list) {
     const err = $("#err");
     const show = (m) => { if (err) err.innerHTML = `<div class="err">${esc(m)}</div>`; else toast(m); };
     if (!$("#ok") || !$("#ok").checked) return show("Tick the box to confirm the drawing is commercial work first.");
-    const types = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", tif: "image/tiff", tiff: "image/tiff" };
-    const type = f.type && Object.values(types).includes(f.type) ? f.type : types[(f.name.split(".").pop() || "").toLowerCase()];
-    if (!type) return show("Send a PDF, PNG, JPG or TIF drawing.");
-    if (f.size > 30e6) return show("Drawings can be up to 30 MB.");
-    $("#drop").innerHTML = `<div><h2>Sending ${esc(f.name)}…</h2></div>`;
-    const data = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1]); fr.onerror = rej; fr.readAsDataURL(f); });
+    if (list.length > 60) return show("Up to 60 files at a time. Zip them, or send smaller groups.");
+    const total = list.reduce((n, f) => n + f.size, 0);
+    if (total > 50e6) return show("One request can be up to 50 MB in all. Send the drawings in smaller groups.");
+    $("#drop").innerHTML = `<div><h2>Sending ${esc(list.length === 1 ? list[0].name : list.length + " files")}…</h2></div>`;
+    const b64 = (f) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1] || ""); fr.onerror = rej; fr.readAsDataURL(f); });
     try {
-      const j = await post("/read", { name: f.name, type, data, commercial: true });
+      const files = [];
+      for (const f of list) files.push({ name: f.name, type: f.type, data: await b64(f) });
+      const j = await post("/read", { files, commercial: true });
       openRead(j.read.id, j.read);
     } catch (e) { home().then(() => show(e.message)); }
   }
@@ -322,11 +327,11 @@ tr.sel td{background:var(--brand-soft)}
         <div class="reading" id="rd" data-id="${esc(rec.id)}">
           <div class="pn"><div class="ph">Drawing<span class="mono">${esc(rec.name)}</span></div><div class="scan" id="scan"><div class="empty">Preparing the drawing…</div></div></div>
           <div class="pn steps"><div class="ph">Reading<span class="mono" id="pct"></span></div><div class="prog"><i id="bar"></i></div><ol id="steps"></ol>
-            <div class="srcline">A first read takes about a minute. You can leave this page; the read keeps going.</div></div>
+            <div class="srcline" id="sub"></div><div class="srcline">A first read takes about a minute a sheet. You can leave this page; the read keeps going.</div></div>
         </div>`;
       $("#back").onclick = home;
     }
-    $("#pct").textContent = pct + "%"; $("#bar").style.width = pct + "%";
+    $("#pct").textContent = pct + "%"; $("#bar").style.width = pct + "%"; $("#sub").textContent = rec.sub || "";
     $("#steps").innerHTML = steps.map((s, i) => `<li class="${i < rec.step ? "done" : i === rec.step ? "now" : ""}"><span class="num">${i < rec.step ? "✓" : i + 1}</span><b>${s}</b>${i === 0 && rec.step > 0 ? '<span class="s ok" style="margin-left:auto">Clear</span>' : ""}</li>`).join("");
     if (rec.step >= 2 && !$("#scan img")) {
       try { const url = await blobUrl("/reads/" + rec.id + "/image"); $("#scan").innerHTML = `<img alt="Drawing" src="${url}">`; } catch (_) {}
@@ -358,22 +363,33 @@ tr.sel td{background:var(--brand-soft)}
     const open = Q.filter((q) => !q.answer).length;
     const warns = R.shop_check.filter((c) => c.status === "warn").length;
     const title = `${fv.part_no || rec.name}${fv.revision ? " rev " + fv.revision : ""}`;
+    const sizes = rec.sizes || [[rec.w, rec.h]], multi = sizes.length > 1;
+    state.sizes = sizes; state.sheet = 1;
+    const parts = R.parts || [], made = parts.filter((x) => x.source === "make"), bought = parts.filter((x) => x.source !== "make");
+    const check = [...(R.bom_check || []), ...(R.failed || []).map((x) => "Couldn't read " + x + ". Re-attach it and read again."), ...(R.over ? [`${R.over} more sheet(s) were over the ${24}-sheet limit and weren't read.`] : [])];
+    const skipped = (R.files || []).filter((x) => x.status === "skipped");
     main.innerHTML = `
       <div class="crumb">Read drawing / <b class="mono">${esc(title)}</b>${fv.description ? " · " + esc(fv.description) : ""}${fv.customer ? " · " + esc(fv.customer) : ""}
         <span class="sp"><button class="btn" id="new">New drawing</button><button class="btn" id="email">Copy questions email</button><button class="btn" id="pdf">Print / PDF</button><button class="btn p" id="xlsx">Export to Excel</button></span></div>
       <div class="res">
         <div class="pn">
           <div class="ph">Drawing<span class="mono">${esc(rec.name)} · read ${esc(rec.seconds)} s · export check: clear</span></div>
+          ${multi ? `<div class="pager"><button class="btn sm" id="prev" aria-label="Previous sheet">‹</button><b class="mono" id="pg"></b><button class="btn sm" id="next" aria-label="Next sheet">›</button><span class="mu" id="pgsrc"></span></div>` : ""}
           <div class="view" id="view">
             <div class="stage" id="stage"><img id="dimg" alt="Drawing"><div id="pins"></div><div class="box" id="box"><em></em></div></div>
             <div class="zoomctl"><button class="btn sm hidden" id="whole">Whole sheet</button></div>
             <div class="mini" id="mini"><img id="mimg" alt=""><i id="mbox"></i></div>
           </div>
           <div class="srcline" id="src">Click any value on the quote sheet to see where it came from.</div>
-          <div class="kpis"><div><span class="k">Fields read</span><b>${F.filter((f) => f.value).length} / ${F.length}</b></div><div><span class="k">Open questions</span><b>${open}</b></div><div><span class="k">Shop flags</span><b>${warns}</b></div></div>
+          <div class="kpis"><div><span class="k">Fields read</span><b>${F.filter((f) => f.value).length} / ${F.length}</b></div><div><span class="k">Open questions</span><b>${open}</b></div><div><span class="k">Shop flags</span><b>${warns}</b></div>${multi ? `<div><span class="k">Sheets</span><b>${sizes.length}</b></div>` : ""}${R.due ? `<div><span class="k">Quote due</span><b>${esc(R.due)}</b></div>` : ""}</div>
         </div>
         <div class="stack">
+          ${check.length ? `<div class="pn"><div class="ph"><span class="s wa" style="margin:0">Package check</span><span>Parts list against the sheets</span></div><ul class="chk">${check.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
           <div class="pn"><div class="ph">Questions for the customer<span>${open ? open + " open" : "None open"}</span></div><div id="qs"></div></div>
+          ${(R.sheets || []).length > 1 ? `<div class="pn"><div class="ph">Sheet index<span>${R.sheets.length} sheets</span></div><table><tr><th>Sheet</th><th>No.</th><th>Title</th><th>Kind</th></tr>${R.sheets.map((x) => `<tr class="click" data-sheet="${x.sheet}"><td class="mono">${x.sheet}</td><td class="mono">${esc(x.number)}</td><td>${esc(x.title)}</td><td class="mu">${esc(x.kind)}</td></tr>`).join("")}</table></div>` : ""}
+          ${made.length ? `<div class="pn"><div class="ph">Parts the shop makes (${made.length})</div><table><tr><th>Part no.</th><th>Description</th><th>Qty</th><th>Material</th><th>Route</th></tr>${made.map((x) => `<tr${x.sheet ? ` class="click" data-sheet="${x.sheet}"` : ""}><td class="mono"><b>${esc(x.part_no)}</b></td><td>${esc(x.description)}</td><td class="mono">${esc(x.qty)}</td><td class="mono">${esc([x.material, x.thickness].filter(Boolean).join(" / ") || "—")}</td><td class="mu">${esc(x.route)}</td></tr>`).join("")}</table></div>` : ""}
+          ${bought.length ? `<div class="pn"><div class="ph">Purchased or customer-supplied (${bought.length})</div><table>${bought.map((x) => `<tr><td class="mono">${esc(x.part_no)}</td><td>${esc(x.description)}</td><td class="mono">${esc(x.qty)}</td><td><span class="s ${x.source === "customer" ? "ru" : "ok"}">${x.source === "customer" ? "Customer supplied" : "Buy"}</span></td></tr>`).join("")}</table></div>` : ""}
+          ${skipped.length ? `<div class="pn"><div class="ph">Files not read<span>Ask the customer for these</span></div><table>${skipped.map((x) => `<tr><td class="mono"><b>${esc(x.name)}</b></td><td class="mu">${esc(x.why)}</td></tr>`).join("")}</table></div>` : ""}
           <div class="pn"><div class="ph">Quote sheet<span>Click a value to see its source · double-click to edit</span></div><table class="sheet" id="sheet"></table></div>
           <div class="pn"><div class="ph">Shop check<span id="shopnote"></span></div><table id="check"></table></div>
           <div class="pn"><div class="ph">Suggested route<span>Times are yours to fill in</span></div><table id="route"></table></div>
@@ -392,13 +408,29 @@ tr.sel td{background:var(--brand-soft)}
     $("#check").innerHTML = R.shop_check.length ? R.shop_check.map((c) => `<tr><td>${esc(c.item)}</td><td class="mu">${esc(c.result)}</td><td style="width:110px"><span class="s ${c.status === "ok" ? "ok" : c.status === "warn" ? "wa" : "ru"}">${c.status === "ok" ? "In house" : c.status === "warn" ? "Check" : "Outside"}</span></td></tr>`).join("") : `<tr><td class="mu">Nothing to check.</td></tr>`;
     $("#route").innerHTML = `<tr><th>Op</th><th>Operation</th><th>Work center</th></tr>` + R.route.map((r, i) => `<tr><td class="mono">${String((i + 1) * 10).padStart(3, "0")}</td><td>${esc(r.operation)}</td><td class="mu">${esc(r.work_center)}</td></tr>`).join("");
     drawQs(rec); drawSheet(rec);
+    main.querySelectorAll("[data-sheet]").forEach((tr) => tr.addEventListener("click", () => showSheet(+tr.dataset.sheet).then(() => $("#view").scrollIntoView({ block: "nearest", behavior: "smooth" }))));
+    if (multi) { $("#prev").onclick = () => showSheet(state.sheet - 1); $("#next").onclick = () => showSheet(state.sheet + 1); }
     try {
-      const url = await blobUrl("/reads/" + rec.id + "/image");
-      const img = $("#dimg"); img.src = url; $("#mimg").src = url;
-      await img.decode().catch(() => {});
-      fit(); drawPins(rec);
+      await showSheet(1);
       const ro = new ResizeObserver(() => { if (!$("#stage")) return ro.disconnect(); fit(); if (state.sel) focus(state.sel, true); }); ro.observe($("#view"));
     } catch (e) { $("#view").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  }
+
+  const sheetCache = {};
+  async function showSheet(k) {
+    const rec = state.read, n = state.sizes.length;
+    if (!rec || k < 1 || k > n || !$("#dimg")) return;
+    state.sheet = k; whole(); $("#box").classList.remove("on");
+    const key = rec.id + ":" + k;
+    const url = sheetCache[key] || (sheetCache[key] = await blobUrl("/reads/" + rec.id + "/image" + (n > 1 ? "?sheet=" + k : "")));
+    const img = $("#dimg"); img.src = url; $("#mimg").src = url;
+    await img.decode().catch(() => {});
+    if (n > 1) {
+      $("#pg").textContent = `Sheet ${k} of ${n}`; $("#prev").disabled = k === 1; $("#next").disabled = k === n;
+      const sh = (rec.result.sheets || []).find((x) => x.sheet === k);
+      $("#pgsrc").textContent = sh ? [sh.number, sh.title].filter(Boolean).join(" · ") : "";
+    }
+    fit(); drawPins(rec);
   }
 
   function drawQs(rec) {
@@ -448,7 +480,8 @@ tr.sel td{background:var(--brand-soft)}
   let S = { k: 1, w: 1, h: 1 };
   function fit() {
     const v = $("#view"), img = $("#dimg"), stage = $("#stage"); if (!v || !img || !stage || !state.read) return;
-    const W = state.read.w || img.naturalWidth, H = state.read.h || img.naturalHeight;
+    const dim = (state.sizes || [])[(state.sheet || 1) - 1] || [state.read.w, state.read.h];
+    const W = dim[0] || img.naturalWidth, H = dim[1] || img.naturalHeight;
     const k = Math.min((v.clientWidth - 28) / W, (v.clientHeight - 28) / H);
     S = { k, w: W, h: H, ox: (v.clientWidth - W * k) / 2, oy: (v.clientHeight - H * k) / 2 };
     img.style.width = W * k + "px"; img.style.height = H * k + "px";
@@ -456,18 +489,19 @@ tr.sel td{background:var(--brand-soft)}
   }
   function drawPins(rec) {
     const pins = $("#pins"); if (!pins) return;
-    pins.innerHTML = rec.result.fields.map((f, i) => f.box.length === 4 && f.status !== "ok" ? `<button class="pin ${f.status !== "ok" ? "wa" : ""}" data-k="${esc(f.key)}" title="${esc(f.label)}" style="left:${f.box[0] * S.k - 14}px;top:${f.box[1] * S.k + 6}px">${i + 1}</button>` : "").join("");
+    pins.innerHTML = rec.result.fields.map((f, i) => f.box.length === 4 && f.status !== "ok" && (f.sheet || 1) === (state.sheet || 1) ? `<button class="pin ${f.status !== "ok" ? "wa" : ""}" data-k="${esc(f.key)}" title="${esc(f.label)}" style="left:${f.box[0] * S.k - 14}px;top:${f.box[1] * S.k + 6}px">${i + 1}</button>` : "").join("");
     pins.querySelectorAll(".pin").forEach((p) => p.onclick = () => focus(p.dataset.k));
   }
   function focus(key, quiet) {
     if (!$("#box") || !state.read || !state.read.result) return;
     const rec = state.read, f = rec.result.fields.find((x) => x.key === key); if (!f) return;
+    if (f.sheet && f.sheet !== state.sheet && f.box.length === 4) { showSheet(f.sheet).then(() => focus(key, quiet)); return; }
     state.sel = key;
     document.querySelectorAll("#sheet tr").forEach((tr) => tr.classList.toggle("sel", tr.dataset.k === key));
     const box = $("#box"), v = $("#view"), stage = $("#stage");
     if (f.box.length !== 4) {
       box.classList.remove("on"); whole();
-      $("#src").innerHTML = `<b>${esc(f.label)}</b>: ${esc(f.value || "not on the drawing")} · ${esc(f.source || "no single place on the sheet")}`;
+      $("#src").innerHTML = `<b>${esc(f.label)}</b>: ${esc(f.value || "not on the drawing")} · ${esc(f.source || "no single place on the sheet")}${f.sheet === 0 ? " (from the other files in the request)" : ""}`;
       return;
     }
     const [x0, y0, x1, y1] = f.box, pad = 14;
@@ -488,7 +522,7 @@ tr.sel td{background:var(--brand-soft)}
     // minimap: the visible part of the sheet
     const W = S.w * S.k * z, H = S.h * S.k * z, m = $("#mbox");
     Object.assign(m.style, { left: (-tx / W) * 100 + "%", top: (-ty / H) * 100 + "%", width: (v.clientWidth / W) * 100 + "%", height: (v.clientHeight / H) * 100 + "%" });
-    $("#src").innerHTML = `<b>${esc(f.label)}</b> came from <b>${esc(f.source || "the drawing")}</b>${f.status !== "ok" ? ' · <span class="wa">needs a question to the customer</span>' : ""}${f.edited ? " · edited by your estimator" : ""}`;
+    $("#src").innerHTML = `<b>${esc(f.label)}</b> came from <b>${esc(f.source || "the drawing")}</b>${state.sizes.length > 1 ? " on sheet " + state.sheet : ""}${f.status !== "ok" ? ' · <span class="wa">needs a question to the customer</span>' : ""}${f.edited ? " · edited by your estimator" : ""}`;
     if (!quiet) $("#view").scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
   function whole() {

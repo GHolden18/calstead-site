@@ -200,7 +200,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
-        if n > (15_000_000 if self.path == "/files" or self.path.startswith("/x/") else 20000):
+        limit = 70_000_000 if self.path.startswith("/x/") else 15_000_000 if self.path == "/files" else 20000
+        if n > limit:   # /x/: a whole RFQ package for the drawing reader, base64
             raise ValueError("too big")
         return json.loads(self.rfile.read(n) or b"{}")
 
