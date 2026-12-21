@@ -1271,6 +1271,132 @@ def apply_checks(res, feats):
     return res
 
 
+# ---------- repeat parts: earlier reads of the same part numbers ----------
+def _pns(rec):
+    res = rec.get("result") or {}
+    f = {x["key"]: x["value"] for x in res.get("fields", [])}
+    out = {_norm(f.get("part_no", ""))} | {_norm(p.get("part_no", "")) for p in res.get("parts", [])}
+    return {x for x in out if len(x) >= 4}
+
+
+def history(rec):
+    mine = _pns(rec)
+    if not mine or rec.get("status") != "done":
+        return []
+    top = _norm(next((x["value"] for x in rec["result"].get("fields", []) if x["key"] == "part_no"), ""))
+    out = []
+    root = _path("reads")
+    for rid in os.listdir(root) if os.path.isdir(root) else []:
+        if rid == rec["id"]:
+            continue
+        r = get_read(rid)
+        if not r or r.get("status") != "done":
+            continue
+        shared = mine & _pns(r)
+        if not shared:
+            continue
+        res = r["result"]
+        f = {x["key"]: x["value"] for x in res.get("fields", [])}
+        out.append({"id": r["id"], "at": r["at"], "name": r["name"], "part_no": f.get("part_no", ""),
+                    "revision": f.get("revision", ""), "customer": f.get("customer", ""),
+                    "same_top": bool(top) and _norm(f.get("part_no", "")) == top,
+                    "shared": sorted(shared)[:12],
+                    "answers": [{"title": q["title"], "answer": q["answer"]} for q in res.get("questions", [])
+                                if q.get("answer") and q["answer"] != "Ask customer"][:12],
+                    "open": sum(1 for q in res.get("questions", []) if not q.get("answer"))})
+    return sorted(out, key=lambda x: x["at"], reverse=True)[:8]
+
+
+# ---------- read the RFQ inbox on its own ----------
+# Off unless READER_IMAP_HOST, READER_IMAP_USER and READER_IMAP_PASSWORD are set (an app password, never the
+# person's real one). Every READER_IMAP_EVERY seconds (default 120) it looks for new mail in READER_IMAP_FOLDER
+# (default INBOX) that carries a drawing-type attachment and reads the whole email, attachments and all, so the
+# result is waiting before anyone opens it. It only reads (BODY.PEEK): mail stays unread and nothing is sent or
+# moved. On first start it only notes where the inbox is, so old mail is never read. The export-control screen runs
+# first as usual; a marking that exists only as a picture is caught after the read, so point it at a commercial
+# RFQ inbox only.
+INBOX_EXT = re.compile(r"\.(pdf|dxf|step|stp|igs|iges|tif|tiff|png|jpe?g|zip|xlsx|xls|csv|docx)$", re.I)
+
+
+def _inbox_attachments(msg):
+    names = []
+    for part in msg.walk():
+        fn = part.get_filename()
+        if fn and INBOX_EXT.search(fn):
+            names.append(fn)
+    return names
+
+
+def inbox_once(imap=None):
+    import email
+    import email.header
+    import email.utils
+    import imaplib
+    host, user, pw = (os.environ.get(k, "") for k in ("READER_IMAP_HOST", "READER_IMAP_USER", "READER_IMAP_PASSWORD"))
+    if not imap and not (host and user and pw):
+        return []
+    st_path = _path("inbox.json")
+    st = _load(st_path, {})
+    own = imap is None
+    if own:
+        imap = imaplib.IMAP4_SSL(host, int(os.environ.get("READER_IMAP_PORT", "993")))
+        imap.login(user, pw)
+    started = []
+    try:
+        imap.select(os.environ.get("READER_IMAP_FOLDER", "INBOX"), readonly=True)
+        typ, data = imap.uid("SEARCH", None, "ALL")
+        uids = [int(x) for x in (data[0] or b"").split()] if typ == "OK" else []
+        if "last_uid" not in st:   # first start: begin with the next email that arrives
+            st["last_uid"] = max(uids, default=0)
+            _save(st_path, st)
+            return []
+        for uid in [u for u in uids if u > st["last_uid"]][:20]:
+            st["last_uid"] = uid
+            typ, got = imap.uid("FETCH", str(uid), "(BODY.PEEK[])")
+            raw = next((x[1] for x in got if isinstance(x, tuple)), b"") if typ == "OK" else b""
+            if not raw:
+                continue
+            msg = email.message_from_bytes(raw)
+            if not _inbox_attachments(msg):
+                continue
+            subj = str(email.header.make_header(email.header.decode_header(msg.get("Subject", "")))) or "RFQ email"
+            frm = email.utils.parseaddr(msg.get("From", ""))[1]
+            name = (re.sub(r"[^\w .-]+", " ", subj).strip()[:80] or "RFQ email") + ".eml"
+            code, out = start({"files": [{"name": name, "data": base64.b64encode(raw).decode()}], "commercial": True},
+                              {"e": "inbox: " + frm})
+            if code == 200:
+                rec = get_read(out["read"]["id"]) or out["read"]
+                rec.update(source="inbox", subject=subj, sender=frm)
+                _put(rec)
+                started.append(rec["id"])
+        _save(st_path, st)
+    finally:
+        if own:
+            try:
+                imap.logout()
+            except Exception:
+                pass
+    return started
+
+
+def _inbox_loop():
+    every = max(30, int(os.environ.get("READER_IMAP_EVERY", "120") or 120))
+    time.sleep(15)   # let the server finish starting
+    while True:
+        try:
+            got = inbox_once()
+            if got:
+                print(f"reader: inbox started {len(got)} read(s)", flush=True)
+        except Exception as err:   # keep watching; say why once per failure
+            print("reader: inbox check failed:", str(err)[:200], flush=True)
+        time.sleep(every)
+
+
+if os.environ.get("READER_IMAP_HOST") and not globals().get("_INBOX_STARTED"):
+    _INBOX_STARTED = True
+    threading.Thread(target=_inbox_loop, daemon=True).start()
+
+
 # ---------- counts for the portal: numbers only ----------
 def stats(month=None):
     month = month or dt.date.today().strftime("%Y-%m")
@@ -1461,7 +1587,7 @@ def handle(method, path, data, person):
         return "json", 404, {"error": "That read is gone."}
     what = m.group(2)
     if what is None:
-        return "json", 200, {"read": rec}
+        return "json", 200, {"read": rec, "history": history(rec)}
     if what == "image":
         sm = re.search(r"(?:^|&)sheet=(\d+)", query)
         png = _path("reads", rec["id"], f"s{int(sm.group(1)):02d}.png" if sm else "page.png")
