@@ -79,7 +79,7 @@ tr.sel td{background:var(--brand-soft)}
 .box{position:absolute;border:2px solid var(--ru);background:color-mix(in srgb,var(--brand) 10%,transparent);pointer-events:none;display:none}
 .box.wa{border-color:var(--wa);background:rgba(196,106,10,.08)}
 .box.on{display:block}
-.box em{position:absolute;left:100%;top:-2px;margin-left:8px;background:var(--ru);color:#fff;font:600 12px Inter,system-ui,sans-serif;font-style:normal;padding:3px 7px;white-space:nowrap;border-radius:4px}
+.box em{position:absolute;left:100%;top:-2px;background:var(--ru);color:#fff;font:600 12px/1.35 Inter,system-ui,sans-serif;font-style:normal;padding:4px 8px;white-space:normal;width:max-content;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.18)}
 .box.wa em{background:var(--wa)}
 .pin{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;background:var(--ru);color:#fff;font:600 10px Inter,system-ui,sans-serif;display:grid;place-items:center;border-radius:4px;cursor:pointer;border:0;padding:0}
 .pin.wa{background:var(--wa)}
@@ -150,6 +150,19 @@ ul.chk li{margin:3px 0}
 .hidden{display:none!important}
 @media (max-width:1000px){.grid2,.res,.reading,.shopgrid{grid-template-columns:1fr}.nav button{padding:0 10px}.user{display:none}.view,.scan{height:60vh}}
 @media print{.bar,.crumb .sp,.zoomctl,.mini,.pin,.btn,.toast{display:none!important}body{background:#fff}.res{grid-template-columns:1fr}.view,.res .view{height:auto}.stage{position:static;transform:none!important}.stage img{width:100%!important;height:auto!important}}
+
+/* Long text never runs off the screen: wrap everywhere, break long part numbers and words. */
+td,th,li,.q b,.q small,.ph,.ph span,.crumb,.crumb b,.srcline,.statrow,.kpis b,.pager .mu,.box em,.chk{overflow-wrap:anywhere;word-break:normal}
+.ph{flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+.ph span{min-width:0;text-align:right}
+.q{flex-wrap:wrap}
+.q .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:45%}
+.btn.sm{height:auto;min-height:28px;padding:5px 10px;white-space:normal;text-align:left;line-height:1.3;max-width:100%}
+.kpis{flex-wrap:wrap}
+.kpis div{min-width:120px}
+.res,.stack,.pair,.pair>*{min-width:0}
+.pn table{table-layout:auto}
+@media (max-width:700px){.pn table,.pn tbody,.pn tr,.pn td{display:block;width:auto!important}.pn tr{padding:8px 12px;border-bottom:1px solid var(--line2)}.pn td{border:0;padding:2px 0}.pn th{display:none}.pn tr:has(th){display:none}.q .acts{flex-basis:100%}.bar{padding:0 10px}.brand small{display:none}.brand{margin-right:6px}.nav{overflow-x:auto;min-width:0;flex:1}.nav button{white-space:nowrap;padding:0 8px;font-size:13px}.q .acts{max-width:100%;justify-content:flex-start;padding-left:34px}.crumb .sp{margin-left:0}td,th{padding:8px}}
 </style>
 </head>
 <body>
@@ -482,7 +495,7 @@ ul.chk li{margin:3px 0}
     const Q = rec.result.questions;
     $("#qs").innerHTML = Q.length ? Q.map((q, i) => `
       <div class="q"><span class="n ${q.answer ? "ok" : ""}">${q.answer ? "✓" : i + 1}</span><div><b>${esc(q.title)}</b><small>${q.answer ? "Answered: " + esc(q.answer) : esc(q.detail)}</small></div>
-      ${q.answer ? `<button class="btn sm" data-undo="${i}">Change</button>` : `${q.suggested ? `<button class="btn sm" data-ans="${i}" data-v="${esc(q.suggested)}">Use ${esc(q.suggested.length > 22 ? q.suggested.slice(0, 20) + "…" : q.suggested)}</button>` : ""}<button class="btn sm" data-ans="${i}" data-v="Ask customer">Ask customer</button>`}</div>`).join("")
+      <span class="acts">${q.answer ? `<button class="btn sm" data-undo="${i}">Change</button>` : `${q.suggested ? `<button class="btn sm" data-ans="${i}" data-v="${esc(q.suggested)}">Use ${esc(q.suggested)}</button>` : ""}<button class="btn sm" data-ans="${i}" data-v="Ask customer">Ask customer</button>`}</span></div>`).join("")
       : `<div class="empty">The drawing answered everything the quote needs.</div>`;
     $("#qs").querySelectorAll("[data-ans]").forEach((b) => b.onclick = async () => {
       b.disabled = true;
@@ -534,7 +547,14 @@ ul.chk li{margin:3px 0}
   }
   function drawPins(rec) {
     const pins = $("#pins"); if (!pins) return;
-    pins.innerHTML = rec.result.fields.map((f, i) => f.box.length === 4 && f.status !== "ok" && (f.sheet || 1) === (state.sheet || 1) ? `<button class="pin ${f.status !== "ok" ? "wa" : ""}" data-k="${esc(f.key)}" title="${esc(f.label)}" style="left:${f.box[0] * S.k - 14}px;top:${f.box[1] * S.k + 6}px">${i + 1}</button>` : "").join("");
+    const placed = [];
+    pins.innerHTML = rec.result.fields.map((f, i) => {
+      if (!(f.box.length === 4 && f.status !== "ok" && (f.sheet || 1) === (state.sheet || 1))) return "";
+      let x = f.box[0] * S.k - 14, y = f.box[1] * S.k + 6;
+      while (placed.some(([px, py]) => Math.abs(px - x) < 22 && Math.abs(py - y) < 22)) x -= 24;   // side by side, never on top of each other
+      placed.push([x, y]);
+      return `<button class="pin wa" data-k="${esc(f.key)}" title="${esc(f.label)}" style="left:${x}px;top:${y}px">${i + 1}</button>`;
+    }).join("");
     pins.querySelectorAll(".pin").forEach((p) => p.onclick = () => focus(p.dataset.k));
   }
   function focus(key, quiet) {
@@ -555,14 +575,15 @@ ul.chk li{margin:3px 0}
     box.querySelector("em").textContent = `${f.label}: ${f.value || "?"}`;
     // zoom so the box fills about a third of the view, with room for its label
     const bw = (x1 - x0) * S.k + 8, bh = (y1 - y0) * S.k + 8;
-    const z = Math.max(1, Math.min(4, (v.clientWidth * 0.38) / bw, (v.clientHeight * 0.3) / bh));
+    const z = Math.max(1, Math.min(3, (v.clientWidth * 0.38) / bw, (v.clientHeight * 0.3) / bh));
     const cx = (x0 * S.k + bw / 2) * z, cy = (y0 * S.k + bh / 2) * z;
     let tx = v.clientWidth * 0.36 - cx, ty = v.clientHeight / 2 - cy;
     tx = Math.min(pad, Math.max(v.clientWidth - S.w * S.k * z - pad, tx));
     ty = Math.min(pad, Math.max(v.clientHeight - S.h * S.k * z - pad, ty));
     if (S.w * S.k * z < v.clientWidth) tx = (v.clientWidth - S.w * S.k * z) / 2;
     stage.style.transform = `translate(${tx}px,${ty}px) scale(${z})`;
-    box.querySelector("em").style.transform = `scale(${1 / z})`; box.querySelector("em").style.transformOrigin = "0 0";
+    placeLabel(box.querySelector("em"), v, tx, ty, z, x0 * S.k - 4, y0 * S.k - 4, bw, bh);
+    document.querySelectorAll("#pins .pin").forEach((p) => { p.style.transform = `scale(${1 / z})`; });
     state.zoom = z > 1.05; v.classList.toggle("zoomed", state.zoom); $("#whole").classList.toggle("hidden", !state.zoom);
     // minimap: the visible part of the sheet
     const W = S.w * S.k * z, H = S.h * S.k * z, m = $("#mbox");
@@ -570,9 +591,33 @@ ul.chk li{margin:3px 0}
     $("#src").innerHTML = `<b>${esc(f.label)}</b> came from <b>${esc(f.source || "the drawing")}</b>${state.sizes.length > 1 ? " on sheet " + state.sheet : ""}${f.status !== "ok" ? ' · <span class="wa">needs a question to the customer</span>' : ""}${f.edited ? " · edited by your estimator" : ""}`;
     if (!quiet) $("#view").scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
+  // Keep the callout label inside the drawing frame: right of the box if there is room,
+  // else under it (or over it near the bottom), wrapped to the space that is left.
+  function placeLabel(em, v, tx, ty, z, bx, by, bw, bh) {
+    const vw = v.clientWidth, vh = v.clientHeight, gap = 8;
+    const L = tx + bx * z, Rr = L + bw * z, T = ty + by * z, B = T + bh * z;
+    Object.assign(em.style, { left: "", right: "", top: "", maxWidth: "", transformOrigin: "0 0" });
+    let tr = `scale(${1 / z})`;
+    const right = vw - Rr - gap - 12;
+    if (right >= 240) {
+      Object.assign(em.style, { left: bw + gap / z + "px", top: -2 / z + "px", maxWidth: Math.min(right, 520) + "px" });
+    } else {
+      const above = B + 70 > vh;
+      const top = above ? -gap / z : bh + gap / z;
+      if (above) tr += " translateY(-100%)";
+      const fromLeft = vw - Math.max(L, 0) - 12;
+      if (fromLeft >= 240) {
+        Object.assign(em.style, { left: Math.max(0, -tx / z - bx) + "px", top: top + "px", maxWidth: Math.min(fromLeft, 520) + "px" });
+      } else {
+        Object.assign(em.style, { left: "auto", right: "0px", top: top + "px", maxWidth: Math.min(Rr - 12, 520) + "px", transformOrigin: "100% 0" });
+      }
+    }
+    em.style.transform = tr;
+  }
   function whole() {
     state.zoom = false; const v = $("#view"); if (!v) return;
     v.classList.remove("zoomed"); $("#whole").classList.add("hidden");
+    document.querySelectorAll("#pins .pin").forEach((p) => { p.style.transform = ""; });
     $("#stage").style.transform = `translate(${S.ox}px,${S.oy}px)`;
   }
   document.addEventListener("click", (e) => { if (e.target.id === "whole") { whole(); $("#box").classList.remove("on"); state.sel = null; document.querySelectorAll("#sheet tr").forEach((tr) => tr.classList.remove("sel")); } });
