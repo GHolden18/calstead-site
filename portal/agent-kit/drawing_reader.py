@@ -1056,7 +1056,8 @@ def _read_package(rid):
                       if not any(_norm(m.split(" ")[0]) and _norm(m.split(" ")[0]) in _norm(x) for m in mine)]
             res["bom_check"] = mine + theirs
             res["failed"] = failed
-            res = ensure_eau(res, "\n".join(d["text"] for d in pkg.docs))
+            seen_qty = [f.get("value", "") for r in reads if r for f in r.get("fields", []) if f["key"] == "quantity"]
+            res = ensure_eau(res, "\n".join([d["text"] for d in pkg.docs] + seen_qty))
         res["shop_example"] = bool(shop().get("example"))
         res["files"] = pkg.log
         res["over"] = pkg.over
