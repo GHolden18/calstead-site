@@ -200,6 +200,12 @@ td,th,li,.q b,.q small,.ph,.ph span,.crumb,.crumb b,.srcline,.statrow,.kpis b,.p
 /* table cells wrap at spaces first; very long unbroken strings still break */
 td,th{overflow-wrap:break-word}
 .pn{overflow-x:auto}
+.modal{position:fixed;inset:0;background:rgba(20,22,40,.45);display:grid;place-items:center;z-index:50;padding:16px}
+.dlg{background:#fff;border-radius:10px;width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:0 18px 16px;box-shadow:0 20px 60px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:6px}
+.dlg .ph{margin:0 -18px 8px}
+.dlg input,.dlg textarea{width:100%;font:14px/1.45 Inter,system-ui,sans-serif;border:1px solid var(--line);border-radius:6px;padding:8px 10px;box-sizing:border-box}
+.dlg textarea{resize:vertical;min-height:260px}
+.dlg .row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.dlg .row .sp{flex:1}
 </style>
 </head>
 <body>
@@ -466,7 +472,7 @@ td,th{overflow-wrap:break-word}
     const skipped = (R.files || []).filter((x) => x.status === "skipped");
     main.innerHTML = `
       <div class="crumb">Read drawing / <b class="mono">${esc(title)}</b>${fv.description ? " · " + esc(fv.description) : ""}${fv.customer ? " · " + esc(fv.customer) : ""}
-        <span class="sp"><button class="btn" id="new">New drawing</button><button class="btn" id="email">Copy questions email</button><button class="btn" id="pdf">Print / PDF</button><button class="btn p" id="xlsx">Export to Excel</button></span></div>
+        <span class="sp"><button class="btn" id="new">New drawing</button><button class="btn" id="email">Draft reply email</button><button class="btn" id="pdf">Print / PDF</button><button class="btn" id="csv">CSV for ERP</button><button class="btn p" id="xlsx">Export to Excel</button></span></div>
       <div id="printout" class="printout"></div>
       <div class="res">
         <div class="pn drawpn">
@@ -484,6 +490,7 @@ td,th{overflow-wrap:break-word}
         <div class="stack">
           ${check.length ? `<div class="pn"><div class="ph"><span class="s wa" style="margin:0">Package check</span><span>Parts list against the sheets</span></div><ul class="chk">${check.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
           <div class="pn"><div class="ph">Questions for the customer<span>${open ? open + " open" : "None open"}</span></div><div id="qs"></div></div>
+          ${(R.checks || []).length ? `<div class="pn"><div class="ph">Design checks<span>Sheet metal math run by the reader on the measured drawing</span></div><table>${R.checks.map((c) => `<tr><td style="width:170px"><b>${esc(c.check)}</b></td><td class="mu">${esc(c.finding)}</td><td style="width:110px" class="mu">${(c.sheets || []).length > 1 ? "Sheets " + c.sheets.join(", ") : c.sheet ? "Sheet " + c.sheet : ""}</td><td style="width:90px"><span class="s ${c.status === "ok" ? "ok" : "wa"}">${c.status === "ok" ? "Clear" : "Check"}</span></td></tr>`).join("")}</table></div>` : ""}
           <div class="pair">
             <div class="pn"><div class="ph">Quote sheet<span>Click a value to see its source · double-click to edit</span></div><table class="sheet" id="sheet"></table></div>
             <div class="pn"><div class="ph">Shop check<span id="shopnote"></span></div><table id="check"></table></div>
@@ -519,11 +526,35 @@ td,th{overflow-wrap:break-word}
       } catch (e) { toast("Couldn't prepare the printout: " + (e.message || e)); }
       finally { btn.disabled = false; btn.textContent = "Print / PDF"; }
     };
+    $("#csv").onclick = () => download("/reads/" + rec.id + "/csv", "erp-import.csv").catch((e) => toast(e.message));
     $("#email").onclick = () => {
-      const qq = Q.filter((q) => !q.answer || q.answer === "Ask customer");
-      const known = F.filter((f) => f.value && f.status === "ok").slice(0, 8).map((f) => `- ${f.label}: ${f.value}`).join("\n");
-      const text = `Subject: Questions on ${title}\n\nHi,\n\nThanks for sending ${title}. Before we quote, can you confirm:\n\n${qq.map((q, i) => `${i + 1}. ${q.title}${q.detail ? " (" + q.detail + ")" : ""}`).join("\n") || "(no open questions)"}\n\nHere's what we read from the drawing, so nothing gets misread:\n${known}\n\nThanks,\n`;
-      navigator.clipboard.writeText(text).then(() => toast("Questions email copied."), () => toast("Couldn't copy. Your browser blocked it."));
+      const fx = Object.fromEntries(R.fields.map((f) => [f.key, f]));
+      const asked = Q.filter((q) => !q.answer || q.answer === "Ask customer");
+      const assumed = Q.filter((q) => q.answer && q.answer !== "Ask customer");
+      const known = R.fields.filter((f) => f.value && f.status === "ok" && !["due_date", "customer"].includes(f.key)).slice(0, 10);
+      const due = (fx.due_date && fx.due_date.value) || R.due || "";
+      const missing = (R.bom_check || []).filter((x) => /no detail sheet|not on the (parts list|BOM)|missing|lists .* as sheet/i.test(x));
+      const lines = [
+        `Hi${fv.customer ? " " + fv.customer + " team" : ""},`, "",
+        `Thanks for sending ${title}${fv.description ? " (" + fv.description + ")" : ""}. We're working on the quote${due ? " for your " + due + " due date" : ""}. A few things to confirm first:`, "",
+        ...asked.map((q, i) => `${i + 1}. ${q.title}${q.detail ? "\n   " + q.detail : ""}`),
+        ...(missing.length ? ["", "Files we didn't get:", ...missing.map((x) => "- " + x)] : []),
+        ...(assumed.length ? ["", "Unless you tell us otherwise, we'll quote it this way:", ...assumed.map((q) => `- ${q.title.replace(/\?$/, "")}: ${q.answer}`)] : []),
+        "", "Here's what we read from the drawing, so nothing gets misread:", ...known.map((f) => `- ${f.label}: ${f.value}`),
+        "", "Thanks,", ""];
+      const subject = `Questions on ${title}${fv.customer ? " for " + fv.customer : ""}`;
+      const box = document.createElement("div");
+      box.className = "modal";
+      box.innerHTML = `<div class="dlg" role="dialog" aria-label="Reply email draft"><div class="ph">Reply email draft<span>Edit it, then copy it or open it in your email</span></div>
+        <label class="mu">Subject</label><input id="esub" value="${esc(subject)}"><label class="mu">Message</label><textarea id="ebody" rows="18">${esc(lines.join("\n"))}</textarea>
+        <div class="row"><button class="btn" id="eclose">Close</button><span class="sp"></span><button class="btn" id="emailto">Open in email</button><button class="btn p" id="ecopy">Copy</button></div></div>`;
+      document.body.appendChild(box);
+      const close = () => box.remove();
+      box.onclick = (e) => { if (e.target === box) close(); };
+      $("#eclose").onclick = close;
+      $("#ecopy").onclick = () => navigator.clipboard.writeText("Subject: " + $("#esub").value + "\n\n" + $("#ebody").value).then(() => toast("Email copied."), () => toast("Couldn't copy. Your browser blocked it."));
+      $("#emailto").onclick = () => { location.href = "mailto:?subject=" + encodeURIComponent($("#esub").value) + "&body=" + encodeURIComponent($("#ebody").value); };
+      $("#ebody").focus();
     };
     $("#shopnote").textContent = R.shop_example ? "Checked against example shop data" : "";
     $("#check").innerHTML = R.shop_check.length ? R.shop_check.map((c) => `<tr><td>${esc(c.item)}</td><td class="mu">${esc(c.result)}</td><td style="width:110px"><span class="s ${c.status === "ok" ? "ok" : c.status === "warn" ? "wa" : "ru"}">${c.status === "ok" ? "In house" : c.status === "warn" ? "Check" : "Outside"}</span></td></tr>`).join("") : `<tr><td class="mu">Nothing to check.</td></tr>`;

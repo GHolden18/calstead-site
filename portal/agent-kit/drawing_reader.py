@@ -12,6 +12,7 @@ Pages (all need a signed-in portal session, see chat_server.py):
   GET  /x/reads/<id>          one read: status, steps, result
   GET  /x/reads/<id>/image    the drawing as the PNG Claude read (boxes are in its pixels); ?sheet=N for sheet N
   GET  /x/reads/<id>/xlsx     the quote sheet as an Excel file
+  GET  /x/reads/<id>/csv      parts and routing as an ERP import CSV
   POST /x/reads/<id>/field    {key, value}   an estimator's correction
   POST /x/reads/<id>/answer   {index, answer}   answer to an open question
   GET  /x/shop, POST /x/shop  the shop setup the reader checks drawings against
@@ -97,7 +98,29 @@ EXAMPLE_SHOP = {
 FIELDS = [("part_no", "Part no."), ("revision", "Revision"), ("description", "Description"), ("customer", "Customer"),
           ("material", "Material"), ("thickness", "Thickness"), ("flat_size", "Flat blank"), ("bends", "Bends"),
           ("bend_radius", "Bend radius"), ("holes", "Holes"), ("forms", "Forms / louvers"), ("hardware", "Hardware"),
-          ("welds", "Welds"), ("finish", "Finish"), ("tolerances", "Tolerances"), ("quantity", "Quantity")]
+          ("welds", "Welds"), ("finish", "Finish"), ("cosmetic", "Cosmetic surfaces"), ("tolerances", "Tolerances"),
+          ("quantity", "Quantity"), ("release_qty", "Release qty"), ("annual_qty", "Annual usage"),
+          ("due_date", "Quote due")]
+
+# Numbers the reader measures off the drawing so the code can do the sheet metal math itself.
+# -1 means "not shown". All lengths in inches (convert mm / 25.4).
+_N = {"type": "number"}
+_S = {"type": "string"}
+def _obj(**props):
+    return {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
+FEATURES = _obj(
+    units=_S, material_family={"type": "string", "enum": ["steel", "stainless", "aluminum", "other", "unknown"]},
+    thickness_in=_N, bend_radius_in=_N,
+    holes={"type": "array", "items": _obj(label=_S, dia_in=_N, to_bend_in=_N, to_edge_in=_N)},
+    countersinks={"type": "array", "items": _obj(label=_S, hole_dia_in=_N, head_dia_in=_N, angle_deg=_N)},
+    forms={"type": "array", "items": _obj(label=_S, kind=_S, to_bend_in=_N)},
+    hems={"type": "array", "items": _obj(label=_S, kind={"type": "string", "enum": ["closed", "open", "teardrop"]},
+                                          gap_in=_N, length_in=_N)},
+    hardware={"type": "array", "items": _obj(label=_S, part=_S, thread=_S, metric={"type": "boolean"})},
+    flat_checks={"type": "array", "items": _obj(label=_S, flat_in=_N, outside_flanges_in={"type": "array", "items": _N},
+                                                angle_deg=_N)},
+    tolerances={"type": "array", "items": _obj(label=_S, tol_in=_N, across_bend={"type": "boolean"})},
+)
 
 SCHEMA = {
     "type": "object", "additionalProperties": False,
@@ -128,8 +151,10 @@ SCHEMA = {
             "properties": {"item": {"type": "string"}, "result": {"type": "string"},
                            "status": {"type": "string", "enum": ["ok", "warn", "outside"]}}}},
         "unreadable": {"type": "array", "items": {"type": "string"}},
+        "features": FEATURES,
     },
 }
+SCHEMA["required"] = SCHEMA["required"] + ["features"]
 
 PROMPT = """You are the first-read estimator at a sheet metal fabrication shop. Read this customer drawing
 the way an experienced estimator would before quoting. Never price anything.
@@ -137,6 +162,9 @@ the way an experienced estimator would before quoting. Never price anything.
 Report each of these fields once, using exactly these keys: {keys}.
 - value: short, shop-style, e.g. "AL 5052-H32", "0.090 in", "18.62 x 12.40 in", "2 x 90 deg up, 1.50 flange".
   Use "" when the drawing does not show it.
+  cosmetic: surfaces called out as cosmetic / class A / "no tool marks" / "no visible weld", and where.
+  quantity: every quantity the drawing gives, as written. release_qty: per-release or per-order quantity.
+  annual_qty: annual or yearly usage (EAU) only if stated. due_date: the quote due date if stated.
 - source: where on the drawing it came from, e.g. "Note 1", "Title block", "Flat pattern", "Formed view".
 - status: "ok" when the drawing states it clearly; "ask" when it is vague or needs the customer
   (e.g. "per supplier standard"); "missing" when a quote needs it and the drawing does not show it.
@@ -151,6 +179,16 @@ shop_check: check material, size, gauge, forming, hardware and finish against th
 "ok" when the shop can do it, "warn" when it is outside a listed limit or needs a tool the shop doesn't list,
 "outside" when it goes to an outside vendor. If the shop setup is marked as example data, still check against it.
 unreadable: anything you could not read clearly.
+features: numbers measured off this drawing so the shop's own math can check them. Inches (mm / 25.4); -1 when not
+shown. units: "inch", "metric" or "mixed" for the drawing's dimensions. thickness_in and bend_radius_in as dimensioned.
+holes: each hole or hole group near a bend or edge: dia_in, to_bend_in (edge of hole to the inside of the nearest bend
+line or formed flange), to_edge_in (edge of hole to the nearest blank edge). countersinks: hole_dia_in, head_dia_in
+(countersink diameter), angle_deg. forms: louvers, extrusions, embosses, lances: kind and to_bend_in. hems: kind, gap_in
+(0 for closed), length_in (return length). hardware: each PEM / insert / stud: part number as written, thread, metric
+true for M-threads. flat_checks: when a flat blank length and the formed outside flange lengths across the same
+direction are both dimensioned: flat_in, outside_flanges_in (in order), angle_deg of the bends. tolerances: each
+tolerance tighter than +/-0.010, tol_in as the +/- value, across_bend true when the dimension crosses a bend.
+Leave a list empty when the drawing shows none.
 export_marking_found: true if the drawing carries any ITAR, EAR or export-control marking; quote it in
 export_marking_text. Then leave every other list empty.
 
@@ -961,7 +999,8 @@ EAU = re.compile(r"annual|per\s*(?:year|yr)|/\s*(?:year|yr)\b|\byearly\b|\bEAU\b
 def ensure_eau(res, docs_text=""):
     """Missing annual usage is always the first question."""
     q = {f["key"]: f for f in res.get("fields", [])}.get("quantity")
-    known = EAU.search((q or {}).get("value", "")) or EAU.search(docs_text or "")
+    a = {f["key"]: f for f in res.get("fields", [])}.get("annual_qty")
+    known = (a and a.get("value")) or EAU.search((q or {}).get("value", "")) or EAU.search(docs_text or "")
     if known:
         return res
     qs = [x for x in res.get("questions", []) if not EAU.search(x.get("title", "") + " " + x.get("detail", ""))]
@@ -1011,8 +1050,10 @@ def _read_package(rid):
             if res.get("export_marking_found"):
                 return _stop(rec, folder, "drawing: " + (res.get("export_marking_text") or "export-control marking")[:120])
             step(3)
+            feats = [(1, res.get("features"))]
             res = _clean(res, *sizes[0])
             res = ensure_eau(res)
+            res = apply_checks(res, feats)
         else:
             reads, failed, done = [None] * len(pkg.sheets), [], [0]
 
@@ -1058,7 +1099,16 @@ def _read_package(rid):
             res["bom_check"] = mine + theirs
             res["failed"] = failed
             seen_qty = [f.get("value", "") for r in reads if r for f in r.get("fields", []) if f["key"] == "quantity"]
+            seen_qty += [f.get("value", "") for r in reads if r for f in r.get("fields", []) if f["key"] == "annual_qty" and f.get("value")]
             res = ensure_eau(res, "\n".join([d["text"] for d in pkg.docs] + seen_qty))
+            if res.get("due"):
+                dd = next((f for f in res["fields"] if f["key"] == "due_date"), None)
+                if dd and not dd.get("value"):
+                    dd.update(value=res["due"], status="ok", source=dd.get("source") or "Request")
+                elif not dd:
+                    res["fields"].append({"key": "due_date", "value": res["due"], "source": "Request", "status": "ok",
+                                          "sheet": 0, "box": [], "label": "Quote due", "edited": False})
+            res = apply_checks(res, [(i + 1, r.get("features")) for i, r in enumerate(reads) if r])
         res["shop_example"] = bool(shop().get("example"))
         res["files"] = pkg.log
         res["over"] = pkg.over
@@ -1067,6 +1117,158 @@ def _read_package(rid):
         step(rec.get("step", 0), status="failed", error=str(err)[:300])
     finally:
         _report()
+
+
+# ---------- sheet metal checks: the shop's math, run in code on what the reader measured ----------
+K_FACTOR = 0.44
+
+
+def _num(v):
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    return v if v >= 0 else None
+
+
+def _thick_from(text):
+    m = re.search(r"(\d*\.\d+)\s*(?:in|\"|$)", text or "")
+    if m:
+        return float(m.group(1))
+    m = re.search(r"(\d+(?:\.\d+)?)\s*mm", text or "", re.I)
+    if m:
+        return float(m.group(1)) / 25.4
+    g = re.search(r"\b(\d{1,2})\s*(?:ga|gauge)\b", text or "", re.I)
+    return {7: .1793, 8: .1644, 10: .1345, 11: .1196, 12: .1046, 13: .0897, 14: .0747, 16: .0598, 18: .0478,
+            20: .0359, 22: .0299, 24: .0239}.get(int(g.group(1))) if g else None
+
+
+def design_checks(feats, std_radius=0.06):
+    """feats: [(sheet, features)]. Returns rows {check, finding, status, sheet} and questions for each warning."""
+    rows, qs = [], []
+    fmt = lambda v: f"{v:.3f}".lstrip("0") if v < 1 else f"{v:.3f}"
+
+    def warn(check, finding, sheet, ask):
+        same = next((r for r in rows if r["finding"] == finding), None)
+        if same:   # the same finding on another sheet: one row, one question
+            same["sheets"].append(sheet)
+            same["sheet"] = 0
+            return
+        rows.append({"check": check, "finding": finding, "status": "warn", "sheet": sheet, "sheets": [sheet]})
+        if ask not in {q["title"] for q in qs}:
+            qs.append({"key": "rule", "title": ask, "detail": finding, "suggested": "", "answer": ""})
+
+    counts = {}
+    for sheet, f in feats:
+        if not f:
+            continue
+        T = _num(f.get("thickness_in"))
+        R = _num(f.get("bend_radius_in"))
+        r_note = ""
+        if R is None:
+            R, r_note = std_radius, f" (using the shop standard {fmt(std_radius)} radius)"
+        fam = f.get("material_family", "unknown")
+        if T:
+            for h in f.get("holes", []):
+                d, tb, te = _num(h.get("dia_in")), _num(h.get("to_bend_in")), _num(h.get("to_edge_in"))
+                counts["Hole to bend"] = counts.get("Hole to bend", 0) + 1
+                need = 2 * T + R
+                if tb is not None and tb < need:
+                    warn("Hole to bend", f"{h.get('label') or 'Hole'} is {fmt(tb)} from the bend; about {fmt(need)} "
+                         f"(2T + R) keeps it round{r_note}.", sheet, f"Can {h.get('label') or 'the hole'} move off the bend, or be pierced after forming?")
+                if d is not None and d < T:
+                    warn("Hole size", f"{h.get('label') or 'Hole'} is Ø{fmt(d)} in {fmt(T)} stock, smaller than the thickness.",
+                         sheet, f"OK to drill or ream {h.get('label') or 'the small hole'}?")
+                if te is not None and te < T:
+                    warn("Hole to edge", f"{h.get('label') or 'Hole'} is {fmt(te)} from the edge, less than the {fmt(T)} thickness.",
+                         sheet, f"Can {h.get('label') or 'the hole'} move in from the edge?")
+            for c in f.get("countersinks", []):
+                hd, dd, a = _num(c.get("hole_dia_in")), _num(c.get("head_dia_in")), _num(c.get("angle_deg"))
+                counts["Countersink depth"] = counts.get("Countersink depth", 0) + 1
+                if hd and dd and a and dd > hd and 0 < a < 180:
+                    import math
+                    depth = (dd - hd) / 2 / math.tan(math.radians(a / 2))
+                    if depth >= T:
+                        warn("Countersink depth", f"{c.get('label') or 'Countersink'} Ø{fmt(dd)} x {a:g}° is about {fmt(depth)} deep, "
+                             f"deeper than the {fmt(T)} stock. It would cut through and leave a knife edge.", sheet,
+                             f"Dimple or use a smaller head for {c.get('label') or 'the countersink'}?")
+                    elif depth > 0.6 * T:
+                        warn("Countersink depth", f"{c.get('label') or 'Countersink'} is about {fmt(depth)} deep in {fmt(T)} stock "
+                             f"({depth / T:.0%} of the thickness), leaving a thin land.", sheet,
+                             f"Is the countersink depth on {c.get('label') or 'the hole'} OK as drawn?")
+            for m in f.get("forms", []):
+                tb = _num(m.get("to_bend_in"))
+                counts["Form to bend"] = counts.get("Form to bend", 0) + 1
+                need = 3 * T + R
+                if tb is not None and tb < need:
+                    warn("Form to bend", f"{m.get('label') or m.get('kind') or 'Form'} is {fmt(tb)} from the bend; about {fmt(need)} "
+                         f"(3T + R) keeps the tooling clear{r_note}.", sheet, f"Can {m.get('label') or 'the form'} move away from the bend?")
+            for h in f.get("hems", []):
+                g, ln = _num(h.get("gap_in")), _num(h.get("length_in"))
+                counts["Hems"] = counts.get("Hems", 0) + 1
+                if h.get("kind") == "open" and g is not None and 0 < g < T:
+                    warn("Hem", f"{h.get('label') or 'Open hem'} gap {fmt(g)} is under the {fmt(T)} thickness; most hem tools hold about 1T.",
+                         sheet, f"Can the hem gap on {h.get('label') or 'the hem'} be {fmt(T)} or closed?")
+                if ln is not None and ln < 4 * T:
+                    warn("Hem", f"{h.get('label') or 'Hem'} return {fmt(ln)} is under about {fmt(4 * T)} (4T), short for the hemming die.",
+                         sheet, f"Can the hem on {h.get('label') or 'the part'} be {fmt(4 * T)} long?")
+                if h.get("kind") == "closed" and fam == "aluminum":
+                    warn("Hem", f"{h.get('label') or 'Closed hem'} in aluminum can crack on the fold.", sheet,
+                         "Is an open or teardrop hem OK in aluminum?")
+            r_min = {"aluminum": 1.0, "stainless": 0.5, "steel": 0.5}.get(fam)
+            if r_min and _num(f.get("bend_radius_in")) is not None and R < r_min * T:
+                warn("Bend radius", f"Inside radius {fmt(R)} is under about {fmt(r_min * T)} ({r_min:g}T) for {fam} at {fmt(T)}.",
+                     sheet, "Can the inside bend radius open up?")
+            for fc in f.get("flat_checks", []):
+                import math
+                flat, fl, a = _num(fc.get("flat_in")), [x for x in (fc.get("outside_flanges_in") or []) if _num(x)], _num(fc.get("angle_deg")) or 90
+                if flat and len(fl) >= 2:
+                    n = len(fl) - 1
+                    ba = math.pi / 180 * a * (R + K_FACTOR * T)
+                    bd = 2 * (R + T) * math.tan(math.radians(a / 2)) - ba
+                    calc = sum(fl) - n * bd
+                    counts["Flat vs formed"] = counts.get("Flat vs formed", 0) + 1
+                    if abs(calc - flat) > max(0.03, 0.003 * flat):
+                        warn("Flat vs formed", f"{fc.get('label') or 'Flat'} says {fmt(flat)}, but the formed flanges "
+                             f"{' + '.join(fmt(x) for x in fl)} with {n} bend(s) at R{fmt(R)} work out to about {fmt(calc)} (K {K_FACTOR}).",
+                             sheet, "Which governs, the flat pattern or the formed dimensions?")
+        for t in f.get("tolerances", []):
+            tol = _num(t.get("tol_in"))
+            counts["Tolerances"] = counts.get("Tolerances", 0) + 1
+            if tol is None:
+                continue
+            if t.get("across_bend") and tol < 0.010:
+                warn("Tolerance", f"{t.get('label') or 'A dimension'} holds ±{fmt(tol)} across a bend; a press brake holds about ±.010 per bend.",
+                     sheet, f"Can {t.get('label') or 'that dimension'} open to ±.010 across the bend?")
+            elif tol < 0.005:
+                warn("Tolerance", f"{t.get('label') or 'A dimension'} holds ±{fmt(tol)}, tighter than laser cutting holds (about ±.005).",
+                     sheet, f"Is ±{fmt(tol)} on {t.get('label') or 'that dimension'} needed?")
+        units = (f.get("units") or "").lower()
+        hw = f.get("hardware", [])
+        counts["Hardware threads"] = counts.get("Hardware threads", 0) + len(hw)
+        metric = [h for h in hw if h.get("metric")]
+        inch = [h for h in hw if not h.get("metric")]
+        if metric and (units == "inch" or inch):
+            warn("Mixed units", f"Metric hardware ({', '.join(h.get('part') or h.get('thread') for h in metric)}) on an "
+                 f"{'inch drawing' if units == 'inch' else 'assembly that also uses inch hardware'}.", sheet,
+                 "Are the metric studs or nuts intended?")
+    seen = {r["check"] for r in rows}
+    for k, n in counts.items():
+        if n and k not in seen and not (k == "Hems" and "Hem" in seen) and not (k == "Tolerances" and "Tolerance" in seen) \
+                and not (k == "Hardware threads" and "Mixed units" in seen):
+            rows.append({"check": k, "finding": f"{n} checked, all clear.", "status": "ok", "sheet": 0})
+    return rows, qs
+
+
+def apply_checks(res, feats):
+    std = _thick_from((shop().get("standards") or "").split("radius")[-1]) or 0.06
+    rows, qs = design_checks(feats, std)
+    res["checks"] = rows
+    have = {q["title"] for q in res.get("questions", [])}
+    eau = [q for q in res.get("questions", []) if q.get("key") == "quantity" and EAU.search(q.get("title", ""))]
+    rest = [q for q in res.get("questions", []) if q not in eau]
+    res["questions"] = eau + rest + [q for q in qs if q["title"] not in have]
+    return res
 
 
 # ---------- counts for the portal: numbers only ----------
@@ -1164,8 +1366,69 @@ def xlsx(rec):
             r += 2
         for col, wdt in zip("ABCDEFGH", (16, 34, 8, 18, 12, 16, 8, 34)):
             wp.column_dimensions[col].width = wdt
+    if res.get("checks"):
+        wc = wb.create_sheet("Design checks")
+        for i, h in enumerate(["Check", "Finding", "Sheets", "Result"]):
+            c = wc.cell(1, i + 1, h)
+            c.font, c.fill = Font(bold=True, color="FFFFFF"), head
+        for n, x in enumerate(res["checks"], 2):
+            for i, v in enumerate([x["check"], x["finding"], ", ".join(map(str, x.get("sheets") or ([x["sheet"]] if x.get("sheet") else []))),
+                                   "Clear" if x["status"] == "ok" else "Check"]):
+                wc.cell(n, i + 1, v).alignment = Alignment(wrap_text=True, vertical="top")
+        for col, wdt in zip("ABCD", (20, 80, 12, 10)):
+            wc.column_dimensions[col].width = wdt
+    wi = wb.create_sheet("ERP import")
+    rows = import_rows(rec)
+    for i, h in enumerate(IMPORT_COLS):
+        c = wi.cell(1, i + 1, h)
+        c.font, c.fill = Font(bold=True, color="FFFFFF"), head
+    for n, row in enumerate(rows, 2):
+        for i, v in enumerate(row):
+            wi.cell(n, i + 1, v)
+    for i in range(len(IMPORT_COLS)):
+        wi.column_dimensions[chr(65 + i)].width = 16
     out = _path("reads", rec["id"], "quote-sheet.xlsx")
     wb.save(out)
+    return out
+
+
+# One row per part per operation: the shape most job-shop ERPs (JobBOSS, E2, ProShop, Global Shop) map on import.
+IMPORT_COLS = ["Level", "Part No", "Rev", "Description", "Parent", "Qty Per", "Make/Buy", "Material", "Thickness",
+               "Op Seq", "Operation", "Work Center", "Setup Hrs", "Run Min/Pc", "Customer", "Quote Due", "Release Qty",
+               "Annual Qty", "Notes"]
+
+
+def import_rows(rec):
+    res = rec["result"]
+    f = {x["key"]: x["value"] for x in res["fields"]}
+    top = f.get("part_no") or rec.get("name", "")
+    common = [f.get("customer", ""), f.get("due_date") or res.get("due", ""), f.get("release_qty", ""), f.get("annual_qty", "")]
+    rows = []
+    ops = res.get("route") or [{"operation": "", "work_center": ""}]
+    for n, op in enumerate(ops, 1):
+        rows.append([0, top, f.get("revision", ""), f.get("description", ""), "", 1, "Make", f.get("material", ""),
+                     f.get("thickness", ""), n * 10, op["operation"], op["work_center"], "", ""] + common
+                    + ["Open questions: %d" % sum(1 for q in res.get("questions", []) if not q.get("answer")) if n == 1 else ""])
+    for p in res.get("parts", []):
+        if _norm(p["part_no"]) == _norm(top):
+            continue
+        mb = {"make": "Make", "buy": "Buy", "customer": "Customer supplied"}.get(p["source"], p["source"])
+        chain = [x.strip() for x in re.split(r">|->|,", p.get("route") or "") if x.strip()] if p["source"] == "make" else []
+        for n, op in enumerate(chain or [""], 1):
+            rows.append([1, p["part_no"], "", p["description"], top, p["qty"], mb, p["material"], p["thickness"],
+                         n * 10 if op else "", op, "", "", ""] + common + [""])
+    return rows
+
+
+def import_csv(rec):
+    import csv
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(IMPORT_COLS)
+    w.writerows(import_rows(rec))
+    out = _path("reads", rec["id"], "erp-import.csv")
+    with open(out, "w", encoding="utf-8", newline="") as fh:
+        fh.write(buf.getvalue())
     return out
 
 
@@ -1190,7 +1453,7 @@ def handle(method, path, data, person):
             return "json", 200, {"shop": s}
         return "json", 200, {"shop": shop()}
     path, _, query = path.partition("?")
-    m = re.fullmatch(r"/reads/([0-9a-f]{12})(?:/(image|xlsx|field|answer))?", path)
+    m = re.fullmatch(r"/reads/([0-9a-f]{12})(?:/(image|xlsx|csv|field|answer))?", path)
     if not m:
         return "json", 404, {"error": "not found"}
     rec = get_read(m.group(1))
@@ -1209,6 +1472,10 @@ def handle(method, path, data, person):
         f = {x["key"]: x["value"] for x in rec["result"]["fields"]}
         name = re.sub(r"[^\w.-]+", "-", f"{f.get('part_no') or 'drawing'}-rev-{f.get('revision') or 'x'}-quote-sheet.xlsx")
         return "file", xlsx(rec), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name
+    if what == "csv":
+        f = {x["key"]: x["value"] for x in rec["result"]["fields"]}
+        name = re.sub(r"[^\w.-]+", "-", f"{f.get('part_no') or 'drawing'}-rev-{f.get('revision') or 'x'}-erp-import.csv")
+        return "file", import_csv(rec), "text/csv", name
     if what == "field":
         for x in rec["result"]["fields"]:
             if x["key"] == data.get("key"):
