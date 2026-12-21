@@ -150,7 +150,24 @@ ul.chk li{margin:3px 0}
 .toast.on{opacity:1}
 .hidden{display:none!important}
 @media (max-width:1000px){.grid2,.res,.reading,.shopgrid{grid-template-columns:1fr}.nav button{padding:0 10px}.user{display:none}.view,.scan{height:60vh}}
-@media print{.bar,.crumb .sp,.zoomctl,.mini,.pin,.btn,.toast{display:none!important}body{background:#fff}.res{grid-template-columns:1fr}.view,.res .view{height:auto}.stage{position:static;transform:none!important}.stage img{width:100%!important;height:auto!important}}
+.printout{display:none}
+@media print{
+  @page{size:letter;margin:12mm}
+  .bar,.crumb,.drawpn,.btn,.toast,.acctmenu,.q .acts{display:none!important}
+  body,html{background:#fff!important}
+  .printout{display:block}
+  .printout h1{font:600 20px Inter,system-ui,sans-serif;margin:0 0 4px}
+  .printout p{font-size:12px;color:#555;margin:0 0 10px}
+  .printout figure{margin:0 0 8px;break-inside:avoid;page-break-inside:avoid}
+  .printout figure+figure{break-before:page}
+  .printout figcaption{font-size:11px;color:#555;margin-bottom:4px}
+  .printout img{width:100%;max-height:235mm;object-fit:contain;border:1px solid #ccc;display:block}
+  .res{display:block!important;padding:0!important;break-before:page}
+  .pair{display:block!important}
+  .pn{box-shadow:none!important;border:1px solid #ccc!important;margin:0 0 10px!important;break-inside:auto}
+  tr,.q{break-inside:avoid}
+  .res .pn .view,#thumbs,.pager{display:none!important}
+}
 
 /* Long text never runs off the screen: wrap everywhere, break long part numbers and words. */
 td,th,li,.q b,.q small,.ph,.ph span,.crumb,.crumb b,.srcline,.statrow,.kpis b,.pager .mu,.box em,.chk{overflow-wrap:anywhere;word-break:normal}
@@ -257,6 +274,18 @@ td,th{overflow-wrap:break-word}
     return j;
   }
   const post = (path, body) => call(path, { method: "POST", body: JSON.stringify(body) });
+  function shrink(url, max) {
+    return new Promise((ok, no) => {
+      const im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+        const c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+        ok(c.toDataURL("image/jpeg", 0.85));
+      };
+      im.onerror = () => no(new Error("sheet image didn't load")); im.src = url;
+    });
+  }
   async function blobUrl(path) {
     const r = await raw(path);
     if (!r.ok) throw new Error("Couldn't load the file.");
@@ -438,8 +467,9 @@ td,th{overflow-wrap:break-word}
     main.innerHTML = `
       <div class="crumb">Read drawing / <b class="mono">${esc(title)}</b>${fv.description ? " · " + esc(fv.description) : ""}${fv.customer ? " · " + esc(fv.customer) : ""}
         <span class="sp"><button class="btn" id="new">New drawing</button><button class="btn" id="email">Copy questions email</button><button class="btn" id="pdf">Print / PDF</button><button class="btn p" id="xlsx">Export to Excel</button></span></div>
+      <div id="printout" class="printout"></div>
       <div class="res">
-        <div class="pn">
+        <div class="pn drawpn">
           <div class="ph">Drawing<span class="mono">${esc(rec.name)} · read ${esc(rec.seconds)} s · export check: clear</span></div>
           ${multi ? `<div class="pager"><button class="btn sm" id="prev" aria-label="Previous sheet">‹</button><b class="mono" id="pg"></b><button class="btn sm" id="next" aria-label="Next sheet">›</button><span class="mu" id="pgsrc"></span></div>` : ""}
           <div class="view" id="view">
@@ -471,7 +501,24 @@ td,th{overflow-wrap:break-word}
       </div>`;
     $("#new").onclick = home;
     $("#xlsx").onclick = () => download("/reads/" + rec.id + "/xlsx", "quote-sheet.xlsx").catch((e) => toast(e.message));
-    $("#pdf").onclick = () => window.print();
+    $("#pdf").onclick = async () => {
+      // Printing the full-size sheet PNGs (and the zoomed stage) makes Chrome's preview hang,
+      // so print a light copy: each sheet shrunk to a 1600 px JPEG, then the result tables.
+      const btn = $("#pdf"); btn.disabled = true; btn.textContent = "Preparing…";
+      try {
+        const out = $("#printout"), imgs = [];
+        for (let k = 1; k <= sizes.length; k++) {
+          const key = rec.id + ":" + k;
+          const url = sheetCache[key] || (sheetCache[key] = await blobUrl("/reads/" + rec.id + "/image?sheet=" + k));
+          imgs.push(await shrink(url, 1600));
+        }
+        out.innerHTML = `<h1>${esc(title)}</h1><p>${esc([fv.description, fv.customer, rec.name, "read " + new Date(rec.at || Date.now()).toLocaleDateString()].filter(Boolean).join(" · "))}</p>` +
+          imgs.map((u, i) => `<figure><figcaption>Sheet ${i + 1} of ${imgs.length}</figcaption><img src="${u}" alt=""></figure>`).join("");
+        await Promise.all([...out.querySelectorAll("img")].map((im) => im.decode().catch(() => {})));
+        window.print();
+      } catch (e) { toast("Couldn't prepare the printout: " + (e.message || e)); }
+      finally { btn.disabled = false; btn.textContent = "Print / PDF"; }
+    };
     $("#email").onclick = () => {
       const qq = Q.filter((q) => !q.answer || q.answer === "Ask customer");
       const known = F.filter((f) => f.value && f.status === "ok").slice(0, 8).map((f) => `- ${f.label}: ${f.value}`).join("\n");
