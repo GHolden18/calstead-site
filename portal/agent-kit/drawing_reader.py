@@ -108,19 +108,53 @@ _N = {"type": "number"}
 _S = {"type": "string"}
 def _obj(**props):
     return {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
+# Kept small on purpose: one generic item list. A schema with a nested object per feature kind
+# compiles to a grammar the API refuses as too large ("compiled grammar is too large").
 FEATURES = _obj(
     units=_S, material_family={"type": "string", "enum": ["steel", "stainless", "aluminum", "other", "unknown"]},
     thickness_in=_N, bend_radius_in=_N,
-    holes={"type": "array", "items": _obj(label=_S, dia_in=_N, to_bend_in=_N, to_edge_in=_N)},
-    countersinks={"type": "array", "items": _obj(label=_S, hole_dia_in=_N, head_dia_in=_N, angle_deg=_N)},
-    forms={"type": "array", "items": _obj(label=_S, kind=_S, to_bend_in=_N)},
-    hems={"type": "array", "items": _obj(label=_S, kind={"type": "string", "enum": ["closed", "open", "teardrop"]},
-                                          gap_in=_N, length_in=_N)},
-    hardware={"type": "array", "items": _obj(label=_S, part=_S, thread=_S, metric={"type": "boolean"})},
-    flat_checks={"type": "array", "items": _obj(label=_S, flat_in=_N, outside_flanges_in={"type": "array", "items": _N},
-                                                angle_deg=_N)},
-    tolerances={"type": "array", "items": _obj(label=_S, tol_in=_N, across_bend={"type": "boolean"})},
+    items={"type": "array", "items": _obj(
+        kind={"type": "string", "enum": ["hole", "countersink", "form", "hem", "hardware", "flat", "tolerance"]},
+        label=_S, text=_S, flag={"type": "boolean"}, nums={"type": "array", "items": _N})},
 )
+_FEAT_LISTS = {"hole": "holes", "countersink": "countersinks", "form": "forms", "hem": "hems",
+               "hardware": "hardware", "flat": "flat_checks", "tolerance": "tolerances"}
+
+
+def _unpack_features(f):
+    """The compact item list back to the per-kind lists design_checks reads."""
+    if not f or "items" not in f:
+        return f
+    out = {k: v for k, v in f.items() if k != "items"}
+    for k in _FEAT_LISTS.values():
+        out[k] = []
+    for it in f.get("items") or []:
+        n = list(it.get("nums") or []) + [-1, -1, -1]
+        kind, label, text = it.get("kind"), it.get("label", ""), it.get("text", "")
+        if kind == "hole":
+            row = {"label": label, "dia_in": n[0], "to_bend_in": n[1], "to_edge_in": n[2]}
+        elif kind == "countersink":
+            row = {"label": label, "hole_dia_in": n[0], "head_dia_in": n[1], "angle_deg": n[2]}
+        elif kind == "form":
+            row = {"label": label, "kind": text, "to_bend_in": n[0]}
+        elif kind == "hem":
+            row = {"label": label, "kind": text if text in ("closed", "open", "teardrop") else "open",
+                   "gap_in": n[0], "length_in": n[1]}
+        elif kind == "hardware":
+            part, _, thread = text.partition("|")
+            row = {"label": label, "part": part.strip(), "thread": thread.strip(), "metric": bool(it.get("flag"))}
+        elif kind == "flat":
+            given = list(it.get("nums") or [])
+            row = {"label": label, "flat_in": given[0] if given else -1,
+                   "outside_flanges_in": given[1:-1] if len(given) > 2 else given[1:],
+                   "angle_deg": given[-1] if len(given) > 2 else 90}
+        elif kind == "tolerance":
+            row = {"label": label, "tol_in": n[0], "across_bend": bool(it.get("flag"))}
+        else:
+            continue
+        out[_FEAT_LISTS[kind]].append(row)
+    return out
+
 
 SCHEMA = {
     "type": "object", "additionalProperties": False,
@@ -181,14 +215,17 @@ shop_check: check material, size, gauge, forming, hardware and finish against th
 unreadable: anything you could not read clearly.
 features: numbers measured off this drawing so the shop's own math can check them. Inches (mm / 25.4); -1 when not
 shown. units: "inch", "metric" or "mixed" for the drawing's dimensions. thickness_in and bend_radius_in as dimensioned.
-holes: each hole or hole group near a bend or edge: dia_in, to_bend_in (edge of hole to the inside of the nearest bend
-line or formed flange), to_edge_in (edge of hole to the nearest blank edge). countersinks: hole_dia_in, head_dia_in
-(countersink diameter), angle_deg. forms: louvers, extrusions, embosses, lances: kind and to_bend_in. hems: kind, gap_in
-(0 for closed), length_in (return length). hardware: each PEM / insert / stud: part number as written, thread, metric
-true for M-threads. flat_checks: when a flat blank length and the formed outside flange lengths across the same
-direction are both dimensioned: flat_in, outside_flanges_in (in order), angle_deg of the bends. tolerances: each
-tolerance tighter than +/-0.010, tol_in as the +/- value, across_bend true when the dimension crosses a bend.
-Leave a list empty when the drawing shows none.
+items: one entry per feature, with label (what the drawing calls it), text, flag and nums as follows:
+kind "hole": each hole or hole group near a bend or edge; nums [diameter, edge of hole to the inside of the nearest bend
+line or formed flange, edge of hole to the nearest blank edge].
+kind "countersink": nums [hole diameter, countersink diameter, angle in degrees].
+kind "form": louvers, extrusions, embosses, lances; text = which kind; nums [distance to the nearest bend].
+kind "hem": text "closed", "open" or "teardrop"; nums [gap (0 for closed), return length].
+kind "hardware": each PEM / insert / stud; text "part number as written | thread"; flag true for M-threads.
+kind "flat": when a flat blank length and the formed outside flange lengths across the same direction are both
+dimensioned; nums [flat length, each outside flange length in order, bend angle in degrees].
+kind "tolerance": each tolerance tighter than +/-0.010; nums [the +/- value]; flag true when the dimension crosses a bend.
+Use "" for text and false for flag when they don't apply. Leave items empty when the drawing shows none.
 export_marking_found: true if the drawing carries any ITAR, EAR or export-control marking; quote it in
 export_marking_text. Then leave every other list empty.
 
@@ -1162,6 +1199,7 @@ def design_checks(feats, std_radius=0.06):
     for sheet, f in feats:
         if not f:
             continue
+        f = _unpack_features(f)
         T = _num(f.get("thickness_in"))
         R = _num(f.get("bend_radius_in"))
         r_note = ""
