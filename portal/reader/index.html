@@ -109,6 +109,15 @@ ul.chk li{margin:3px 0}
 .reading{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;padding:8px 20px 20px}
 .scan{position:relative;overflow:hidden;background:var(--sub);height:calc(100vh - 220px);min-height:420px;display:grid;place-items:center}
 .scan img{max-width:94%;max-height:94%;border:1px solid var(--line);background:#fff}
+.scan .pages{position:absolute;inset:0;overflow-y:auto;padding:14px 18px;display:flex;flex-direction:column;align-items:center;gap:18px}
+.scan .pages figure{margin:0;width:100%;max-width:1100px}
+.scan .pages img{max-width:100%;max-height:none;width:100%;display:block}
+.scan .pages figcaption{font:500 12px Inter,system-ui,sans-serif;color:var(--mu,#667);margin:0 0 6px}
+.thumbs{display:flex;gap:8px;overflow-x:auto;padding:8px 14px;border-top:1px solid var(--line);background:var(--sub)}
+.thumbs button{flex:0 0 auto;border:2px solid transparent;padding:0;background:#fff;cursor:pointer;border-radius:3px;position:relative}
+.thumbs button.on{border-color:var(--brand)}
+.thumbs img{height:64px;display:block}
+.thumbs b{position:absolute;left:3px;top:2px;font:600 10px Inter,system-ui,sans-serif;background:#fff;padding:0 3px;border-radius:2px}
 .scan:after{content:'';position:absolute;left:0;right:0;height:2px;background:var(--ru);box-shadow:0 0 0 1px color-mix(in srgb,var(--brand) 25%,transparent);animation:scan 2.4s linear infinite}
 @keyframes scan{from{top:4%}to{top:96%}}
 @media (prefers-reduced-motion:reduce){.scan:after{animation:none;top:50%}.stage{transition:none}}
@@ -333,8 +342,20 @@ ul.chk li{margin:3px 0}
     }
     $("#pct").textContent = pct + "%"; $("#bar").style.width = pct + "%"; $("#sub").textContent = rec.sub || "";
     $("#steps").innerHTML = steps.map((s, i) => `<li class="${i < rec.step ? "done" : i === rec.step ? "now" : ""}"><span class="num">${i < rec.step ? "✓" : i + 1}</span><b>${s}</b>${i === 0 && rec.step > 0 ? '<span class="s ok" style="margin-left:auto">Clear</span>' : ""}</li>`).join("");
-    if (rec.step >= 2 && !$("#scan img")) {
-      try { const url = await blobUrl("/reads/" + rec.id + "/image"); $("#scan").innerHTML = `<img alt="Drawing" src="${url}">`; } catch (_) {}
+    const n = rec.pages || 1;
+    if (rec.step >= 2 && !$("#scan img") && !$("#scan").dataset.busy) {
+      $("#scan").dataset.busy = "1";
+      try {
+        if (n > 1) {
+          $("#scan").innerHTML = `<div class="pages" id="pages">${Array.from({ length: n }, (_, i) => `<figure><figcaption>Sheet ${i + 1} of ${n}${rec.files && rec.files.length ? "" : ""}</figcaption><img alt="Sheet ${i + 1}" data-k="${i + 1}"></figure>`).join("")}</div>`;
+          for (let k = 1; k <= n; k++) {
+            const url = await blobUrl("/reads/" + rec.id + "/image?sheet=" + k);
+            const img = $(`#pages img[data-k="${k}"]`); if (img) img.src = url;
+          }
+        } else {
+          const url = await blobUrl("/reads/" + rec.id + "/image"); $("#scan").innerHTML = `<img alt="Drawing" src="${url}">`;
+        }
+      } catch (_) { delete $("#scan").dataset.busy; }
     }
     poll = setTimeout(async () => {
       if (state.tab !== "read") return;
@@ -380,6 +401,7 @@ ul.chk li{margin:3px 0}
             <div class="zoomctl"><button class="btn sm hidden" id="whole">Whole sheet</button></div>
             <div class="mini" id="mini"><img id="mimg" alt=""><i id="mbox"></i></div>
           </div>
+          ${multi ? `<div class="thumbs" id="thumbs">${sizes.map((_, i) => `<button data-t="${i + 1}" aria-label="Sheet ${i + 1}"><img alt=""><b>${i + 1}</b></button>`).join("")}</div>` : ""}
           <div class="srcline" id="src">Click any value on the quote sheet to see where it came from.</div>
           <div class="kpis"><div><span class="k">Fields read</span><b>${F.filter((f) => f.value).length} / ${F.length}</b></div><div><span class="k">Open questions</span><b>${open}</b></div><div><span class="k">Shop flags</span><b>${warns}</b></div>${multi ? `<div><span class="k">Sheets</span><b>${sizes.length}</b></div>` : ""}${R.due ? `<div><span class="k">Quote due</span><b>${esc(R.due)}</b></div>` : ""}</div>
         </div>
@@ -409,7 +431,24 @@ ul.chk li{margin:3px 0}
     $("#route").innerHTML = `<tr><th>Op</th><th>Operation</th><th>Work center</th></tr>` + R.route.map((r, i) => `<tr><td class="mono">${String((i + 1) * 10).padStart(3, "0")}</td><td>${esc(r.operation)}</td><td class="mu">${esc(r.work_center)}</td></tr>`).join("");
     drawQs(rec); drawSheet(rec);
     main.querySelectorAll("[data-sheet]").forEach((tr) => tr.addEventListener("click", () => showSheet(+tr.dataset.sheet).then(() => $("#view").scrollIntoView({ block: "nearest", behavior: "smooth" }))));
-    if (multi) { $("#prev").onclick = () => showSheet(state.sheet - 1); $("#next").onclick = () => showSheet(state.sheet + 1); }
+    if (multi) {
+      $("#prev").onclick = () => showSheet(state.sheet - 1); $("#next").onclick = () => showSheet(state.sheet + 1);
+      $("#thumbs").querySelectorAll("button").forEach((b) => b.onclick = () => showSheet(+b.dataset.t));
+      // scroll the wheel over the drawing (not zoomed) to page through the sheets
+      let wheelAt = 0;
+      $("#view").addEventListener("wheel", (e) => {
+        if (state.zoom || Math.abs(e.deltaY) < 4) return;
+        e.preventDefault();
+        const now = Date.now(); if (now - wheelAt < 350) return; wheelAt = now;
+        showSheet(state.sheet + (e.deltaY > 0 ? 1 : -1));
+      }, { passive: false });
+      document.addEventListener("keydown", (e) => {
+        if (!$("#view") || /INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) return;
+        if (e.key === "PageDown" || e.key === "ArrowRight") showSheet(state.sheet + 1);
+        if (e.key === "PageUp" || e.key === "ArrowLeft") showSheet(state.sheet - 1);
+      });
+      (async () => { for (let k = 1; k <= sizes.length; k++) { try { const key = rec.id + ":" + k; const url = sheetCache[key] || (sheetCache[key] = await blobUrl("/reads/" + rec.id + "/image?sheet=" + k)); const im = $(`#thumbs [data-t="${k}"] img`); if (im) im.src = url; } catch (_) {} } })();
+    }
     try {
       await showSheet(1);
       const ro = new ResizeObserver(() => { if (!$("#stage")) return ro.disconnect(); fit(); if (state.sel) focus(state.sel, true); }); ro.observe($("#view"));
@@ -427,6 +466,8 @@ ul.chk li{margin:3px 0}
     await img.decode().catch(() => {});
     if (n > 1) {
       $("#pg").textContent = `Sheet ${k} of ${n}`; $("#prev").disabled = k === 1; $("#next").disabled = k === n;
+      document.querySelectorAll("#thumbs button").forEach((b) => b.classList.toggle("on", +b.dataset.t === k));
+      const tb = $(`#thumbs [data-t="${k}"]`); if (tb) tb.scrollIntoView({ block: "nearest", inline: "nearest" });
       const sh = (rec.result.sheets || []).find((x) => x.sheet === k);
       $("#pgsrc").textContent = sh ? [sh.number, sh.title].filter(Boolean).join(" · ") : "";
     }
