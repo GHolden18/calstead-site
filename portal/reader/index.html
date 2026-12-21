@@ -446,20 +446,6 @@ ul.chk li{margin:3px 0}
       $("#prev").onclick = () => showSheet(state.sheet - 1); $("#next").onclick = () => showSheet(state.sheet + 1);
       $("#thumbs").querySelectorAll("button").forEach((b) => b.onclick = () => showSheet(+b.dataset.t));
       // scroll the wheel over the drawing (not zoomed) to page through the sheets
-      // The wheel over the drawing pages through the sheets and never scrolls the website.
-      // Trackpads send many small steps, so add them up and turn one page per swipe.
-      let wheelSum = 0, wheelAt = 0, wheelIdle = null;
-      $("#view").addEventListener("wheel", (e) => {
-        e.preventDefault(); e.stopPropagation();
-        if (state.zoom) return;
-        const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
-        wheelSum += dy;
-        // one page per swipe or wheel flick: the gesture ends after a short pause
-        clearTimeout(wheelIdle); wheelIdle = setTimeout(() => { wheelSum = 0; wheelAt = 0; }, 250);
-        if (wheelAt || Math.abs(wheelSum) < 60) return;
-        wheelAt = 1;
-        showSheet(state.sheet + (wheelSum > 0 ? 1 : -1));
-      }, { passive: false });
       document.addEventListener("keydown", (e) => {
         if (!$("#view") || /INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) return;
         if (e.key === "PageDown" || e.key === "ArrowRight") showSheet(state.sheet + 1);
