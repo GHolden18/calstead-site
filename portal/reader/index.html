@@ -445,7 +445,6 @@ ul.chk li{margin:3px 0}
     if (multi) {
       $("#prev").onclick = () => showSheet(state.sheet - 1); $("#next").onclick = () => showSheet(state.sheet + 1);
       $("#thumbs").querySelectorAll("button").forEach((b) => b.onclick = () => showSheet(+b.dataset.t));
-      // scroll the wheel over the drawing (not zoomed) to page through the sheets
       document.addEventListener("keydown", (e) => {
         if (!$("#view") || /INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) return;
         if (e.key === "PageDown" || e.key === "ArrowRight") showSheet(state.sheet + 1);
