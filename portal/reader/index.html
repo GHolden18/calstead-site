@@ -73,7 +73,7 @@ tr.sel td{background:var(--brand-soft)}
 .pair:empty{display:none}
 .pair>:only-child{grid-column:1/-1}
 @media (max-width:1000px){.pair{grid-template-columns:1fr}}
-.view{position:relative;overflow:hidden;overscroll-behavior:contain;background:var(--sub);height:calc(100vh - 220px);min-height:420px}
+.view{position:relative;overflow:hidden;background:var(--sub);height:calc(100vh - 220px);min-height:420px}
 .stage{position:absolute;left:0;top:0;transform-origin:0 0;transition:transform .35s cubic-bezier(.2,.7,.2,1)}
 .stage img{display:block;border:1px solid var(--line);background:#fff;user-select:none}
 .box{position:absolute;border:2px solid var(--ru);background:color-mix(in srgb,var(--brand) 10%,transparent);pointer-events:none;display:none}
@@ -114,11 +114,12 @@ ul.chk li{margin:3px 0}
 .reading{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;padding:8px 20px 20px}
 .scan{position:relative;overflow:hidden;background:var(--sub);height:calc(100vh - 220px);min-height:420px;display:grid;place-items:center}
 .scan img{max-width:94%;max-height:94%;border:1px solid var(--line);background:#fff}
-.scan .pages{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 18px;display:flex;flex-direction:column;align-items:center;gap:18px}
+.scan:has(.pages){height:auto;display:block}
+.scan .pages{position:relative;padding:14px 18px;display:flex;flex-direction:column;align-items:center;gap:18px}
 .scan .pages figure{margin:0;width:100%;max-width:1100px}
 .scan .pages img{max-width:100%;max-height:none;width:100%;display:block}
 .scan .pages figcaption{font:500 12px Inter,system-ui,sans-serif;color:var(--mu,#667);margin:0 0 6px}
-.thumbs{display:flex;gap:8px;overflow-x:auto;overscroll-behavior:contain;padding:8px 14px;border-top:1px solid var(--line);background:var(--sub)}
+.thumbs{display:flex;gap:8px;overflow-x:auto;padding:8px 14px;border-top:1px solid var(--line);background:var(--sub)}
 .thumbs button{flex:0 0 auto;border:2px solid transparent;padding:0;background:#fff;cursor:pointer;border-radius:3px;position:relative}
 .thumbs button.on{border-color:var(--brand)}
 .thumbs img{height:64px;display:block}
