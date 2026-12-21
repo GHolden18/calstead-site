@@ -926,7 +926,8 @@ def bom_check(reads, sheets, failed):
     """Every made part on a parts list should have its own detail sheet in the package."""
     out = []
     lists = [(i, r) for i, r in enumerate(reads) if r and not sheets[i]["flat"]
-             and (r.get("kind") in ("assembly", "parts list") or (r.get("kind") != "detail" and len(r.get("parts", [])) > 1))]
+             and (r.get("kind") in ("assembly", "parts list") or (r.get("kind") == "other" and len(r.get("parts", [])) > 2))]
+    # a detail or flat-pattern sheet often lists its own hardware; it is still a detail sheet
     details = [(i, r) for i, r in enumerate(reads) if r and not sheets[i]["flat"] and (i, r) not in lists]
     have = set()
     for i, r in details:
@@ -935,7 +936,7 @@ def bom_check(reads, sheets, failed):
         for f in r.get("fields", []):
             if f["key"] == "part_no":
                 have.add(_norm(f["value"]))
-        have.add(_norm(r.get("sheet_no")))
+        have.update(_norm(w) for w in re.findall(r"[A-Z]{1,5}-?\d{3,}[A-Z0-9-]*", (r.get("sheet_title") or "").upper()))
     have.discard("")
     tail = " It may be on a sheet that could not be read." if failed else ""
     seen = set()
