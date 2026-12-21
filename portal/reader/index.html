@@ -67,7 +67,12 @@ tr.sel td{background:var(--brand-soft)}
 .err{background:#fbeaea;border:1px solid #efc4c4;color:var(--er);padding:10px 14px;border-radius:6px;font-weight:500;margin-bottom:14px}
 .note{color:var(--mute);font-size:12px}
 /* result */
-.res{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;padding:8px 20px 20px;align-items:start}
+.res{display:grid;grid-template-columns:1fr;gap:16px;padding:8px 20px 20px;align-items:start}
+.res .view{height:min(calc(100vh - 230px),64vw);min-height:460px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.pair:empty{display:none}
+.pair>:only-child{grid-column:1/-1}
+@media (max-width:1000px){.pair{grid-template-columns:1fr}}
 .view{position:relative;overflow:hidden;overscroll-behavior:contain;background:var(--sub);height:calc(100vh - 220px);min-height:420px}
 .stage{position:absolute;left:0;top:0;transform-origin:0 0;transition:transform .35s cubic-bezier(.2,.7,.2,1)}
 .stage img{display:block;border:1px solid var(--line);background:#fff;user-select:none}
@@ -144,7 +149,7 @@ ul.chk li{margin:3px 0}
 .toast.on{opacity:1}
 .hidden{display:none!important}
 @media (max-width:1000px){.grid2,.res,.reading,.shopgrid{grid-template-columns:1fr}.nav button{padding:0 10px}.user{display:none}.view,.scan{height:60vh}}
-@media print{.bar,.crumb .sp,.zoomctl,.mini,.pin,.btn,.toast{display:none!important}body{background:#fff}.res{grid-template-columns:1fr}.view{height:auto}.stage{position:static;transform:none!important}.stage img{width:100%!important;height:auto!important}}
+@media print{.bar,.crumb .sp,.zoomctl,.mini,.pin,.btn,.toast{display:none!important}body{background:#fff}.res{grid-template-columns:1fr}.view,.res .view{height:auto}.stage{position:static;transform:none!important}.stage img{width:100%!important;height:auto!important}}
 </style>
 </head>
 <body>
@@ -408,13 +413,19 @@ ul.chk li{margin:3px 0}
         <div class="stack">
           ${check.length ? `<div class="pn"><div class="ph"><span class="s wa" style="margin:0">Package check</span><span>Parts list against the sheets</span></div><ul class="chk">${check.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
           <div class="pn"><div class="ph">Questions for the customer<span>${open ? open + " open" : "None open"}</span></div><div id="qs"></div></div>
-          ${(R.sheets || []).length > 1 ? `<div class="pn"><div class="ph">Sheet index<span>${R.sheets.length} sheets</span></div><table><tr><th>Sheet</th><th>No.</th><th>Title</th><th>Kind</th></tr>${R.sheets.map((x) => `<tr class="click" data-sheet="${x.sheet}"><td class="mono">${x.sheet}</td><td class="mono">${esc(x.number)}</td><td>${esc(x.title)}</td><td class="mu">${esc(x.kind)}</td></tr>`).join("")}</table></div>` : ""}
-          ${made.length ? `<div class="pn"><div class="ph">Parts the shop makes (${made.length})</div><table><tr><th>Part no.</th><th>Description</th><th>Qty</th><th>Material</th><th>Route</th></tr>${made.map((x) => `<tr${x.sheet ? ` class="click" data-sheet="${x.sheet}"` : ""}><td class="mono"><b>${esc(x.part_no)}</b></td><td>${esc(x.description)}</td><td class="mono">${esc(x.qty)}</td><td class="mono">${esc([x.material, x.thickness].filter(Boolean).join(" / ") || "—")}</td><td class="mu">${esc(x.route)}</td></tr>`).join("")}</table></div>` : ""}
-          ${bought.length ? `<div class="pn"><div class="ph">Purchased or customer-supplied (${bought.length})</div><table>${bought.map((x) => `<tr><td class="mono">${esc(x.part_no)}</td><td>${esc(x.description)}</td><td class="mono">${esc(x.qty)}</td><td><span class="s ${x.source === "customer" ? "ru" : "ok"}">${x.source === "customer" ? "Customer supplied" : "Buy"}</span></td></tr>`).join("")}</table></div>` : ""}
-          ${skipped.length ? `<div class="pn"><div class="ph">Files not read<span>Ask the customer for these</span></div><table>${skipped.map((x) => `<tr><td class="mono"><b>${esc(x.name)}</b></td><td class="mu">${esc(x.why)}</td></tr>`).join("")}</table></div>` : ""}
-          <div class="pn"><div class="ph">Quote sheet<span>Click a value to see its source · double-click to edit</span></div><table class="sheet" id="sheet"></table></div>
-          <div class="pn"><div class="ph">Shop check<span id="shopnote"></span></div><table id="check"></table></div>
-          <div class="pn"><div class="ph">Suggested route<span>Times are yours to fill in</span></div><table id="route"></table></div>
+          <div class="pair">
+            <div class="pn"><div class="ph">Quote sheet<span>Click a value to see its source · double-click to edit</span></div><table class="sheet" id="sheet"></table></div>
+            <div class="pn"><div class="ph">Shop check<span id="shopnote"></span></div><table id="check"></table></div>
+          </div>
+          ${made.length ? `<div class="pn"><div class="ph">Parts the shop makes (${made.length})<span>Click a part to see its sheet</span></div><table><tr><th>Part no.</th><th>Description</th><th>Qty</th><th>Material</th><th>Route</th></tr>${made.map((x) => `<tr${x.sheet ? ` class="click" data-sheet="${x.sheet}"` : ""}><td class="mono"><b>${esc(x.part_no)}</b></td><td>${esc(x.description)}</td><td class="mono">${esc(x.qty)}</td><td class="mono">${esc([x.material, x.thickness].filter(Boolean).join(" / ") || "—")}</td><td class="mu">${esc(x.route)}</td></tr>`).join("")}</table></div>` : ""}
+          <div class="pair">
+            ${(R.sheets || []).length > 1 ? `<div class="pn"><div class="ph">Sheet index<span>${R.sheets.length} sheets</span></div><table><tr><th>Sheet</th><th>No.</th><th>Title</th><th>Kind</th></tr>${R.sheets.map((x) => `<tr class="click" data-sheet="${x.sheet}"><td class="mono">${x.sheet}</td><td class="mono">${esc(x.number)}</td><td>${esc(x.title)}</td><td class="mu">${esc(x.kind)}</td></tr>`).join("")}</table></div>` : ""}
+            ${bought.length ? `<div class="pn"><div class="ph">Purchased or customer-supplied (${bought.length})</div><table><tr><th>Part no.</th><th>Description</th><th>Qty</th><th>Source</th></tr>${bought.map((x) => `<tr><td class="mono">${esc(x.part_no)}</td><td>${esc(x.description)}</td><td class="mono">${esc(x.qty)}</td><td><span class="s ${x.source === "customer" ? "ru" : "ok"}">${x.source === "customer" ? "Customer supplied" : "Buy"}</span></td></tr>`).join("")}</table></div>` : ""}
+          </div>
+          <div class="pair">
+            <div class="pn"><div class="ph">Suggested route<span>Times are yours to fill in</span></div><table id="route"></table></div>
+            ${skipped.length ? `<div class="pn"><div class="ph">Files not read<span>Ask the customer for these</span></div><table>${skipped.map((x) => `<tr><td class="mono"><b>${esc(x.name)}</b></td><td class="mu">${esc(x.why)}</td></tr>`).join("")}</table></div>` : ""}
+          </div>
         </div>
       </div>`;
     $("#new").onclick = home;
