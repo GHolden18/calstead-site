@@ -164,17 +164,44 @@ td,th,li,.q b,.q small,.ph,.ph span,.crumb,.crumb b,.srcline,.statrow,.kpis b,.p
 .res,.stack,.pair,.pair>*{min-width:0}
 .pn table{table-layout:auto}
 @media (max-width:700px){.pn table,.pn tbody,.pn tr,.pn td{display:block;width:auto!important}.pn tr{padding:8px 12px;border-bottom:1px solid var(--line2)}.pn td{border:0;padding:2px 0}.pn th{display:none}.pn tr:has(th){display:none}.q .acts{flex-basis:100%}.bar{padding:0 10px}.brand small{display:none}.brand{margin-right:6px}.nav{overflow-x:auto;min-width:0;flex:1}.nav button{white-space:nowrap;padding:0 8px;font-size:13px}.q .acts{max-width:100%;justify-content:flex-start;padding-left:34px}.crumb .sp{margin-left:0}td,th{padding:8px}}
+
+/* account menu, same as the portal's top bar */
+.acct{margin-left:auto;position:relative;flex:none;align-self:center}
+.acct summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;padding:4px 6px 4px 4px;border-radius:999px;border:1px solid transparent}
+.acct summary::-webkit-details-marker{display:none}
+.acct summary:hover,.acct[open] summary{border-color:var(--line);background:var(--hover)}
+.acct .acctco{font-size:13px;font-weight:600;color:var(--ink);padding-left:8px;white-space:nowrap}
+.acct .av{width:32px;height:32px;border-radius:50%;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center;font:600 12px Inter,system-ui,sans-serif;letter-spacing:.02em}
+.acct .chev{width:14px;height:14px;fill:none;stroke:var(--mute);stroke-width:2}
+.acctmenu{position:fixed;width:260px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(60,66,87,.16);padding:6px;z-index:30}
+.accthead{padding:10px 10px 12px;border-bottom:1px solid var(--line2);margin-bottom:6px;display:flex;flex-direction:column;gap:2px}
+.accthead b{font-size:14px;color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.accthead span{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acctmenu a.acctitem{display:flex;align-items:center;height:34px;padding:0 10px;border-radius:6px;font-size:13px;color:var(--ink);text-decoration:none}
+.acctmenu a.acctitem:hover{background:var(--hover)}
+@media (max-width:900px){.acct .acctco{display:none}.acct .chev{display:none}.acct summary{padding:2px}}
+/* table cells wrap at spaces first; very long unbroken strings still break */
+td,th{overflow-wrap:break-word}
+.pn{overflow-x:auto}
 </style>
 </head>
 <body>
 <div class="bar">
-  <a class="brand" href="/portal/" id="brand" aria-label="Calstead client portal"><img src="/assets/calstead.svg" alt="Calstead"><small>Drawing reader</small></a>
+  <a class="brand" href="/portal/#overview" id="brand" title="Back to the portal home"><img src="/assets/calstead.svg" alt="Calstead Studios, back to the portal home"></a>
   <nav class="nav" id="nav">
     <button data-tab="home" class="on">Read drawing</button>
     <button data-tab="history">Job history</button>
     <button data-tab="shop">Shop setup</button>
   </nav>
-  <div class="user"><b id="co"></b><span id="who"></span><a href="/portal/">Back to portal</a></div>
+  <details class="acct" id="acct">
+    <summary aria-label="Account menu"><span class="acctco" id="co"></span><span class="av" id="whoinit" aria-hidden="true"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+    <div class="acctmenu">
+      <div class="accthead"><b id="whoname"></b><span id="who"></span><span id="whoclient"></span></div>
+      <a href="/portal/#overview" class="acctitem">Portal home</a>
+      <a href="/portal/#account" class="acctitem">Account</a>
+      <a href="#" id="signout" class="acctitem">Sign out</a>
+    </div>
+  </details>
 </div>
 <main id="main"><div class="wrap"><div class="empty">Loading…</div></div></main>
 <input type="file" id="file" multiple hidden>
@@ -192,7 +219,7 @@ td,th,li,.q b,.q small,.ph,.ph span,.crumb,.crumb b,.srcline,.statrow,.kpis b,.p
   const agentId = qs.get("a") || "";
   // On localhost, ?agent=http://localhost:PORT tests the page against a local reader with no sign-in.
   const testAgent = ["localhost", "127.0.0.1"].includes(location.hostname) ? qs.get("agent") : null;
-  let base = "", who = "", company = "", state = { tab: "home", read: null, sel: null, zoom: false };
+  let base = "", who = "", whoName = "", company = "", state = { tab: "home", read: null, sel: null, zoom: false };
   let poll = null;
 
   function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2600); }
@@ -675,7 +702,7 @@ td,th,li,.q b,.q small,.ph,.ph span,.crumb,.crumb b,.srcline,.statrow,.kpis b,.p
 
   // ---------- start ----------
   async function boot() {
-    if (testAgent) { base = testAgent.replace(/\/$/, ""); company = qs.get("co") || "Calstead Studios"; who = "Test"; }
+    if (testAgent) { base = testAgent.replace(/\/$/, ""); company = qs.get("co") || "Calstead Studios"; who = "founder@calsteadstudios.com"; whoName = "Gabe Holden"; }
     else {
       const cfg = window.PORTAL_CONFIG || {};
       if (!cfg.supabaseUrl || !window.supabase) return fail("The portal isn't set up.");
@@ -683,6 +710,7 @@ td,th,li,.q b,.q small,.ph,.ph span,.crumb,.crumb b,.srcline,.statrow,.kpis b,.p
       const { data: { session: s } } = await sb.auth.getSession();
       if (!s) { location.href = "/portal/"; return; }
       who = s.user.email || "";
+      try { const { data: m } = await sb.from("members").select("name").eq("user_id", s.user.id).not("name", "is", null).limit(1); whoName = (m && m[0] && m[0].name) || ""; } catch (_) {}
       if (!agentId) return fail("Open the drawing reader from your portal.");
       const { data: a, error } = await sb.from("agents").select("id,name,chat_url,clients(name)").eq("id", agentId).maybeSingle();
       if (error || !a) return fail("You don't have access to this drawing reader.");
@@ -691,6 +719,16 @@ td,th,li,.q b,.q small,.ph,.ph span,.crumb,.crumb b,.srcline,.statrow,.kpis b,.p
     }
     $("#co").textContent = company || "";
     $("#who").textContent = who;
+    $("#whoname").textContent = whoName || who;
+    $("#whoclient").textContent = company || "";
+    $("#whoinit").textContent = ((whoName || who).match(/\b[A-Za-z]/g) || ["?"]).slice(0, 2).join("").toUpperCase();
+    const acct = $("#acct");
+    acct.addEventListener("toggle", () => {
+      const r = acct.querySelector("summary").getBoundingClientRect(), m = acct.querySelector(".acctmenu");
+      m.style.top = r.bottom + 8 + "px"; m.style.right = Math.max(8, innerWidth - r.right) + "px";
+    });
+    document.addEventListener("click", (e) => { if (acct.open && !acct.contains(e.target)) acct.open = false; });
+    $("#signout").onclick = async (e) => { e.preventDefault(); try { if (sb) await sb.auth.signOut(); } catch (_) {} location.href = "/portal/"; };
     document.title = (company ? company + " · " : "") + "Drawing reader";
     const r = qs.get("r");
     r ? openRead(r) : home();
