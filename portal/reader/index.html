@@ -68,7 +68,7 @@ tr.sel td{background:var(--brand-soft)}
 .note{color:var(--mute);font-size:12px}
 /* result */
 .res{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;padding:8px 20px 20px;align-items:start}
-.view{position:relative;overflow:hidden;background:var(--sub);height:calc(100vh - 220px);min-height:420px}
+.view{position:relative;overflow:hidden;overscroll-behavior:contain;background:var(--sub);height:calc(100vh - 220px);min-height:420px}
 .stage{position:absolute;left:0;top:0;transform-origin:0 0;transition:transform .35s cubic-bezier(.2,.7,.2,1)}
 .stage img{display:block;border:1px solid var(--line);background:#fff;user-select:none}
 .box{position:absolute;border:2px solid var(--ru);background:color-mix(in srgb,var(--brand) 10%,transparent);pointer-events:none;display:none}
@@ -109,11 +109,11 @@ ul.chk li{margin:3px 0}
 .reading{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;padding:8px 20px 20px}
 .scan{position:relative;overflow:hidden;background:var(--sub);height:calc(100vh - 220px);min-height:420px;display:grid;place-items:center}
 .scan img{max-width:94%;max-height:94%;border:1px solid var(--line);background:#fff}
-.scan .pages{position:absolute;inset:0;overflow-y:auto;padding:14px 18px;display:flex;flex-direction:column;align-items:center;gap:18px}
+.scan .pages{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 18px;display:flex;flex-direction:column;align-items:center;gap:18px}
 .scan .pages figure{margin:0;width:100%;max-width:1100px}
 .scan .pages img{max-width:100%;max-height:none;width:100%;display:block}
 .scan .pages figcaption{font:500 12px Inter,system-ui,sans-serif;color:var(--mu,#667);margin:0 0 6px}
-.thumbs{display:flex;gap:8px;overflow-x:auto;padding:8px 14px;border-top:1px solid var(--line);background:var(--sub)}
+.thumbs{display:flex;gap:8px;overflow-x:auto;overscroll-behavior:contain;padding:8px 14px;border-top:1px solid var(--line);background:var(--sub)}
 .thumbs button{flex:0 0 auto;border:2px solid transparent;padding:0;background:#fff;cursor:pointer;border-radius:3px;position:relative}
 .thumbs button.on{border-color:var(--brand)}
 .thumbs img{height:64px;display:block}
@@ -435,12 +435,19 @@ ul.chk li{margin:3px 0}
       $("#prev").onclick = () => showSheet(state.sheet - 1); $("#next").onclick = () => showSheet(state.sheet + 1);
       $("#thumbs").querySelectorAll("button").forEach((b) => b.onclick = () => showSheet(+b.dataset.t));
       // scroll the wheel over the drawing (not zoomed) to page through the sheets
-      let wheelAt = 0;
+      // The wheel over the drawing pages through the sheets and never scrolls the website.
+      // Trackpads send many small steps, so add them up and turn one page per swipe.
+      let wheelSum = 0, wheelAt = 0, wheelIdle = null;
       $("#view").addEventListener("wheel", (e) => {
-        if (state.zoom || Math.abs(e.deltaY) < 4) return;
-        e.preventDefault();
-        const now = Date.now(); if (now - wheelAt < 350) return; wheelAt = now;
-        showSheet(state.sheet + (e.deltaY > 0 ? 1 : -1));
+        e.preventDefault(); e.stopPropagation();
+        if (state.zoom) return;
+        const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
+        wheelSum += dy;
+        // one page per swipe or wheel flick: the gesture ends after a short pause
+        clearTimeout(wheelIdle); wheelIdle = setTimeout(() => { wheelSum = 0; wheelAt = 0; }, 250);
+        if (wheelAt || Math.abs(wheelSum) < 60) return;
+        wheelAt = 1;
+        showSheet(state.sheet + (wheelSum > 0 ? 1 : -1));
       }, { passive: false });
       document.addEventListener("keydown", (e) => {
         if (!$("#view") || /INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) return;
@@ -467,7 +474,8 @@ ul.chk li{margin:3px 0}
     if (n > 1) {
       $("#pg").textContent = `Sheet ${k} of ${n}`; $("#prev").disabled = k === 1; $("#next").disabled = k === n;
       document.querySelectorAll("#thumbs button").forEach((b) => b.classList.toggle("on", +b.dataset.t === k));
-      const tb = $(`#thumbs [data-t="${k}"]`); if (tb) tb.scrollIntoView({ block: "nearest", inline: "nearest" });
+      const tb = $(`#thumbs [data-t="${k}"]`), strip = $("#thumbs");
+      if (tb && strip) { const l = tb.offsetLeft - strip.offsetLeft, r = l + tb.offsetWidth; if (l < strip.scrollLeft) strip.scrollLeft = l - 8; else if (r > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = r - strip.clientWidth + 8; }
       const sh = (rec.result.sheets || []).find((x) => x.sheet === k);
       $("#pgsrc").textContent = sh ? [sh.number, sh.title].filter(Boolean).join(" · ") : "";
     }
