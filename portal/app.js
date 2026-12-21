@@ -50,6 +50,12 @@
     showOnly("app");
     await loadClient();
   }
+  $("acct").addEventListener("toggle", () => {   // the bar scrolls sideways on phones, so the menu is placed against the window
+    const r = $("acct").querySelector("summary").getBoundingClientRect(), menu = $("acct").querySelector(".acctmenu");
+    menu.style.top = r.bottom + 8 + "px"; menu.style.right = Math.max(8, innerWidth - r.right) + "px";
+  });
+  document.addEventListener("click", (e) => { const m = $("acct"); if (m && m.open && !m.contains(e.target)) m.open = false; });
+  window.addEventListener("hashchange", () => { const m = $("acct"); if (m) m.open = false; });
   $("switch").addEventListener("change", async (e) => {
     clientId = e.target.value; try { sessionStorage.setItem("portal.client", clientId); } catch (_) {}
     await loadClient();
@@ -62,8 +68,14 @@
     catch (err) { $("loading").textContent = "Couldn't load your account: " + err.message; return; }
     $("loading").hidden = true;
     const me = data.members.find((m) => m.user_id === user.id) || {};
-    $("whoclient").textContent = data.client.name;
-    $("whoname").textContent = admin && !me.name ? "Calstead admin" : [me.name, me.title].filter(Boolean).join(" · ");
+    const nm = admin && !me.name ? "Calstead admin" : (me.name || user.email || "");
+    $("whoname").textContent = nm;
+    $("whoemail").textContent = user.email || "";
+    $("whoclient").textContent = [data.client.name, me.title].filter(Boolean).join(" · ");
+    $("whoinit").textContent = (nm.match(/\b[A-Za-z]/g) || ["?"]).slice(0, 2).join("").toUpperCase();
+    $("acctco").textContent = data.client.name;
+    $("acctco").hidden = !admin;
+    $("acct").open = false;
     applyTheme(data.client.theme);
     statusLine();
     route();
