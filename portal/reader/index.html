@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Drawing reader</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{/* same look as the client portal (industrial.css): only --brand changes per client */
   --brand:#635bff;--brand-ink:#fff;--brand-soft:#efeeff;
@@ -203,10 +203,28 @@ td,th{overflow-wrap:break-word}
 .dlg .row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.dlg .row .sp{flex:1}
 .recent td:first-child,.recent th:first-child{white-space:nowrap;overflow-wrap:normal}
 .recent td:nth-child(2){max-width:180px}
+/* "View as" a prospect: their colors and font (Wyoming Machine from wyomingmachine.com), Calstead stays credited */
+body.as-wyoming{--brand:#DB6D1D;--brand-ink:#fff;--brand-soft:#fdf0e7;--ru:#DB6D1D;font-family:Rubik,Inter,system-ui,sans-serif}
+body.as-wyoming .mono,body.as-wyoming .acct .av{font-family:Rubik,Inter,system-ui,sans-serif}
+body.as-wyoming .bar{background:#130B5E;border-bottom:3px solid #FFC20E;color:#fff}
+body.as-wyoming .nav button{color:#c9c5ef}
+body.as-wyoming .nav button.on,body.as-wyoming .nav button:hover{color:#fff;border-bottom-color:#FFC20E}
+body.as-wyoming .acct .acctco{color:#fff}
+body.as-wyoming .acct summary:hover,body.as-wyoming .acct[open] summary{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}
+body.as-wyoming .acct .av{background:#FFC20E;color:#130B5E}
+body.as-wyoming .acct .chev{stroke:#c9c5ef}
+body.as-wyoming h1,body.as-wyoming h2{font-family:Rubik,Inter,system-ui,sans-serif}
+.asname{display:none;flex-direction:column;line-height:1.1;text-decoration:none;margin-right:20px;white-space:nowrap}
+.asname b{font:700 18px Rubik,Inter,system-ui,sans-serif;color:#fff;letter-spacing:.02em;text-transform:uppercase}
+.asname small{font:500 11px Rubik,Inter,system-ui,sans-serif;color:#FFC20E;letter-spacing:.04em}
+body.as-wyoming .brand{display:none}
+body.as-wyoming .asname{display:flex}
+.acctitem.asview{border-top:1px solid var(--line2);margin-top:4px;padding-top:4px}
 </style>
 </head>
 <body>
 <div class="bar">
+  <a class="asname" href="/portal/#overview" id="asname"><b id="asco"></b><small>Drawing reader · powered by Calstead</small></a>
   <a class="brand" href="/portal/#overview" id="brand" title="Back to the portal home"><img src="/assets/calstead-portal.svg" alt="Calstead Studios, back to the portal home"></a>
   <nav class="nav" id="nav">
     <button data-tab="home" class="on">Read drawing</button>
@@ -220,6 +238,7 @@ td,th{overflow-wrap:break-word}
       <a href="/portal/#overview" class="acctitem">Portal home</a>
       <a href="/portal/#account" class="acctitem">Account</a>
       <a href="#" id="signout" class="acctitem">Sign out</a>
+      <a href="#" id="asview" class="acctitem asview" hidden></a>
     </div>
   </details>
 </div>
@@ -238,6 +257,14 @@ td,th{overflow-wrap:break-word}
   const main = $("#main");
   const qs = new URLSearchParams(location.search);
   const agentId = qs.get("a") || "";
+  // "View as" a prospect (?as=wyoming): their look, their shop setup, and their own reads and history.
+  const PROFILES = { wyoming: "Wyoming Machine" };
+  let asProfile = "";
+  try {
+    if (qs.has("as")) sessionStorage.setItem("reader.as", qs.get("as"));
+    asProfile = (sessionStorage.getItem("reader.as") || "").toLowerCase();
+  } catch (_) { asProfile = (qs.get("as") || "").toLowerCase(); }
+  if (!PROFILES[asProfile]) asProfile = "";
   // On localhost, ?agent=http://localhost:PORT tests the page against a local reader with no sign-in.
   const testAgent = ["localhost", "127.0.0.1"].includes(location.hostname) ? qs.get("agent") : null;
   let base = "", who = "", whoName = "", company = "", state = { tab: "home", read: null, sel: null, zoom: false };
@@ -265,6 +292,10 @@ td,th{overflow-wrap:break-word}
     return j.session;
   }
   async function raw(path, opt = {}) {
+    if (asProfile) {
+      if (opt.method === "POST") { try { opt = { ...opt, body: JSON.stringify({ ...JSON.parse(opt.body || "{}"), profile: asProfile }) }; } catch (_) {} }
+      else path += (path.includes("?") ? "&" : "?") + "profile=" + asProfile;
+    }
     const go = (t) => fetch(base + "/x" + path, { ...opt, headers: { "Content-Type": "application/json", Authorization: "Bearer " + t } });
     let r = await go(await session(false));
     if (r.status === 401) r = await go(await session(true));
@@ -800,6 +831,7 @@ td,th{overflow-wrap:break-word}
     const rows = (list, cols, kind) => list.map((r, i) => `<tr>${cols.map(([k, ph]) => `<td><input data-kind="${kind}" data-i="${i}" data-f="${k}" value="${esc(r[k] || "")}" placeholder="${esc(ph)}"></td>`).join("")}<td style="width:36px"><button class="x" data-del="${kind}" data-i="${i}" aria-label="Remove">×</button></td></tr>`).join("");
     const draw = () => {
       $("#sw").innerHTML = `
+        ${S.source ? `<div class="banner"><span class="s ok">From their website</span><span>${esc(S.source)}</span></div>` : ""}
         ${S.example ? `<div class="banner"><span class="s wa">Example data</span><span>These machines and limits are placeholders until your shop's real list is entered. Change any row; saving marks it as yours.</span></div>` : ""}
         <div class="shopgrid">
           <div class="pn wide"><div class="ph">Machines and limits<span><button class="btn sm" data-add="machines">Add machine</button></span></div>
@@ -842,6 +874,24 @@ td,th{overflow-wrap:break-word}
       if (error || !a) return fail("You don't have access to this drawing reader.");
       if (!a.chat_url) return fail("The drawing reader's computer is starting up. Try again in a few minutes.");
       base = a.chat_url.replace(/\/$/, ""); company = (a.clients && a.clients.name) || "";
+    }
+    const ownCompany = company;
+    if (asProfile) {
+      company = PROFILES[asProfile];
+      document.body.classList.add("as-" + asProfile);
+      $("#asco").textContent = company;
+    }
+    const av = $("#asview");
+    if (asProfile || /@calsteadstudios\.com$/i.test(who)) {   // the switch is for Calstead's own demos
+      av.hidden = false;
+      av.textContent = asProfile ? "Back to " + (ownCompany || "Calstead") + " view" : "View as Wyoming Machine";
+      av.onclick = (e) => {
+        e.preventDefault();
+        try { sessionStorage.setItem("reader.as", asProfile ? "" : "wyoming"); } catch (_) {}
+        const u = new URL(location.href); u.searchParams.delete("as"); u.searchParams.delete("r");
+        if (!asProfile) u.searchParams.set("as", "wyoming");
+        location.href = u.toString();
+      };
     }
     $("#co").textContent = company || "";
     $("#who").textContent = who;

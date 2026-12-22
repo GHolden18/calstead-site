@@ -95,6 +95,52 @@ EXAMPLE_SHOP = {
     "standards": "Standard inside bend radius 0.06 in unless the drawing says otherwise. Break all sharp edges.",
 }
 
+# "View as" profiles: a demo of the reader set up for one prospect, with that shop's own public capabilities.
+# Reads, history, stats and the shop setup are kept apart per profile. "" is Calstead's own reader.
+WYOMING_SHOP = {
+    "example": False,
+    "source": "Wyoming Machine's public website (wyomingmachine.com), Dec 2026. Confirm with their estimators.",
+    "machines": [
+        {"name": "Fiber laser", "model": "Amada Ventis 3015 AJe",
+         "limits": "Sheet, plate and coil up to 60 x 120 in. Tolerance +/-.005. Marks parts while cutting."},
+        {"name": "CO2 lasers", "model": "Amada (various wattages)", "limits": "Up to 60 x 120 in. Tolerance +/-.005."},
+        {"name": "CNC turret punch", "model": "",
+         "limits": "Auto-index stations. Countersink, extrusion, emboss, card guide and cluster (perforation) tools. +/-.005."},
+        {"name": "Press brakes", "model": "CNC electric and hydraulic",
+         "limits": "Up to 250 tons, 6-axis back gauge. +/-.010 linear, +/-0.5 deg angular."},
+        {"name": "Roll forming", "model": "", "limits": "In-house."},
+        {"name": "Welding", "model": "MIG, TIG, spot, stud; DNE-HW-60 laser welder",
+         "limits": "Weldments up to 500 lb. AWS certified weld inspection (CWI)."},
+        {"name": "Hardware insertion", "model": "", "limits": "PEM-style studs, nuts and standoffs."},
+        {"name": "Inspection", "model": "Virtek Laser QC", "limits": "2D parts to +/-.002. GD&T."},
+        {"name": "Machining and grinding", "model": "", "limits": "Secondary operations, in-house tooling and fixtures."},
+    ],
+    "materials": [
+        {"name": "Mild steel (CRS / HRPO)", "range": "Sheet and plate"},
+        {"name": "Stainless steel", "range": "Sheet and plate"},
+        {"name": "Aluminum", "range": "Sheet and plate"},
+        {"name": "Galvanized and galvanneal", "range": "Sheet"},
+        {"name": "Copper, brass, beryllium copper", "range": "Sheet"},
+        {"name": "Titanium", "range": "Sheet"},
+        {"name": "Spring steel, tread plate, perforated and expanded metal", "range": "As stocked"},
+    ],
+    "outside": [
+        {"name": "Powder coat / paint", "vendor": ""},
+        {"name": "Plating (zinc, etc.)", "vendor": ""},
+        {"name": "Anodize", "vendor": ""},
+    ],
+    "standards": "ISO 9001:2015. Laser and punch +/-.005, forming +/-.010 and +/-0.5 deg. Typical lead time 3 to 4 weeks. "
+                 "Commercial work only in this reader: never ITAR or export-controlled drawings.",
+}
+PROFILES = {"wyoming": {"name": "Wyoming Machine", "shop": WYOMING_SHOP}}
+_CUR = threading.local()   # the profile of the read running on this thread
+
+
+def _profile(v):
+    v = str(v or "").strip().lower()
+    return v if v in PROFILES else ""
+
+
 FIELDS = [("part_no", "Part no."), ("revision", "Revision"), ("description", "Description"), ("customer", "Customer"),
           ("material", "Material"), ("thickness", "Thickness"), ("flat_size", "Flat blank"), ("bends", "Bends"),
           ("bend_radius", "Bend radius"), ("holes", "Holes"), ("forms", "Forms / louvers"), ("hardware", "Hardware"),
@@ -255,7 +301,10 @@ def _save(path, obj):
     os.replace(tmp, path)
 
 
-def shop():
+def shop(profile=None):
+    p = _profile(getattr(_CUR, "profile", "") if profile is None else profile)
+    if p:
+        return _load(_path(f"shop-{p}.json"), PROFILES[p]["shop"])
     return _load(_path("shop.json"), EXAMPLE_SHOP)
 
 
@@ -268,12 +317,12 @@ def _put(rec):
         _save(_path("reads", rec["id"], "read.json"), rec)
 
 
-def reads():
+def reads(profile=""):
     root = _path("reads")
     out = []
     for rid in os.listdir(root) if os.path.isdir(root) else []:
         r = get_read(rid)
-        if r:
+        if r and r.get("profile", "") == profile:
             out.append(_summary(r))
     return sorted(out, key=lambda r: r["at"], reverse=True)
 
@@ -417,7 +466,7 @@ def start(data, person):
     os.makedirs(os.path.join(folder, "in"), mode=0o700, exist_ok=True)
     label = names[0] if len(names) == 1 else f"{names[0]} + {len(names) - 1} more"
     rec = {"id": rid, "at": dt.datetime.now().isoformat(timespec="seconds"), "name": label, "names": names,
-           "by": person.get("e", ""), "status": "running", "step": 0}
+           "by": person.get("e", ""), "status": "running", "step": 0, "profile": _profile(data.get("profile"))}
     hit = next((f'file name: "{find_marking(n)}"' for n in names if find_marking(n)), "")
     if hit:   # stopped before anything is kept
         shutil.rmtree(os.path.join(folder, "in"), ignore_errors=True)
@@ -1052,6 +1101,7 @@ def ensure_eau(res, docs_text=""):
 
 def _read_package(rid):
     rec = get_read(rid)
+    _CUR.profile = rec.get("profile", "")
     folder = _path("reads", rid)
     t0 = time.time()
 
@@ -1094,7 +1144,8 @@ def _read_package(rid):
         else:
             reads, failed, done = [None] * len(pkg.sheets), [], [0]
 
-            def one(i):
+            def one(i, prof=rec.get("profile", "")):
+                _CUR.profile = prof
                 try:
                     reads[i] = read_sheet(pkg.sheets[i])
                 except Exception as err:
@@ -1328,7 +1379,7 @@ def history(rec):
         if rid == rec["id"]:
             continue
         r = get_read(rid)
-        if not r or r.get("status") != "done":
+        if not r or r.get("status") != "done" or r.get("profile", "") != rec.get("profile", ""):
             continue
         shared = mine & _pns(r)
         if not shared:
@@ -1436,9 +1487,9 @@ if os.environ.get("READER_IMAP_HOST") and not globals().get("_INBOX_STARTED"):
 
 
 # ---------- counts for the portal: numbers only ----------
-def stats(month=None):
+def stats(month=None, profile=""):
     month = month or dt.date.today().strftime("%Y-%m")
-    rs = [r for r in reads() if r["at"].startswith(month)]
+    rs = [r for r in reads(profile) if r["at"].startswith(month)]
     done = [r for r in rs if r["status"] == "done"]
     return {"month": month, "read": len(done), "questions": sum(r["questions"] for r in done),
             "itar": sum(1 for r in rs if r["status"] == "itar"), "minutes_per": MINUTES,
@@ -1601,21 +1652,25 @@ def handle(method, path, data, person):
     if method == "POST" and path == "/read":
         code, obj = start(data, person)
         return "json", code, obj
+    q = dict(x.partition("=")[::2] for x in path.partition("?")[2].split("&") if x)
+    prof = _profile(q.get("profile") or (data or {}).get("profile"))
     path = path if method == "POST" or "/image" in path else path.partition("?")[0]
     if method == "GET" and path == "/reads":
-        return "json", 200, {"reads": reads()[:200]}
+        return "json", 200, {"reads": reads(prof)[:200]}
     if method == "GET" and path == "/stats":
-        return "json", 200, stats()
-    if path == "/shop":
+        return "json", 200, stats(profile=prof)
+    if method == "GET" and path == "/profiles":
+        return "json", 200, {"profiles": [{"id": k, "name": v["name"]} for k, v in PROFILES.items()]}
+    if path.partition("?")[0] == "/shop":
         if method == "POST":
             s = data.get("shop")
             if not isinstance(s, dict):
                 return "json", 400, {"error": "bad shop setup"}
             s = {k: s.get(k, EXAMPLE_SHOP[k]) for k in ("machines", "materials", "outside", "standards")}
             s["example"] = bool(data.get("example", False))
-            _save(_path("shop.json"), s)
+            _save(_path(f"shop-{prof}.json" if prof else "shop.json"), s)
             return "json", 200, {"shop": s}
-        return "json", 200, {"shop": shop()}
+        return "json", 200, {"shop": shop(prof)}
     path, _, query = path.partition("?")
     m = re.fullmatch(r"/reads/([0-9a-f]{12})(?:/(image|xlsx|csv|field|answer))?", path)
     if not m:
