@@ -447,8 +447,10 @@ def start(data, person):
         return 400, {"error": "Send a drawing or an RFQ package."}
     if data.get("commercial") is not True:
         return 400, {"error": "Confirm the drawing is commercial work, not ITAR or export-controlled."}
-    got, total = [], 0
+    got, total, ctx_idx = [], 0, set()
     for f in files:
+        if f.get("context") is True:
+            ctx_idx.add(len(got))
         name = os.path.basename(str(f.get("name") or "drawing"))[:120] or "drawing"
         if "." not in name and TYPE_EXT.get(str(f.get("type", ""))):
             name += "." + TYPE_EXT[str(f.get("type"))]
@@ -461,6 +463,10 @@ def start(data, person):
             return 400, {"error": "One request can be up to 50 MB in all. Send the drawings in smaller groups."}
         got.append((name, raw))
     names = [n for n, _ in got]
+    notes = str(data.get("context") or "").strip()[:20000]
+    hit = find_marking(notes)
+    if hit:
+        return 400, {"error": f'The RFQ notes mention "{hit}". This reader is for commercial work only.'}
     rid = secrets.token_hex(6)
     folder = _path("reads", rid)
     os.makedirs(os.path.join(folder, "in"), mode=0o700, exist_ok=True)
@@ -475,8 +481,12 @@ def start(data, person):
         _report()
         return 200, {"read": rec}
     for i, (name, raw) in enumerate(got):
-        with open(os.path.join(folder, "in", f"{i:03d}_{name}"), "wb") as fh:
+        pre = "ctx_" if i in ctx_idx else ""
+        with open(os.path.join(folder, "in", f"{pre}{i:03d}_{name}"), "wb") as fh:
             fh.write(raw)
+    if notes:
+        with open(os.path.join(folder, "in", "ctx_999_RFQ notes (typed).txt"), "w", encoding="utf-8") as fh:
+            fh.write(notes)
     _put(rec)
     threading.Thread(target=_read_package, args=(rid,), daemon=True).start()
     return 200, {"read": rec}
@@ -530,8 +540,31 @@ class Package:
         self.sheets.append({"png": out, "src": src, "flat": flat, "text": text, "w": w, "h": h})
         return True
 
-    def add(self, name, raw, depth=0):
+    def add(self, name, raw, depth=0, context=False):
         name = os.path.basename(name or "file")[:120] or "file"
+        if context:   # RFQ info: the customer's email, specs or notes. Read as text, never as a drawing sheet.
+            self.texts.append(("file name", name))
+            ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+            try:
+                if ext == "pdf" or raw[:5] == b"%PDF-":
+                    text = pdf_text(raw)
+                    if not text.strip():
+                        return self.note(name, "skipped", "RFQ info PDF has no text layer. If it's a drawing, add it with the drawings.")
+                    return self.doc(name, "RFQ info from the customer (PDF)", text)
+                if ext == "eml":
+                    before = len(self.docs)
+                    self.eml(name, raw, depth)
+                    for d in self.docs[before:]:
+                        d["kind"] = "RFQ info from the customer: " + d["kind"]
+                    return None
+                if ext in ("xlsx", "xlsm"):
+                    return self.doc(name, "RFQ info from the customer (spreadsheet)", xlsx_text(raw))
+                if ext == "docx":
+                    return self.doc(name, "RFQ info from the customer (Word)", docx_text(raw))
+                if ext in TEXT_EXT or not ext:
+                    return self.doc(name, "RFQ info from the customer", raw.decode("utf-8", "replace"))
+            except Exception as err:
+                return self.note(name, "skipped", f"Couldn't open it ({str(err)[:80]}).")
         self.count += 1
         if self.count > MAX_FILES:
             return self.note(name, "skipped", f"More than {MAX_FILES} files in one request.")
@@ -981,6 +1014,10 @@ Sheet reads:
 
 Other files in the request:
 {docs}
+
+Files marked "RFQ info from the customer" (and "RFQ notes (typed)") are what the customer told us outside the
+drawings: the RFQ email, specs, quantities, due dates, notes. Treat what they say as answered: fill fields from them
+(sheet 0) and don't ask the customer again. Where they disagree with a drawing, say so in bom_check and ask which governs.
 """
 
 
@@ -1114,7 +1151,8 @@ def _read_package(rid):
         pkg = Package(folder)
         for f in sorted(os.listdir(os.path.join(folder, "in"))):
             with open(os.path.join(folder, "in", f), "rb") as fh:
-                pkg.add(f.split("_", 1)[1], fh.read())
+                ctx = f.startswith("ctx")   # "RFQ info": what the customer said, read as text
+                pkg.add(f.split("_", 2)[2] if ctx else f.split("_", 1)[1], fh.read(), context=ctx)
         shutil.rmtree(os.path.join(folder, "in"), ignore_errors=True)
         hit = pkg.marking()
         if hit:

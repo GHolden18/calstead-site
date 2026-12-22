@@ -60,6 +60,11 @@ tr.sel td{background:var(--brand-soft)}
 .drop .warn{margin-top:14px;font-size:12px;color:var(--er);font-weight:500}
 .confirm{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13px;color:var(--ink);justify-content:center}
 .confirm input{width:16px;height:16px;accent-color:var(--brand)}
+.ctx{margin-top:14px}.ctxb{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.ctx textarea{width:100%;font:inherit;font-size:13px;border:1px solid var(--line);border-radius:6px;padding:8px 10px;resize:vertical;min-height:80px;color:var(--ink);background:#fff}
+.ctx textarea:focus{outline:2px solid color-mix(in srgb,var(--brand) 35%,transparent);border-color:var(--brand)}
+.ctxrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ctxlist{font-size:12px;color:var(--mute);overflow-wrap:anywhere;min-width:0;flex:1}
+.ctxlist b{color:var(--ink);font-weight:600}.ctxlist button{border:0;background:none;color:var(--mute);cursor:pointer;padding:0 4px}
 .statrow{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line2)}
 .statrow:last-child{border-bottom:0}
 .statrow span{color:var(--mute)}
@@ -385,6 +390,14 @@ body.as-wyoming .asname{display:flex}
               </div>
             </div>
             <label class="confirm"><input type="checkbox" id="ok"> This drawing is commercial work, not ITAR or export-controlled.</label>
+            <div class="pn ctx">
+              <div class="ph">RFQ info <span>Optional. Add it before you drop the drawings.</span></div>
+              <div class="ctxb">
+                <textarea id="ctxnotes" rows="4" placeholder="Paste the customer's RFQ email or notes: quantities, annual usage, due date, material or finish they asked for, anything already answered."></textarea>
+                <div class="ctxrow"><button class="btn" id="ctxadd" type="button">Add RFQ files</button><span id="ctxlist" class="ctxlist">Emails (.eml), PDFs, Word, Excel or text. Read as text, never as drawings.</span></div>
+                <input type="file" id="ctxfile" multiple hidden>
+              </div>
+            </div>
           </div>
           <div class="pn"><div class="ph" id="mon">This month</div><div style="padding:4px 14px" id="stats"><div class="empty">…</div></div></div>
         </div>
@@ -399,6 +412,17 @@ body.as-wyoming .asname{display:flex}
     drop.addEventListener("dragleave", () => drop.classList.remove("over"));
     drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files.length) upload([...e.dataTransfer.files]); });
     file.onchange = () => { if (file.files.length) upload([...file.files]); file.value = ""; };
+    const cf = $("#ctxfile"), cl = $("#ctxlist"), cn = $("#ctxnotes");
+    try { cn.value = sessionStorage.getItem("reader.ctx") || ""; } catch (_) {}
+    cn.addEventListener("input", () => { try { sessionStorage.setItem("reader.ctx", cn.value); } catch (_) {} });
+    const drawCtx = () => {
+      cl.innerHTML = ctxFiles.length ? ctxFiles.map((f, i) => `<b>${esc(f.name)}</b><button type="button" data-rm="${i}" aria-label="Remove ${esc(f.name)}">×</button>`).join(" ")
+        : "Emails (.eml), PDFs, Word, Excel or text. Read as text, never as drawings.";
+      cl.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => { ctxFiles.splice(+b.dataset.rm, 1); drawCtx(); });
+    };
+    $("#ctxadd").onclick = () => cf.click();
+    cf.onchange = () => { ctxFiles.push(...cf.files); cf.value = ""; drawCtx(); };
+    drawCtx();
     try {
       const [st, rs] = await Promise.all([call("/stats"), call("/reads")]);
       $("#mon").textContent = new Date().toLocaleDateString([], { month: "long" });
@@ -409,19 +433,23 @@ body.as-wyoming .asname{display:flex}
     } catch (e) { $("#err").innerHTML = `<div class="err">${esc(e.message)}</div>`; $("#recent").innerHTML = ""; $("#stats").innerHTML = ""; }
   }
 
+  let ctxFiles = [];   // RFQ info files waiting for the next drop
   async function upload(list) {
     const err = $("#err");
     const show = (m) => { if (err) err.innerHTML = `<div class="err">${esc(m)}</div>`; else toast(m); };
     if (!$("#ok") || !$("#ok").checked) return show("Tick the box to confirm the drawing is commercial work first.");
     if (list.length > 60) return show("Up to 60 files at a time. Zip them, or send smaller groups.");
-    const total = list.reduce((n, f) => n + f.size, 0);
+    const total = list.concat(ctxFiles).reduce((n, f) => n + f.size, 0);
     if (total > 50e6) return show("One request can be up to 50 MB in all. Send the drawings in smaller groups.");
     $("#drop").innerHTML = `<div><h2>Sending ${esc(list.length === 1 ? list[0].name : list.length + " files")}…</h2></div>`;
     const b64 = (f) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1] || ""); fr.onerror = rej; fr.readAsDataURL(f); });
     try {
       const files = [];
       for (const f of list) files.push({ name: f.name, type: f.type, data: await b64(f) });
-      const j = await post("/read", { files, commercial: true });
+      for (const f of ctxFiles) files.push({ name: f.name, type: f.type, data: await b64(f), context: true });
+      const notes = ($("#ctxnotes") && $("#ctxnotes").value || "").trim();
+      const j = await post("/read", { files, commercial: true, context: notes });
+      ctxFiles = []; try { sessionStorage.removeItem("reader.ctx"); } catch (_) {}
       openRead(j.read.id, j.read);
     } catch (e) { home().then(() => show(e.message)); }
   }
