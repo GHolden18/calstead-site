@@ -152,21 +152,35 @@ ul.chk li{margin:3px 0}
 @media (max-width:1000px){.grid2,.res,.reading,.shopgrid{grid-template-columns:1fr}.nav button{padding:0 10px}.user{display:none}.view,.scan{height:60vh}}
 .printout{display:none}
 @media print{
-  @page{size:letter;margin:12mm}
-  .bar,.crumb,.drawpn,.btn,.toast,.acctmenu,.q .acts{display:none!important}
-  body,html{background:#fff!important}
-  .printout{display:block}
-  .printout h1{font:600 20px Inter,system-ui,sans-serif;margin:0 0 4px}
-  .printout p{font-size:12px;color:#555;margin:0 0 10px}
-  .printout figure{margin:0 0 8px;break-inside:avoid;page-break-inside:avoid}
-  .printout figure+figure{break-before:page}
-  .printout figcaption{font-size:11px;color:#555;margin-bottom:4px}
-  .printout img{width:100%;max-height:235mm;object-fit:contain;border:1px solid #ccc;display:block}
-  .res{display:block!important;padding:0!important;break-before:page}
-  .pair{display:block!important}
-  .pn{box-shadow:none!important;border:1px solid #ccc!important;margin:0 0 10px!important;break-inside:auto}
-  tr,.q{break-inside:avoid}
-  .res .pn .view,#thumbs,.pager{display:none!important}
+  @page{size:letter;margin:13mm 14mm}
+  html,body{background:#fff!important;height:auto}
+  body.report>*:not(#main),body.report #main>*:not(#printout){display:none!important}
+  .printout{display:block;font-size:10.5pt;line-height:1.42;overflow-wrap:anywhere;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .printout h1{font-size:18pt;line-height:1.2;font-weight:700}
+  .printout h2{font-size:12.5pt;font-weight:700;margin:13pt 0 3pt;break-after:avoid}
+  .printout .sub{color:#5a6375;margin-top:3pt}
+  .printout .status{margin:11pt 0;padding:9pt 12pt;border:1px solid #efc4ab;border-radius:5px;background:#fdf1ea;color:#8f3209;font-size:12pt;font-weight:700}
+  .printout .status.ok{background:#eaf7f1;border-color:#b5dfcc;color:#0b6b4b}
+  .printout .facts{display:flex;border:1px solid #d8dde6;border-radius:5px}
+  .printout .facts div{flex:1;min-width:0;padding:7pt 10pt;border-left:1px solid #d8dde6}
+  .printout .facts div:first-child{border-left:0}
+  .printout .facts span{display:block;color:#5a6375;font-size:9pt}
+  .printout .facts b{font-size:11pt;font-weight:600}
+  .printout table{width:100%;border-collapse:collapse;table-layout:fixed}
+  .printout th,.printout td{height:auto;padding:3.6pt 8pt 3.6pt 0;border:0;border-bottom:1px solid #e1e5ec;text-align:left;vertical-align:top;font-size:9.8pt;line-height:1.36;white-space:normal;background:none}
+  .printout th{color:#5a6375;font-size:9pt;font-weight:400}
+  .printout tr{break-inside:avoid}
+  .printout td b{display:block;font-weight:600}
+  .printout .n,.printout .miss{color:#b03d0b}
+  .printout .n{font-weight:700}
+  .printout .lab{color:#5a6375}
+  .printout .foot{margin-top:11pt;color:#5a6375;font-size:9pt}
+  .printout .sheets{break-before:page}
+  .printout .sheets h2{margin-top:0}
+  .printout figure{margin:0 0 9pt;break-inside:avoid}
+  .printout figcaption{font-size:9pt;color:#5a6375;margin-bottom:3pt}
+  .printout img{display:block;max-width:100%;max-height:108mm;border:1px solid #ccc}
+  .printout .one img{max-height:225mm}
 }
 
 /* Long text never runs off the screen: wrap everywhere, break long part numbers and words. */
@@ -567,9 +581,12 @@ td,th{overflow-wrap:break-word}
       </div>`;
     $("#new").onclick = home;
     $("#xlsx").onclick = () => download("/reads/" + rec.id + "/xlsx", "quote-sheet.xlsx").catch((e) => toast(e.message));
+    // Ctrl+P gives the same report (without the drawings, unless the button already loaded them).
+    window.onbeforeprint = () => { const out = $("#printout"); if (!out) return; if (!out.innerHTML) out.innerHTML = reportHtml(rec, title, []); document.body.classList.add("report"); };
+    window.onafterprint = () => { document.body.classList.remove("report"); const out = $("#printout"); if (out) out.innerHTML = ""; };
     $("#pdf").onclick = async () => {
       // Printing the full-size sheet PNGs (and the zoomed stage) makes Chrome's preview hang,
-      // so print a light copy: each sheet shrunk to a 1600 px JPEG, then the result tables.
+      // so print a light copy: the short report, then each sheet shrunk to a 1600 px JPEG.
       const btn = $("#pdf"); btn.disabled = true; btn.textContent = "Preparing…";
       try {
         const out = $("#printout"), imgs = [];
@@ -578,8 +595,7 @@ td,th{overflow-wrap:break-word}
           const url = sheetCache[key] || (sheetCache[key] = await blobUrl("/reads/" + rec.id + "/image?sheet=" + k));
           imgs.push(await shrink(url, 1600));
         }
-        out.innerHTML = `<h1>${esc(title)}</h1><p>${esc([fv.description, fv.customer, rec.name, "read " + new Date(rec.at || Date.now()).toLocaleDateString()].filter(Boolean).join(" · "))}</p>` +
-          imgs.map((u, i) => `<figure><figcaption>Sheet ${i + 1} of ${imgs.length}</figcaption><img src="${u}" alt=""></figure>`).join("");
+        out.innerHTML = reportHtml(rec, title, imgs);
         await Promise.all([...out.querySelectorAll("img")].map((im) => im.decode().catch(() => {})));
         window.print();
       } catch (e) { toast("Couldn't prepare the printout: " + (e.message || e)); }
@@ -635,6 +651,56 @@ td,th{overflow-wrap:break-word}
       await showSheet(1);
       const ro = new ResizeObserver(() => { if (!$("#stage")) return ro.disconnect(); fit(); if (state.sel) focus(state.sel, true); }); ro.observe($("#view"));
     } catch (e) { $("#view").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  }
+
+  // ---------- printed report: what to ask first, then the parts, then the drawing ----------
+  function reportHtml(rec, title, imgs) {
+    const R = rec.result, fv = Object.fromEntries(R.fields.map((f) => [f.key, f.value])), many = (R.parts || []).length > 0;
+    const up = (x) => String(x || "").toUpperCase(), cap = (x) => (x ? x[0].toUpperCase() + x.slice(1) : "");
+    const isAsk = (q) => !q.answer || q.answer === "Ask customer";
+    // Package problems and missing yearly volume hold up a quote, so those questions go first.
+    const checks = R.bom_check || [], pns = (x) => (up(x).match(/[A-Z0-9]+(?:-[A-Z0-9]+)+/g) || []).filter((y) => /\d{3}/.test(y));
+    const checkPns = new Set(checks.flatMap(pns)), full = (q) => q.title + " " + q.detail;
+    const yearly = (q) => q.key === "quantity" && /per year/i.test(q.title);
+    const rank = (q) => (pns(q.title).some((x) => checkPns.has(x)) ? 0 : yearly(q) ? 1 : 2);
+    const text = (q) => yearly(q) && fv.release_qty ? { t: "About how many per year?", d: "Not on the drawing. Price breaks and material buys depend on it." } : { t: q.title, d: q.detail };
+    const ask = R.questions.filter(isAsk).map((q, i) => [rank(q), i, q]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
+    const answered = R.questions.filter((q) => !isAsk(q));
+    // Don't repeat a package problem when one question covers the same part and the same kind of problem.
+    const KINDS = [/no detail|missing|not on the/i, /material|thick|gauge|\bga\b/i, /\bqty\b|quantit/i, /\brev\b|revision/i];
+    const covered = (c) => { const k = KINDS.filter((x) => x.test(c)); return k.length > 0 && R.questions.some((q) => pns(full(q)).some((x) => pns(c).includes(x)) && k.every((x) => x.test(full(q)))); };
+    const notes = [...checks.filter((c) => !covered(c)),
+      ...(R.failed || []).map((x) => "Couldn't read " + x + "."), ...(R.over ? [`${R.over} more sheets were over the 24-sheet limit and weren't read.`] : []),
+      ...(R.files || []).filter((x) => x.status === "skipped").map((x) => `${x.name} wasn't read. ${x.why || ""}`)];
+    const qText = R.questions.map(full).join(" ");
+    const design = (R.checks || []).filter((c) => c.status === "warn" && !qText.includes(c.finding.replace(/\.$/, "")));
+    // Until the shop setup is filled in, in-house and outside calls come from example data, so leave them out.
+    const real = !R.shop_example, shop = real ? R.shop_check.filter((c) => c.status !== "ok") : [];
+    const steps = (r) => cap((real ? String(r || "") : String(r || "").replace(/\s*\([^)]*\b(?:outside|exceeds|not in shop)\b[^)]*\)/gi, "")).split(/\s*>\s*/).filter(Boolean).join(", "));
+    const parts = [...(R.parts || [])].sort((a, b) => (a.source !== "make") - (b.source !== "make"));
+    const made = parts.filter((x) => x.source === "make").length;
+    const row = (l, v) => `<tr><td class="lab">${esc(l)}</td><td>${esc(v)}</td></tr>`;
+    const list = (h, rows) => (rows.length ? `<h2>${h}</h2><table><colgroup><col style="width:24%"><col></colgroup>${rows.join("")}</table>` : "");
+    const fact = (l, v, need) => `<div><span>${l}</span><b${v ? "" : need ? ' class="miss"' : ""}>${esc(v || "Not given")}</b></div>`;
+    const shown = new Set(["part_no", "revision", "description", "customer", "quantity", "release_qty", "annual_qty", "due_date", ...(many ? ["material", "thickness", "bends", "bend_radius", "holes", "hardware"] : [])]);
+    const details = R.fields.filter((f) => !shown.has(f.key) && f.value && !/^(none|n\/a|-|—)$/i.test(f.value.trim()));
+    const release = fv.release_qty || (many ? "" : fv.quantity) || "", brief = release.split(/[,;]/)[0];
+    if (brief !== release) details.unshift({ label: "Release", value: release });
+    return `<h1>${esc(fv.description || title)}</h1>
+      <p class="sub">${esc([title, fv.customer, (rec.sizes || []).length > 1 ? rec.sizes.length + " sheets" : "", "Read " + new Date(rec.at || Date.now()).toLocaleDateString()].filter(Boolean).join(" · "))}</p>
+      <div class="status${ask.length ? "" : " ok"}">${ask.length ? `${ask.length} question${ask.length > 1 ? "s" : ""} for the customer before quoting` : "No open questions for the customer"}</div>
+      <div class="facts">${fact("Release", brief, 1)}${fact("Per year", fv.annual_qty, 1)}${fact("Quote due", fv.due_date || R.due)}${many ? fact("Parts", `${made} make${parts.length > made ? `, ${parts.length - made} other` : ""}`) : fact("Material", fv.material, 1)}</div>
+      ${ask.length ? `<h2>Ask the customer</h2><table><colgroup><col style="width:22pt"><col></colgroup>${ask.map((q, i) => { const x = text(q); return `<tr><td class="n">${i + 1}</td><td><b>${esc(x.t)}</b>${esc(x.d)}</td></tr>`; }).join("")}</table>` : ""}
+      ${list("Answered", answered.map((q) => row(q.title, q.answer)))}
+      ${notes.length ? `<h2>Package problems</h2><table>${notes.map((x) => `<tr><td>${esc(x)}</td></tr>`).join("")}</table>` : ""}
+      ${list("Design checks", design.map((c) => row(c.check, c.finding)))}
+      ${list("Not in house", shop.map((c) => row(c.item, c.result)))}
+      ${many ? `<h2>Parts</h2><table><colgroup><col style="width:32%"><col style="width:12%"><col style="width:28%"><col></colgroup><thead><tr><th>Part</th><th>Qty</th><th>Material</th><th>Steps</th></tr></thead>${parts.map((x) => {
+        const m = [x.material, x.thickness].filter(Boolean).join(", ");
+        return `<tr><td><b>${esc(x.description || x.part_no)}</b>${esc(x.description ? x.part_no : "")}</td><td>${esc(x.qty)}</td><td${x.source === "make" && (!m || /see detail|no detail|not (given|stated)/i.test(m)) ? ' class="miss"' : ""}>${esc(m || (x.source === "make" ? "Not given" : ""))}</td><td>${esc(x.source === "make" ? steps(x.route) : x.source === "customer" ? "Customer supplied" : "Buy")}</td></tr>`; }).join("")}</table>` : ""}
+      ${list("Job details", details.map((f) => row(f.label, f.value)))}
+      <p class="foot">Check this against the drawing before quoting. It doesn't include prices.${many ? " Bends, holes and hardware for each part are on the screen and in the Excel export." : ""}${real ? "" : " In-house and outside work isn't shown, because the shop setup still has example data."}</p>
+      ${imgs.length ? `<section class="sheets${imgs.length > 1 ? "" : " one"}"><h2>Drawing</h2>${imgs.map((u, i) => `<figure>${imgs.length > 1 ? `<figcaption>Sheet ${i + 1} of ${imgs.length}</figcaption>` : ""}<img src="${u}" alt=""></figure>`).join("")}</section>` : ""}`;
   }
 
   const sheetCache = {};
