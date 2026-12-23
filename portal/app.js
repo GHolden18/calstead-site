@@ -170,6 +170,8 @@
     return out;
   }
 
+  // Agents with their own page: settings.app -> folder and button label.
+  const PAGES = { reader: ["reader", "Open drawing reader"], steel: ["steel", "Open bid reader"] };
   const TABS = [["needs", "Needs you"], ["overview", "Overview"], ["chat", "Chat"], ["did", "What it did"], ["knows", "What it knows"], ["settings", "Settings"]];
   function agentView(a, tab) {
     const m = thisMonth(), x = tot(m, a.id);
@@ -187,7 +189,7 @@
     const tabs = TABS.filter(([k]) => live || k === "overview" || k === "settings");
     if (!tabs.some(([k]) => k === tab)) tab = live && a.waiting_count ? "needs" : "overview";
     $("v-agent").innerHTML = `<div class="crumb"><a href="#overview">Home</a><i class="slash">/</i><b>${esc(a.name)}</b>${pill(a.status)}
-        <span class="sp noprint">${a.settings && a.settings.app === "reader" && live ? `<a class="btn" href="/portal/reader/?a=${encodeURIComponent(a.id)}">Open drawing reader</a>` : ""}<button class="ghost" type="button" id="askbtn">Ask for a change</button></span></div>
+        <span class="sp noprint">${live && a.settings && PAGES[a.settings.app] ? `<a class="btn" href="/portal/${PAGES[a.settings.app][0]}/?a=${encodeURIComponent(a.id)}">${PAGES[a.settings.app][1]}</a>` : ""}<button class="ghost" type="button" id="askbtn">Ask for a change</button></span></div>
       <p class="sub">${esc(a.job)} <span>${esc(a.runs_on)}</span></p>
       <nav class="atabs noprint" role="tablist" aria-label="${esc(a.name)}">${tabs.map(([k, t]) => `<button type="button" role="tab" data-atab="${k}" aria-selected="${k === tab}">${t}${k === "needs" ? `<em id="tabneed"${a.waiting_count ? "" : " hidden"}>${P.fmt(a.waiting_count || 0)}</em>` : ""}</button>`).join("")}</nav>
       ${live ? `<section class="atab" data-tab="needs">${needsPanel(a)}</section>` : ""}

@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Steel bid reader</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{/* same look as the client portal (industrial.css): only --brand changes per client */
+  --brand:#635bff;--brand-ink:#fff;--brand-soft:#efeeff;
+  --bg:#f6f8fa;--panel:#fff;--line:#e3e8ee;--line2:#ebeef1;--ink:#1a1f36;--mute:#697386;--head:var(--brand);--sub:#fafbfc;--hover:#f6f8fa;
+  --ok:#0e9f6e;--wa:#c2410c;--er:#df1b41;--ru:var(--brand);--r:8px;--shadow:0 1px 1px rgba(0,0,0,.04),0 2px 6px rgba(60,66,87,.08)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:14px/1.5 Inter,system-ui,sans-serif;font-feature-settings:'tnum';background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+a{color:inherit}
+.mono{font-family:Inter,system-ui,sans-serif}
+.bar{height:60px;background:#fff;display:flex;align-items:center;padding:0 20px;gap:8px;color:var(--ink);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;white-space:nowrap;text-decoration:none;margin-right:20px;color:var(--mute);font-size:12px}
+.brand img{height:40px;display:block;filter:invert(1) hue-rotate(180deg) brightness(.3)}
+.brand small{margin-left:14px;padding-left:14px;border-left:1px solid var(--line);line-height:18px;font-size:12px}
+.nav{display:flex;height:100%}
+.nav button{display:flex;align-items:center;padding:0 14px;color:var(--mute);font-size:14px;font-weight:500;border:0;background:none;border-bottom:2px solid transparent;cursor:pointer}
+.nav button:hover{color:var(--ink)}
+.nav button.on{color:var(--ink);border-bottom-color:var(--brand)}
+.user{margin-left:auto;font-size:12px;color:var(--mute);white-space:nowrap}
+.user b{color:var(--ink);font-weight:600;margin-right:6px}
+.user a{color:var(--mute);margin-left:14px}
+.user a:hover{color:var(--brand)}
+.crumb{min-height:52px;display:flex;align-items:center;gap:10px;padding:10px 20px 0;font-size:13px;color:var(--mute);flex-wrap:wrap}
+.crumb b{color:var(--ink);font-weight:600;font-size:17px}
+.crumb .sp{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border:1px solid var(--line);background:var(--panel);border-radius:6px;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;box-shadow:var(--shadow)}
+.btn:hover{background:var(--hover)}
+.btn.p{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.btn.p:hover{background:var(--brand);filter:brightness(1.08)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sm{height:28px;padding:0 10px;font-size:12px}
+.pn{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);min-width:0;overflow:hidden}
+.ph{min-height:44px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);font-size:14px;font-weight:600;color:var(--ink)}
+.ph span{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12px;font-weight:500;color:var(--mute);padding:8px 12px;border-bottom:1px solid var(--line);background:var(--sub)}
+td{padding:9px 12px;border-bottom:1px solid var(--line2);font-size:13px;vertical-align:middle}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--hover)}
+tr.sel td{background:var(--brand-soft)}
+.s{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;white-space:nowrap}
+.s:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.ok{color:var(--ok)}.wa{color:var(--wa)}.er{color:var(--er)}.ru{color:var(--ru)}.mu{color:var(--mute)}
+.k{font-size:12px;color:var(--mute);font-weight:500}
+.wrap{padding:8px 20px 20px;max-width:1500px;margin:0 auto}
+.grid2{display:grid;grid-template-columns:1fr 300px;gap:16px}
+.drop{height:280px;display:grid;place-items:center;border:2px dashed #c9d1db;background:#fff;border-radius:var(--r);cursor:pointer;text-align:center;color:var(--mute);transition:background .12s,border-color .12s}
+.drop:hover,.drop.over{background:var(--brand-soft);border-color:var(--brand)}
+.drop h2{font-size:20px;font-weight:600;color:var(--ink);margin-top:10px}
+.drop .warn{margin-top:14px;font-size:12px;color:var(--er);font-weight:500}
+.confirm{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13px;color:var(--ink);justify-content:center}
+.confirm input{width:16px;height:16px;accent-color:var(--brand)}
+.ctx{margin-top:14px}.ctxb{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.ctx textarea{width:100%;font:inherit;font-size:13px;border:1px solid var(--line);border-radius:6px;padding:8px 10px;resize:vertical;min-height:80px;color:var(--ink);background:#fff}
+.ctx textarea:focus{outline:2px solid color-mix(in srgb,var(--brand) 35%,transparent);border-color:var(--brand)}
+.ctxrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ctxlist{font-size:12px;color:var(--mute);overflow-wrap:anywhere;min-width:0;flex:1}
+.ctxlist b{color:var(--ink);font-weight:600}.ctxlist button{border:0;background:none;color:var(--mute);cursor:pointer;padding:0 4px}
+.statrow{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line2)}
+.statrow:last-child{border-bottom:0}
+.statrow span{color:var(--mute)}
+.empty{padding:28px 14px;text-align:center;color:var(--mute)}
+.err{background:#fbeaea;border:1px solid #efc4c4;color:var(--er);padding:10px 14px;border-radius:6px;font-weight:500;margin-bottom:14px}
+.note{color:var(--mute);font-size:12px}
+/* result */
+.res{display:grid;grid-template-columns:1fr;gap:16px;padding:8px 20px 20px;align-items:start}
+.res .view{height:min(calc(100vh - 230px),64vw);min-height:460px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.pair:empty{display:none}
+.pair>:only-child{grid-column:1/-1}
+@media (max-width:1000px){.pair{grid-template-columns:1fr}}
+.view{position:relative;overflow:hidden;background:var(--sub);height:calc(100vh - 220px);min-height:420px}
+.stage{position:absolute;left:0;top:0;transform-origin:0 0;transition:transform .35s cubic-bezier(.2,.7,.2,1)}
+.stage img{display:block;border:1px solid var(--line);background:#fff;user-select:none}
+.box{position:absolute;border:2px solid var(--ru);background:color-mix(in srgb,var(--brand) 10%,transparent);pointer-events:none;display:none}
+.box.wa{border-color:var(--wa);background:rgba(196,106,10,.08)}
+.box.on{display:block}
+.box em{position:absolute;left:100%;top:-2px;background:var(--ru);color:#fff;font:600 12px/1.35 Inter,system-ui,sans-serif;font-style:normal;padding:4px 8px;white-space:normal;width:max-content;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.box.wa em{background:var(--wa)}
+.pin{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;background:var(--ru);color:#fff;font:600 10px Inter,system-ui,sans-serif;display:grid;place-items:center;border-radius:4px;cursor:pointer;border:0;padding:0}
+.pin.wa{background:var(--wa)}
+.mini{position:absolute;right:12px;bottom:12px;width:150px;border:1px solid var(--line);background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.12);display:none}
+.mini img{display:block;width:100%}
+.mini i{position:absolute;border:2px solid var(--ru)}
+.view.zoomed .mini{display:block}
+.zoomctl{position:absolute;left:12px;top:12px;display:flex;gap:6px}
+.pager{display:flex;align-items:center;gap:8px;padding:6px 14px;border-bottom:1px solid var(--line)}
+.pager .mu{margin-left:6px;font-size:12px}
+ul.chk{margin:0;padding:10px 14px 12px 32px;line-height:1.5}
+ul.chk li{margin:3px 0}
+.kpis{display:flex;border-top:1px solid var(--line)}
+.kpis div{flex:1;padding:12px 14px;border-right:1px solid var(--line)}
+.kpis div:last-child{border-right:0}
+.kpis b{display:block;font:600 18px Inter,system-ui,sans-serif}
+.srcline{padding:8px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--mute);min-height:35px}
+.q{padding:12px 14px;border-bottom:1px solid var(--line2);display:flex;gap:12px;align-items:center}
+.q:last-child{border-bottom:0}
+.q .n{width:22px;height:22px;border-radius:50%;background:var(--wa);color:#fff;display:grid;place-items:center;font:600 11px Inter,system-ui,sans-serif;flex:none}
+.q .n.ok{background:var(--ok)}
+.q div{flex:1;min-width:0}
+.q small{display:block;color:var(--mute);font-size:12px}
+.sheet td.lab{width:130px}
+.sheet td.val{font:600 13px Inter,system-ui,sans-serif}
+.sheet td.val.wa{color:var(--wa)}
+.sheet td.src{color:var(--mute);font-size:12px;width:120px}
+.sheet input{width:100%;font:600 13px Inter,system-ui,sans-serif;border:1px solid var(--ru);padding:4px 6px;border-radius:4px;background:#fff}
+.edited{font:500 11px Inter;color:var(--mute);margin-left:6px}
+.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+/* reading */
+.reading{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;padding:8px 20px 20px}
+.scan{position:relative;overflow:hidden;background:var(--sub);height:calc(100vh - 220px);min-height:420px;display:grid;place-items:center}
+.scan img{max-width:94%;max-height:94%;border:1px solid var(--line);background:#fff}
+.scan:has(.pages){height:auto;display:block}
+.scan .pages{position:relative;padding:14px 18px;display:flex;flex-direction:column;align-items:center;gap:18px}
+.scan .pages figure{margin:0;width:100%;max-width:1100px}
+.scan .pages img{max-width:100%;max-height:none;width:100%;display:block}
+.scan .pages figcaption{font:500 12px Inter,system-ui,sans-serif;color:var(--mu,#667);margin:0 0 6px}
+.thumbs{display:flex;gap:8px;overflow-x:auto;padding:8px 14px;border-top:1px solid var(--line);background:var(--sub)}
+.thumbs button{flex:0 0 auto;border:2px solid transparent;padding:0;background:#fff;cursor:pointer;border-radius:3px;position:relative}
+.thumbs button.on{border-color:var(--brand)}
+.thumbs img{height:64px;display:block}
+.thumbs b{position:absolute;left:3px;top:2px;font:600 10px Inter,system-ui,sans-serif;background:#fff;padding:0 3px;border-radius:2px}
+.scan:after{content:'';position:absolute;left:0;right:0;height:2px;background:var(--ru);box-shadow:0 0 0 1px color-mix(in srgb,var(--brand) 25%,transparent);animation:scan 2.4s linear infinite}
+@keyframes scan{from{top:4%}to{top:96%}}
+@media (prefers-reduced-motion:reduce){.scan:after{animation:none;top:50%}.stage{transition:none}}
+.steps li{list-style:none;display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line2)}
+.steps ol{padding:0}
+.steps .num{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:600 11px Inter,system-ui,sans-serif;border:1px solid var(--line);color:var(--mute)}
+.steps li.done .num{background:var(--ok);border-color:var(--ok);color:#fff}
+.steps li.now .num{background:var(--ru);border-color:var(--ru);color:#fff}
+.steps li.now b{color:var(--ru)}
+.prog{height:4px;background:var(--line2)}
+.prog i{display:block;height:100%;background:var(--ru);transition:width .4s}
+/* shop */
+.shopgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.shopgrid .wide{grid-column:1/-1}
+.shop input,.shop textarea{width:100%;border:1px solid transparent;background:transparent;padding:5px 6px;border-radius:4px}
+.shop input:hover,.shop textarea:hover{border-color:var(--line)}
+.shop input:focus,.shop textarea:focus{border-color:var(--ru);outline:0;background:#fff}
+.shop textarea{min-height:70px;resize:vertical}
+.banner{background:#fff6e5;border:1px solid #f0d49a;padding:10px 14px;border-radius:6px;margin-bottom:16px;display:flex;gap:10px;align-items:center}
+.x{border:0;background:none;color:var(--mute);cursor:pointer;font-size:16px;padding:0 6px}
+.x:hover{color:var(--er)}
+.search{height:32px;border:1px solid var(--line);border-radius:6px;padding:0 10px;width:280px;background:#fff}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:6px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.hidden{display:none!important}
+@media (max-width:1000px){.grid2,.res,.reading,.shopgrid{grid-template-columns:1fr}.nav button{padding:0 10px}.user{display:none}.view,.scan{height:60vh}}
+@media print{
+  @page{size:letter;margin:12mm}
+  .bar,.crumb,.drawpn,.btn,.toast,.acctmenu,.q .acts{display:none!important}
+  body,html{background:#fff!important}
+  .res{display:block!important;padding:0!important;break-before:page}
+  .pair{display:block!important}
+  .pn{box-shadow:none!important;border:1px solid #ccc!important;margin:0 0 10px!important;break-inside:auto}
+  tr,.q{break-inside:avoid}
+  .res .pn .view,#thumbs,.pager{display:none!important}
+}
+
+/* Long text never runs off the screen: wrap everywhere, break long part numbers and words. */
+td,th,li,.q b,.q small,.ph,.ph span,.crumb,.crumb b,.srcline,.statrow,.kpis b,.pager .mu,.box em,.chk{overflow-wrap:anywhere;word-break:normal}
+.ph{flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+.ph span{min-width:0;text-align:right}
+.q{flex-wrap:wrap}
+.q .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:45%}
+.btn.sm{height:auto;min-height:28px;padding:5px 10px;white-space:normal;text-align:left;line-height:1.3;max-width:100%}
+.kpis{flex-wrap:wrap}
+.kpis div{min-width:120px}
+.res,.stack,.pair,.pair>*{min-width:0}
+.pn table{table-layout:auto}
+@media (max-width:700px){.pn table,.pn tbody,.pn tr,.pn td{display:block;width:auto!important}.pn tr{padding:8px 12px;border-bottom:1px solid var(--line2)}.pn td{border:0;padding:2px 0}.pn th{display:none}.pn tr:has(th){display:none}.q .acts{flex-basis:100%}.bar{padding:0 10px}.brand small{display:none}.brand{margin-right:6px}.nav{overflow-x:auto;min-width:0;flex:1}.nav button{white-space:nowrap;padding:0 8px;font-size:13px}.q .acts{max-width:100%;justify-content:flex-start;padding-left:34px}.crumb .sp{margin-left:0}td,th{padding:8px}}
+
+/* account menu, same as the portal's top bar */
+.acct{margin-left:auto;position:relative;flex:none;align-self:center}
+.acct summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;padding:4px 6px 4px 4px;border-radius:999px;border:1px solid transparent}
+.acct summary::-webkit-details-marker{display:none}
+.acct summary:hover,.acct[open] summary{border-color:var(--line);background:var(--hover)}
+.acct .acctco{font-size:13px;font-weight:600;color:var(--ink);padding-left:8px;white-space:nowrap}
+.acct .av{width:32px;height:32px;border-radius:50%;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center;font:600 12px Inter,system-ui,sans-serif;letter-spacing:.02em}
+.acct .chev{width:14px;height:14px;fill:none;stroke:var(--mute);stroke-width:2}
+.acctmenu{position:fixed;width:260px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(60,66,87,.16);padding:6px;z-index:30}
+.accthead{padding:10px 10px 12px;border-bottom:1px solid var(--line2);margin-bottom:6px;display:flex;flex-direction:column;gap:2px}
+.accthead b{font-size:14px;color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.accthead span{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acctmenu a.acctitem{display:flex;align-items:center;height:34px;padding:0 10px;border-radius:6px;font-size:13px;color:var(--ink);text-decoration:none}
+.acctmenu a.acctitem:hover{background:var(--hover)}
+@media (max-width:900px){.acct .acctco{display:none}.acct .chev{display:none}.acct summary{padding:2px}}
+/* table cells wrap at spaces first; very long unbroken strings still break */
+td,th{overflow-wrap:break-word}
+.pn{overflow-x:auto}
+.modal{position:fixed;inset:0;background:rgba(20,22,40,.45);display:grid;place-items:center;z-index:50;padding:16px}
+.dlg{background:#fff;border-radius:10px;width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:0 18px 16px;box-shadow:0 20px 60px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:6px}
+.dlg .ph{margin:0 -18px 8px}
+.dlg input,.dlg textarea{width:100%;font:14px/1.45 Inter,system-ui,sans-serif;border:1px solid var(--line);border-radius:6px;padding:8px 10px;box-sizing:border-box}
+.dlg textarea{resize:vertical;min-height:260px}
+.dlg.wide{width:min(1000px,100%)}
+.cmp td.was{color:#9a3b1c;text-decoration:line-through;text-decoration-color:rgba(154,59,28,.4)}.cmp td.now{color:#0a6b3d;font-weight:500}
+.q small.prev{display:block;color:#0a6b3d;margin-top:2px}
+.dlg .row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.dlg .row .sp{flex:1}
+.recent td:first-child,.recent th:first-child{white-space:nowrap;overflow-wrap:normal}
+.recent td:nth-child(2){max-width:180px}
+/* takeoff */
+.tk td{vertical-align:top}.tk .grp td{background:var(--sub);font-weight:600;font-size:12px;color:var(--mute)}
+.tk .wh{min-width:200px}.tk input{width:100%;min-width:70px;border:1px solid var(--ru);border-radius:4px;padding:4px 6px;background:#fff}
+td.st{width:1%;white-space:nowrap;text-align:right}td.lab{width:150px}td.topic{width:220px}td.cnt{width:110px}
+.pair>.stack{gap:16px}
+@media (max-width:700px){.tk td[data-l]:before,#sizes td[data-l]:before{content:attr(data-l) ": ";color:var(--mute);font-weight:400}td.st{text-align:left}.tk tr.grp{padding:8px 12px;background:var(--sub)}.tk .wh{min-width:0}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <a class="brand" href="/portal/#overview" id="brand" title="Back to the portal home"><img src="/assets/calstead-portal.svg" alt="Calstead Studios, back to the portal home"></a>
+  <nav class="nav" id="nav">
+    <button data-tab="home" class="on">Read a bid</button>
+    <button data-tab="history">Bid history</button>
+    <button data-tab="shop">Shop setup</button>
+  </nav>
+  <details class="acct" id="acct">
+    <summary aria-label="Account menu"><span class="acctco" id="co"></span><span class="av" id="whoinit" aria-hidden="true"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+    <div class="acctmenu">
+      <div class="accthead"><b id="whoname"></b><span id="who"></span><span id="whoclient"></span></div>
+      <a href="/portal/#overview" class="acctitem">Portal home</a>
+      <a href="/portal/#account" class="acctitem">Account</a>
+      <a href="#" id="signout" class="acctitem">Sign out</a>
+    </div>
+  </details>
+</div>
+<main id="main"><div class="wrap"><div class="empty">Loading…</div></div></main>
+<input type="file" id="file" multiple hidden>
+<div class="toast" id="toast"></div>
+
+<script src="/portal/vendor/supabase.js"></script>
+<script src="/portal/config.js"></script>
+<script>
+(() => {
+  "use strict";
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const main = $("#main");
+  const qs = new URLSearchParams(location.search);
+  const agentId = qs.get("a") || "";
+  // On localhost, ?agent=http://localhost:PORT tests the page against a local reader with no sign-in.
+  const testAgent = ["localhost", "127.0.0.1"].includes(location.hostname) ? qs.get("agent") : null;
+  let base = "", who = "", whoName = "", company = "", state = { tab: "home", read: null, sel: null, zoom: false };
+  let poll = null;
+
+  function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2600); }
+  function fail(msg) { main.innerHTML = `<div class="wrap"><div class="err">${esc(msg)}</div><a class="btn" href="/portal/">Back to portal</a></div>`; }
+
+  // ---------- talking to the reader on the agent computer ----------
+  let sb = null;
+  const tokKey = () => "portal.chat." + (agentId || "test");
+  async function session(force) {
+    let tok = null; try { tok = sessionStorage.getItem(tokKey()); } catch (_) {}
+    if (tok && !force) return tok;
+    let ticket = "cct_test";
+    if (!testAgent) {
+      const { data, error } = await sb.rpc("new_chat_ticket", { p_agent: agentId });
+      if (error) throw new Error("Couldn't sign in to the bid reader.");
+      ticket = data;
+    }
+    const r = await fetch(base + "/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ticket }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Couldn't sign in to the bid reader.");
+    try { sessionStorage.setItem(tokKey(), j.session); } catch (_) {}
+    return j.session;
+  }
+  async function raw(path, opt = {}) {
+    const go = (t) => fetch(base + "/x" + path, { ...opt, headers: { "Content-Type": "application/json", Authorization: "Bearer " + t } });
+    let r = await go(await session(false));
+    if (r.status === 401) r = await go(await session(true));
+    return r;
+  }
+  async function call(path, opt = {}) {
+    let r;
+    try { r = await raw(path, opt); } catch (e) { throw new Error(e.message && !/fetch/i.test(e.message) ? e.message : "The bid reader's computer isn't answering. It may be restarting; try again in a minute."); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Something went wrong.");
+    return j;
+  }
+  const post = (path, body) => call(path, { method: "POST", body: JSON.stringify(body) });
+  async function blobUrl(path) {
+    const r = await raw(path);
+    if (!r.ok) throw new Error("Couldn't load the file.");
+    return URL.createObjectURL(await r.blob());
+  }
+  async function download(path, fallbackName) {
+    const r = await raw(path);
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || "Couldn't make the file."); }
+    const cd = r.headers.get("Content-Disposition") || "";
+    const m = cd.match(/filename\*=UTF-8''([^;]+)/i) || cd.match(/filename="?([^";]+)"?/i);
+    const name = m ? decodeURIComponent(m[1]) : fallbackName;
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  // ---------- helpers ----------
+  const fmtWhen = (iso) => {
+    const d = new Date(iso); if (isNaN(d)) return "";
+    const now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+    if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+    if (d.toDateString() === y.toDateString()) return "Yest.";
+    return d.toLocaleDateString([], { month: "short", day: "numeric" });
+  };
+  function statusOf(r) {
+    if (r.status === "itar") return ["er", "Export-controlled, deleted"];
+    if (r.status === "failed") return ["er", "Failed"];
+    if (r.status === "running") return ["ru", "Reading"];
+    return r.questions ? ["wa", r.questions + (r.questions === 1 ? " question" : " questions")] : ["ok", "Ready"];
+  }
+  function readsTable(list, empty) {
+    if (!list.length) return `<div class="empty">${empty}</div>`;
+    return `<table><tr><th>Project</th><th>General contractor</th><th>Bid due</th><th>Tons</th><th>Status</th><th>Read</th></tr>${list.map((r) => {
+      const [c, t] = statusOf(r);
+      return `<tr class="click" data-open="${esc(r.id)}"><td><b>${esc(r.project || r.name)}</b></td><td class="mu">${esc(r.gc)}</td><td>${esc(r.bid_due || "—")}</td><td>${r.tons || "—"}</td><td><span class="s ${c}">${esc(t)}</span></td><td class="mu">${esc(fmtWhen(r.at))}</td></tr>`;
+    }).join("")}</table>`;
+  }
+  function bindOpen(el) { el.querySelectorAll("[data-open]").forEach((tr) => tr.addEventListener("click", () => openRead(tr.dataset.open))); }
+  function setTab(tab) {
+    state.tab = tab; clearTimeout(poll);
+    document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab || (tab === "read" && b.dataset.tab === "home")));
+  }
+
+  // ---------- home: drop a bid package ----------
+  async function home() {
+    setTab("home"); history.replaceState(null, "", location.pathname + location.search.replace(/[?&]r=[^&]*/, ""));
+    main.innerHTML = `
+      <div class="crumb"><b>Read a bid</b><span>Plans stay on your reader computer. Calstead only sees counts.</span></div>
+      <div class="wrap">
+        <div id="err"></div>
+        <div class="grid2">
+          <div>
+            <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a bid package to read">
+              <div>
+                <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+                <h2>Drop the bid package here</h2>
+                <div>Structural plans, specs, addenda and the GC's email, all together · PDF, Word, .eml or zip · up to 50 MB · or <u>browse</u></div>
+                <div class="warn">Commercial work only. If it finds an ITAR or EAR marking, it stops and deletes the files.</div>
+              </div>
+            </div>
+            <label class="confirm"><input type="checkbox" id="ok"> This is commercial work, not ITAR or export-controlled.</label>
+            <div class="pn ctx">
+              <div class="ph">Bid notes <span>Optional. Add them before you drop the files.</span></div>
+              <div class="ctxb"><textarea id="ctxnotes" rows="4" placeholder="Paste the invitation to bid, or anything already settled with the GC: scope, dates, alternates, answers by phone."></textarea></div>
+            </div>
+          </div>
+          <div class="pn"><div class="ph" id="mon">This month</div><div style="padding:4px 14px" id="stats"><div class="empty">…</div></div></div>
+        </div>
+        <div class="pn" style="margin-top:20px"><div class="ph">Recent bids<span>Stored on your reader computer</span></div><div id="recent"><div class="empty">Loading…</div></div></div>
+      </div>`;
+    const drop = $("#drop"), file = $("#file"), ok = $("#ok"), cn = $("#ctxnotes");
+    try { ok.checked = sessionStorage.getItem("steel.ok") === "1"; cn.value = sessionStorage.getItem("steel.ctx") || ""; } catch (_) {}
+    ok.addEventListener("change", () => { try { sessionStorage.setItem("steel.ok", ok.checked ? "1" : "0"); } catch (_) {} });
+    cn.addEventListener("input", () => { try { sessionStorage.setItem("steel.ctx", cn.value); } catch (_) {} });
+    drop.addEventListener("click", () => file.click());
+    drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); file.click(); } });
+    drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+    drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+    drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files.length) upload([...e.dataTransfer.files]); });
+    file.onchange = () => { if (file.files.length) upload([...file.files]); file.value = ""; };
+    try {
+      const [st, rs] = await Promise.all([call("/stats"), call("/reads")]);
+      $("#mon").textContent = new Date().toLocaleDateString([], { month: "long" });
+      $("#stats").innerHTML = [["Bids read", st.read], ["Tons taken off", st.tons], ["Questions found for GCs", st.questions], ["Export-controlled stopped", st.itar]]
+        .map(([k, v]) => `<div class="statrow"><span>${k}</span><b class="mono">${esc(v)}</b></div>`).join("");
+      $("#recent").innerHTML = readsTable(rs.reads.slice(0, 8), "No bids read yet. Drop one above to start.");
+      bindOpen($("#recent"));
+    } catch (e) { $("#err").innerHTML = `<div class="err">${esc(e.message)}</div>`; $("#recent").innerHTML = ""; $("#stats").innerHTML = ""; }
+  }
+
+  async function upload(list) {
+    const err = $("#err");
+    const show = (m) => { if (err) err.innerHTML = `<div class="err">${esc(m)}</div>`; else toast(m); };
+    if (!$("#ok") || !$("#ok").checked) return show("Tick the box to confirm this is commercial work first.");
+    if (list.length > 60) return show("Up to 60 files at a time. Zip them, or send smaller groups.");
+    if (list.reduce((n, f) => n + f.size, 0) > 50e6) return show("One package can be up to 50 MB. Send only the structural sheets, specs and addenda.");
+    $("#drop").innerHTML = `<div><h2>Sending ${esc(list.length === 1 ? list[0].name : list.length + " files")}…</h2></div>`;
+    const b64 = (f) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1] || ""); fr.onerror = rej; fr.readAsDataURL(f); });
+    try {
+      const files = [];
+      for (const f of list) files.push({ name: f.name, type: f.type, data: await b64(f) });
+      const j = await post("/read", { files, commercial: true, context: $("#ctxnotes").value.trim() });
+      try { sessionStorage.removeItem("steel.ctx"); } catch (_) {}
+      openRead(j.read.id, j.read);
+    } catch (e) { home().then(() => { const b = $("#err"); if (b) b.innerHTML = `<div class="err">${esc(e.message)}</div>`; }); }
+  }
+
+  // ---------- one bid ----------
+  async function openRead(id, rec) {
+    setTab("read");
+    const u = new URL(location.href); u.searchParams.set("r", id); history.replaceState(null, "", u);
+    try { rec = rec || (await call("/reads/" + id)).read; } catch (e) { return fail(e.message); }
+    state.read = rec; state.sel = null; state.zoom = false;
+    if (rec.status === "running") return reading(rec);
+    if (rec.status === "done") return result(rec);
+    return stopped(rec);
+  }
+
+  async function reading(rec) {
+    const steps = ["Export-control check", "Sort the package", "Read each sheet", "Build the takeoff and scope", "Bid package ready"];
+    const pct = Math.round((rec.step / steps.length) * 100);
+    if (!$("#rd") || $("#rd").dataset.id !== rec.id) {
+      main.innerHTML = `
+        <div class="crumb">Read a bid / <b class="mono">${esc(rec.name)}</b><span class="sp"><button class="btn" id="back">New bid</button></span></div>
+        <div class="reading" id="rd" data-id="${esc(rec.id)}">
+          <div class="pn"><div class="ph">Plans<span class="mono">${esc(rec.name)}</span></div><div class="scan" id="scan"><div class="empty">Sorting the package…</div></div></div>
+          <div class="pn steps"><div class="ph">Reading<span class="mono" id="pct"></span></div><div class="prog"><i id="bar"></i></div><ol id="steps"></ol>
+            <div class="srcline" id="sub"></div><div class="srcline">You can leave this page; the read keeps going.</div></div>
+        </div>`;
+      $("#back").onclick = home;
+    }
+    $("#pct").textContent = pct + "%"; $("#bar").style.width = pct + "%"; $("#sub").textContent = rec.sub || "";
+    $("#steps").innerHTML = steps.map((s, i) => `<li class="${i < rec.step ? "done" : i === rec.step ? "now" : ""}"><span class="num">${i < rec.step ? "✓" : i + 1}</span><b>${s}</b>${i === 0 && rec.step > 0 ? '<span class="s ok" style="margin-left:auto">Clear</span>' : ""}</li>`).join("");
+    const n = rec.pages || 1;
+    if (rec.step >= 2 && !$("#scan img") && !$("#scan").dataset.busy) {
+      $("#scan").dataset.busy = "1";
+      try {
+        if (n > 1) {
+          $("#scan").innerHTML = `<div class="pages" id="pages">${Array.from({ length: n }, (_, i) => `<figure><figcaption>Sheet ${i + 1} of ${n}</figcaption><img alt="Sheet ${i + 1}" data-k="${i + 1}"></figure>`).join("")}</div>`;
+          for (let k = 1; k <= n; k++) {
+            const url = await blobUrl("/reads/" + rec.id + "/image?sheet=" + k);
+            const img = $(`#pages img[data-k="${k}"]`); if (img) img.src = url;
+          }
+        } else {
+          const url = await blobUrl("/reads/" + rec.id + "/image"); $("#scan").innerHTML = `<img alt="Plan sheet" src="${url}">`;
+        }
+      } catch (_) { delete $("#scan").dataset.busy; }
+    }
+    poll = setTimeout(async () => {
+      if (state.tab !== "read") return;
+      try { const r = (await call("/reads/" + rec.id)).read; state.read = r; r.status === "running" ? reading(r) : openRead(r.id, r); }
+      catch (_) { reading(rec); }
+    }, 1500);
+  }
+
+  function stopped(rec) {
+    const itar = rec.status === "itar";
+    main.innerHTML = `
+      <div class="crumb">Read a bid / <b class="mono">${esc(rec.name)}</b><span class="sp"><button class="btn p" id="back">New bid</button></span></div>
+      <div class="wrap" style="max-width:760px">
+        <div class="pn"><div class="ph"><span class="s er" style="margin:0">${itar ? "Stopped: export-controlled" : "The read failed"}</span></div>
+          <div style="padding:18px 16px;line-height:1.6">${itar
+            ? `<p><b>This package was not read.</b> It carries an export-control marking (${esc(rec.reason || "ITAR / EAR")}).</p><p class="mu" style="margin-top:8px">The file and anything read from it were deleted from the reader computer. Only the fact that a file was stopped is kept. Bid export-controlled work the usual way.</p>`
+            : `<p><b>Something went wrong while reading.</b></p><p class="mu mono" style="margin-top:8px;font-size:12px">${esc(rec.error || "")}</p><p class="mu" style="margin-top:8px">Try the package again. If it keeps failing, tell Calstead.</p>`}</div></div>
+      </div>`;
+    $("#back").onclick = home;
+  }
+
+  // ---------- result: plans + takeoff ----------
+  const tons = (lb) => (lb / 2000).toFixed(1);
+  const num = (n) => Number(n).toLocaleString("en-US");
+  const GROUPS = [["main", "Main steel"], ["misc", "Miscellaneous"], ["buy", "Joists (bought)"]];
+  const STAT = { ok: ["ok", "OK"], warn: ["wa", "Check"], outside: ["ru", "Outside"], include: ["ok", "Included"], exclude: ["mu", "Excluded"], unclear: ["wa", "Ask"] };
+  const tag = (s) => `<span class="s ${STAT[s][0]}">${STAT[s][1]}</span>`;
+  const sheetNo = (R, n) => { const s = R.sheets.find((x) => x.sheet === n); return s ? s.number || "Sheet " + n : ""; };
+
+  async function result(rec) {
+    const R = rec.result, fv = Object.fromEntries(R.fields.map((f) => [f.key, f.value]));
+    const title = fv.project || rec.name, sizes = rec.sizes || [[rec.w, rec.h]];
+    state.sizes = sizes; state.sheet = 1; state.edit = null;
+    const skipped = (R.files || []).filter((x) => x.status === "skipped");
+    main.innerHTML = `
+      <div class="crumb">Read a bid / <b>${esc(title)}</b>${fv.location ? " · " + esc(fv.location) : ""}
+        <span class="sp"><button class="btn" id="new">New bid</button><button class="btn" id="rfi">Questions email</button><button class="btn" id="letter">Scope letter</button><button class="btn" id="csv">CSV</button><button class="btn p" id="xlsx">Export to Excel</button></span></div>
+      <div class="res">
+        <div class="pn drawpn">
+          <div class="ph">Plans<span>Read in ${esc(Math.max(1, Math.round(rec.seconds / 60)))} min · export check: clear</span></div>
+          <div class="pager"><button class="btn sm" id="prev" aria-label="Previous sheet">‹</button><b class="mono" id="pg"></b><button class="btn sm" id="next" aria-label="Next sheet">›</button><span class="mu" id="pgsrc"></span></div>
+          <div class="view" id="view">
+            <div class="stage" id="stage"><img id="dimg" alt="Plan sheet"><div class="box" id="box"><em></em></div></div>
+            <div class="zoomctl"><button class="btn sm hidden" id="whole">Whole sheet</button></div>
+            <div class="mini" id="mini"><img id="mimg" alt=""><i id="mbox"></i></div>
+          </div>
+          <div class="thumbs" id="thumbs">${sizes.map((_, i) => `<button data-t="${i + 1}" aria-label="Sheet ${i + 1}"><img alt=""><b>${esc(sheetNo(R, i + 1))}</b></button>`).join("")}</div>
+          <div class="srcline" id="src">Click any takeoff row to see where it is on the plans.</div>
+          <div class="kpis" id="kpis"></div>
+        </div>
+        <div class="stack">
+          <div class="pn"><div class="ph">Questions for the GC<span id="qn"></span></div><div id="qs"></div></div>
+          <div class="pn"><div class="ph">Steel takeoff<span id="tn"></span></div><table class="tk" id="tk"></table><div class="srcline" id="left"></div></div>
+          <div class="pair">
+            <div class="pn"><div class="ph">Weight by size</div><table id="sizes"></table></div>
+            <div class="pn"><div class="ph">Package checks<span>Counted by code, not by AI</span></div><table id="checks"></table></div>
+          </div>
+          <div class="pair">
+            <div class="pn"><div class="ph">Bid info</div><table>${R.fields.map((f) => `<tr><td class="k lab">${esc(f.label)}</td><td><b>${esc(f.value || "Not given")}</b>${f.source ? `<div class="note">${esc(f.source)}</div>` : ""}</td><td class="st">${f.status === "ok" ? "" : '<span class="s wa">Ask</span>'}</td></tr>`).join("")}</table></div>
+            <div class="stack">
+              <div class="pn"><div class="ph">Scope</div><table>${R.scope.map((s) => `<tr><td><b>${esc(s.item)}</b><div class="note">${esc(s.why)}</div></td><td class="st">${tag(s.status)}</td></tr>`).join("")}</table></div>
+              ${skipped.length ? `<div class="pn"><div class="ph">Files not read</div><table>${skipped.map((x) => `<tr><td><b>${esc(x.name)}</b><div class="note">${esc(x.why)}</div></td></tr>`).join("")}</table></div>` : ""}
+            </div>
+          </div>
+          ${R.conflicts.length ? `<div class="pn"><div class="ph">Where the documents disagree (${R.conflicts.length})</div><table>${R.conflicts.map((c) => `<tr><td class="topic"><b>${esc(c.topic)}</b></td><td>${esc(c.detail)}</td></tr>`).join("")}</table></div>` : ""}
+          <div class="pair">
+            <div class="pn"><div class="ph">Connections</div><table>${R.connections.map((c) => `<tr><td><b>${esc(c.type)}</b><div class="note">${esc([c.ref, c.work].filter(Boolean).join(" · "))}</div></td><td class="cnt">${esc(c.count)}</td></tr>`).join("") || '<tr><td class="mu">None shown.</td></tr>'}</table></div>
+            <div class="pn"><div class="ph">Shop check<span>${R.shop_example ? "Checked against example shop data" : ""}</span></div><table>${R.shop_check.map((c) => `<tr><td><b>${esc(c.item)}</b><div class="note">${esc(c.result)}</div></td><td class="st">${tag(c.status)}</td></tr>`).join("")}</table></div>
+          </div>
+        </div>
+      </div>`;
+    $("#new").onclick = home;
+    $("#xlsx").onclick = () => download("/reads/" + rec.id + "/xlsx", "steel-takeoff.xlsx").catch((e) => toast(e.message));
+    $("#csv").onclick = () => download("/reads/" + rec.id + "/csv", "steel-takeoff.csv").catch((e) => toast(e.message));
+    $("#letter").onclick = async () => { try { draft("Scope letter draft", "Scope of work: " + title, (await call("/reads/" + rec.id + "/letter")).text); } catch (e) { toast(e.message); } };
+    $("#rfi").onclick = () => {
+      const ask = R.questions.filter((q) => !q.answer || q.answer === "Ask GC");
+      draft("Questions email draft", "Bid questions: " + title, ["Hello,", "", `We're bidding the structural steel for ${title}. A few questions before we finish:`, "",
+        ...ask.map((q, i) => `${i + 1}. ${q.title}\n   ${q.detail}`), "", "Thanks,", ""].join("\n"));
+    };
+    drawQs(rec); drawTakeoff(rec);
+    $("#prev").onclick = () => showSheet(state.sheet - 1); $("#next").onclick = () => showSheet(state.sheet + 1);
+    $("#thumbs").querySelectorAll("button").forEach((b) => b.onclick = () => showSheet(+b.dataset.t));
+    (async () => { for (let k = 1; k <= sizes.length; k++) { try { const url = await sheetUrl(rec, k), im = $(`#thumbs [data-t="${k}"] img`); if (im) im.src = url; } catch (_) {} } })();
+    try {
+      await showSheet(1);
+      const ro = new ResizeObserver(() => { if (!$("#stage")) return ro.disconnect(); fit(); if (state.sel) focus(state.sel, true); }); ro.observe($("#view"));
+    } catch (e) { $("#view").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  }
+
+  // A draft the estimator edits and sends from their own email. Nothing is sent from here.
+  function draft(head, subject, text) {
+    const box = document.createElement("div");
+    box.className = "modal";
+    box.innerHTML = `<div class="dlg" role="dialog" aria-label="${esc(head)}"><div class="ph">${esc(head)}<span>Edit it, then copy it. Nothing is sent from here.</span></div>
+      <label class="mu" for="esub">Subject</label><input id="esub" value="${esc(subject)}"><label class="mu" for="ebody">Message</label><textarea id="ebody" rows="18">${esc(text)}</textarea>
+      <div class="row"><button class="btn" id="eclose">Close</button><span class="sp"></span><button class="btn p" id="ecopy">Copy</button></div></div>`;
+    document.body.appendChild(box);
+    box.onclick = (e) => { if (e.target === box || e.target.id === "eclose") box.remove(); };
+    $("#ecopy").onclick = () => navigator.clipboard.writeText($("#esub").value + "\n\n" + $("#ebody").value).then(() => toast("Copied."), () => toast("Couldn't copy. Your browser blocked it."));
+    $("#ebody").focus();
+  }
+
+  function drawQs(rec) {
+    const Q = rec.result.questions, open = Q.filter((q) => !q.answer).length;
+    $("#qn").textContent = open ? open + " open" : "None open";
+    $("#qs").innerHTML = Q.length ? Q.map((q, i) => `
+      <div class="q"><span class="n ${q.answer ? "ok" : ""}">${q.answer ? "✓" : i + 1}</span><div><b>${esc(q.title)}</b><small>${esc(q.detail)}</small>${q.answer ? `<small class="prev">${q.answer === "Ask GC" ? "On the list for the GC" : "Bid carries: " + esc(q.answer)}</small>` : q.suggested ? `<small>Suggested for the bid: ${esc(q.suggested)}</small>` : ""}</div>
+      <span class="acts">${q.answer ? `<button class="btn sm" data-ans="${i}" data-v="">Change</button>` : `${q.suggested ? `<button class="btn sm" data-ans="${i}" data-v="${esc(q.suggested)}">Carry the suggestion</button>` : ""}<button class="btn sm" data-ans="${i}" data-v="Ask GC">Ask the GC</button>`}</span></div>`).join("")
+      : `<div class="empty">Nothing to ask.</div>`;
+    $("#qs").querySelectorAll("[data-ans]").forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try { Object.assign(rec, (await post(`/reads/${rec.id}/answer`, { index: +b.dataset.ans, answer: b.dataset.v })).read); drawQs(rec); drawNumbers(rec); }
+      catch (e) { toast(e.message); b.disabled = false; }
+    });
+  }
+
+  function drawNumbers(rec) {
+    const R = rec.result, T = R.totals, due = (R.fields.find((f) => f.key === "bid_due") || {}).value;
+    $("#kpis").innerHTML = [["Total steel", tons(T.total_lb) + " tons"], ["Main steel", tons(T.main_lb) + " tons"], ["Main pieces", num(T.pieces)], ["Joists", num(T.joists)], ["Open questions", R.questions.filter((q) => !q.answer).length], ["Bid due", due || "Not given"]]
+      .map(([k, v]) => `<div><span class="k">${k}</span><b>${esc(v)}</b></div>`).join("");
+    $("#tn").textContent = `${tons(T.main_lb)} main + ${tons(T.misc_lb)} misc + ${T.allow_pct}% connections = ${tons(T.total_lb)} tons`;
+    $("#sizes").innerHTML = `<tr><th>Size</th><th>Pieces</th><th>Feet</th><th>Lb</th></tr>` + T.by_size.map((b) => `<tr><td><b>${esc(b.size)}</b></td><td data-l="Pieces">${num(b.pieces)}</td><td data-l="Feet">${num(b.feet)}</td><td data-l="Lb">${num(b.lb)}</td></tr>`).join("");
+    $("#checks").innerHTML = R.checks.map((c) => `<tr${c.sheet ? ` class="click" data-sheet="${c.sheet}"` : ""}><td><b>${esc(c.check)}</b><div class="note">${esc(c.finding)}</div></td><td class="st">${tag(c.status)}</td></tr>`).join("");
+    $("#checks").querySelectorAll("[data-sheet]").forEach((tr) => tr.onclick = () => showSheet(+tr.dataset.sheet).then(() => $("#view").scrollIntoView({ block: "nearest", behavior: "smooth" })));
+  }
+
+  function drawTakeoff(rec) {
+    const R = rec.result, off = R.takeoff.filter((r) => r.off);
+    const line = (r) => {
+      const where = [r.level, r.location].filter(Boolean).join(" · "), note = [r.note, r.why].filter(Boolean).join(" · ");
+      const desc = `<td class="wh">${esc(where)}${note ? `<div class="note">${esc(note)}</div>` : ""}</td><td class="mu" data-l="Sheet">${esc(sheetNo(R, r.sheet) || "Text")}</td>`;
+      if (state.edit === r.id) return `<tr class="ed" data-id="${esc(r.id)}"><td data-l="Size"><input data-f="size" value="${esc(r.size)}" aria-label="Size"></td><td data-l="Qty"><input data-f="qty" inputmode="numeric" value="${r.qty}" aria-label="Quantity"></td><td data-l="Length, ft"><input data-f="length_ft" inputmode="decimal" value="${r.length_ft > 0 ? r.length_ft : ""}" aria-label="Length in feet"></td><td></td>${desc}<td class="st"><button class="btn sm p" data-save>Save</button> <button class="btn sm" data-off>${r.off ? "Count it" : "Leave out"}</button></td></tr>`;
+      return `<tr class="click ${state.sel === r.id ? "sel" : ""}" data-id="${esc(r.id)}"><td><b class="${r.size ? "" : "wa"}">${esc(r.size || "No size shown")}</b>${r.mark ? ` <span class="mu">${esc(r.mark)}</span>` : ""}${r.edited ? '<span class="edited">edited</span>' : ""}</td><td data-l="Qty">${num(r.qty)}</td><td data-l="Length, ft">${r.length_ft > 0 ? num(r.length_ft) : "?"}</td><td data-l="Weight, lb">${r.lb != null ? num(r.lb) : r.group === "buy" ? "Bought" : '<span class="wa">Not weighed</span>'}</td>${desc}<td class="st"><button class="btn sm" data-edit>Edit</button></td></tr>`;
+    };
+    $("#tk").innerHTML = `<tr><th>Size</th><th>Qty</th><th>Length, ft</th><th>Weight, lb</th><th>Where</th><th>Sheet</th><th></th></tr>` + GROUPS.map(([g, name]) => {
+      const rows = R.takeoff.filter((r) => r.group === g && !r.off);
+      return rows.length ? `<tr class="grp"><td colspan="7">${name}</td></tr>` + rows.map(line).join("") : "";
+    }).join("") + (off.length && state.showOff ? `<tr class="grp"><td colspan="7">Left out, so nothing counts twice</td></tr>` + off.map(line).join("") : "");
+    $("#left").innerHTML = off.length ? `${off.length} row${off.length > 1 ? "s" : ""} left out, so nothing counts twice. <button class="btn sm" id="offbtn">${state.showOff ? "Hide them" : "Show them"}</button>` : "";
+    if ($("#offbtn")) $("#offbtn").onclick = () => { state.showOff = !state.showOff; drawTakeoff(rec); };
+    const save = async (body) => {
+      try { Object.assign(rec, (await post(`/reads/${rec.id}/row`, body)).read); state.edit = null; drawTakeoff(rec); toast("Saved. The weight is updated."); }
+      catch (e) { toast(e.message); }
+    };
+    $("#tk").querySelectorAll("tr[data-id]").forEach((tr) => {
+      const id = tr.dataset.id;
+      if (state.edit === id) {
+        const row = R.takeoff.find((r) => r.id === id);
+        const vals = () => Object.fromEntries([...tr.querySelectorAll("input")].map((i) => [i.dataset.f, i.value.trim() || (i.dataset.f === "size" ? "" : -1)]));
+        tr.querySelector("[data-save]").onclick = () => save({ id, ...vals() });
+        tr.querySelector("[data-off]").onclick = () => save({ id, ...vals(), off: !row.off });
+        tr.onkeydown = (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") save({ id, ...vals() }); if (e.key === "Escape") { state.edit = null; drawTakeoff(rec); } };
+        return;
+      }
+      tr.onclick = () => focus(id);
+      tr.querySelector("[data-edit]").onclick = (e) => { e.stopPropagation(); state.edit = id; drawTakeoff(rec); $("#tk tr.ed input").focus(); };
+    });
+    drawNumbers(rec);
+  }
+
+  const sheetCache = {};
+  async function sheetUrl(rec, k) {
+    const key = rec.id + ":" + k;
+    return sheetCache[key] || (sheetCache[key] = await blobUrl("/reads/" + rec.id + "/image?sheet=" + k));
+  }
+  async function showSheet(k) {
+    const rec = state.read, n = state.sizes.length;
+    if (!rec || k < 1 || k > n || !$("#dimg")) return;
+    state.sheet = k; whole(); $("#box").classList.remove("on");
+    const url = await sheetUrl(rec, k), img = $("#dimg");
+    img.src = url; $("#mimg").src = url;
+    await img.decode().catch(() => {});
+    $("#pg").textContent = `Sheet ${k} of ${n}`; $("#prev").disabled = k === 1; $("#next").disabled = k === n;
+    document.querySelectorAll("#thumbs button").forEach((b) => b.classList.toggle("on", +b.dataset.t === k));
+    const tb = $(`#thumbs [data-t="${k}"]`), strip = $("#thumbs"), l = tb.offsetLeft - strip.offsetLeft, r = l + tb.offsetWidth;
+    if (l < strip.scrollLeft) strip.scrollLeft = l - 8; else if (r > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = r - strip.clientWidth + 8;
+    const sh = rec.result.sheets.find((x) => x.sheet === k);
+    $("#pgsrc").textContent = sh ? [sh.number, sh.title].filter(Boolean).join(" · ") : "";
+    fit();
+  }
+  document.addEventListener("keydown", (e) => {
+    if (!$("#view") || $(".modal") || /INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) return;
+    if (e.key === "PageDown" || e.key === "ArrowRight") showSheet(state.sheet + 1);
+    if (e.key === "PageUp" || e.key === "ArrowLeft") showSheet(state.sheet - 1);
+  });
+  // Plan view: fit to the panel, zoom to a takeoff row's box.
+  let S = { k: 1, w: 1, h: 1 };
+  function fit() {
+    const v = $("#view"), img = $("#dimg"), stage = $("#stage"); if (!v || !img || !stage || !state.read) return;
+    const dim = (state.sizes || [])[(state.sheet || 1) - 1] || [state.read.w, state.read.h];
+    const W = dim[0] || img.naturalWidth, H = dim[1] || img.naturalHeight;
+    const k = Math.min((v.clientWidth - 28) / W, (v.clientHeight - 28) / H);
+    S = { k, w: W, h: H, ox: (v.clientWidth - W * k) / 2, oy: (v.clientHeight - H * k) / 2 };
+    img.style.width = W * k + "px"; img.style.height = H * k + "px";
+    if (!state.zoom) stage.style.transform = `translate(${S.ox}px,${S.oy}px)`;
+  }
+  function focus(key, quiet) {
+    if (!$("#box") || !state.read || !state.read.result) return;
+    const rec = state.read, f = rec.result.takeoff.find((x) => x.id === key); if (!f) return;
+    const label = f.size || "No size shown", what = [f.level, f.location].filter(Boolean).join(" · ");
+    if (f.sheet && f.sheet !== state.sheet && f.box.length === 4) { showSheet(f.sheet).then(() => focus(key, quiet)); return; }
+    state.sel = key;
+    document.querySelectorAll("#tk tr").forEach((tr) => tr.classList.toggle("sel", tr.dataset.id === key));
+    const box = $("#box"), v = $("#view"), stage = $("#stage");
+    if (f.box.length !== 4) {
+      if (f.sheet && f.sheet !== state.sheet) { showSheet(f.sheet).then(() => focus(key, quiet)); return; }
+      box.classList.remove("on"); whole();
+      $("#src").innerHTML = `<b>${esc(label)}</b> · ${esc(what)} · ${f.sheet ? "no single place on the sheet" : "from the specs, addenda or email"}`;
+      return;
+    }
+    const [x0, y0, x1, y1] = f.box, pad = 14;
+    Object.assign(box.style, { left: x0 * S.k - 4 + "px", top: y0 * S.k - 4 + "px", width: (x1 - x0) * S.k + 8 + "px", height: (y1 - y0) * S.k + 8 + "px" });
+    box.className = "box on" + (f.size ? "" : " wa");
+    box.querySelector("em").textContent = `${f.qty} × ${label}`;
+    // zoom so the box fills about a third of the view, with room for its label
+    const bw = (x1 - x0) * S.k + 8, bh = (y1 - y0) * S.k + 8;
+    const z = Math.max(1, Math.min(3, (v.clientWidth * 0.38) / bw, (v.clientHeight * 0.3) / bh));
+    const cx = (x0 * S.k + bw / 2) * z, cy = (y0 * S.k + bh / 2) * z;
+    let tx = v.clientWidth * 0.36 - cx, ty = v.clientHeight / 2 - cy;
+    tx = Math.min(pad, Math.max(v.clientWidth - S.w * S.k * z - pad, tx));
+    ty = Math.min(pad, Math.max(v.clientHeight - S.h * S.k * z - pad, ty));
+    if (S.w * S.k * z < v.clientWidth) tx = (v.clientWidth - S.w * S.k * z) / 2;
+    stage.style.transform = `translate(${tx}px,${ty}px) scale(${z})`;
+    placeLabel(box.querySelector("em"), v, tx, ty, z, x0 * S.k - 4, y0 * S.k - 4, bw, bh);
+    state.zoom = z > 1.05; v.classList.toggle("zoomed", state.zoom); $("#whole").classList.toggle("hidden", !state.zoom);
+    // minimap: the visible part of the sheet
+    const W = S.w * S.k * z, H = S.h * S.k * z, m = $("#mbox");
+    Object.assign(m.style, { left: (-tx / W) * 100 + "%", top: (-ty / H) * 100 + "%", width: (v.clientWidth / W) * 100 + "%", height: (v.clientHeight / H) * 100 + "%" });
+    $("#src").innerHTML = `<b>${esc(f.qty)} × ${esc(label)}</b> · ${esc(what)} · one of them is marked on ${esc(sheetNo(rec.result, f.sheet))}`;
+    if (!quiet) $("#view").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  // Keep the callout label inside the plan frame: right of the box if there is room,
+  // else under it (or over it near the bottom), wrapped to the space that is left.
+  function placeLabel(em, v, tx, ty, z, bx, by, bw, bh) {
+    const vw = v.clientWidth, vh = v.clientHeight, gap = 8;
+    const L = tx + bx * z, Rr = L + bw * z, T = ty + by * z, B = T + bh * z;
+    Object.assign(em.style, { left: "", right: "", top: "", maxWidth: "", transformOrigin: "0 0" });
+    let tr = `scale(${1 / z})`;
+    const right = vw - Rr - gap - 12;
+    if (right >= 240) {
+      Object.assign(em.style, { left: bw + gap / z + "px", top: -2 / z + "px", maxWidth: Math.min(right, 520) + "px" });
+    } else {
+      const above = B + 70 > vh;
+      const top = above ? -gap / z : bh + gap / z;
+      if (above) tr += " translateY(-100%)";
+      const fromLeft = vw - Math.max(L, 0) - 12;
+      if (fromLeft >= 240) {
+        Object.assign(em.style, { left: Math.max(0, -tx / z - bx) + "px", top: top + "px", maxWidth: Math.min(fromLeft, 520) + "px" });
+      } else {
+        Object.assign(em.style, { left: "auto", right: "0px", top: top + "px", maxWidth: Math.min(Rr - 12, 520) + "px", transformOrigin: "100% 0" });
+      }
+    }
+    em.style.transform = tr;
+  }
+  function whole() {
+    state.zoom = false; const v = $("#view"); if (!v) return;
+    v.classList.remove("zoomed"); $("#whole").classList.add("hidden");
+    $("#stage").style.transform = `translate(${S.ox}px,${S.oy}px)`;
+  }
+  document.addEventListener("click", (e) => { if (e.target.id === "whole") { whole(); $("#box").classList.remove("on"); state.sel = null; document.querySelectorAll("#tk tr").forEach((tr) => tr.classList.remove("sel")); } });
+
+
+  // ---------- job history ----------
+  async function historyTab() {
+    setTab("history");
+    main.innerHTML = `<div class="crumb"><b>Bid history</b><span class="sp"><input class="search" id="q" placeholder="Search project or contractor…" aria-label="Search"></span></div>
+      <div class="wrap"><div class="pn"><div class="ph">Every bid read<span>Stored on your reader computer</span></div><div id="all"><div class="empty">Loading…</div></div></div></div>`;
+    let all = [];
+    const draw = () => {
+      const t = $("#q").value.trim().toLowerCase();
+      const list = t ? all.filter((r) => [r.project, r.name, r.gc].join(" ").toLowerCase().includes(t)) : all;
+      $("#all").innerHTML = readsTable(list, t ? "Nothing matches that search." : "No bids read yet."); bindOpen($("#all"));
+    };
+    $("#q").oninput = draw;
+    try { all = (await call("/reads")).reads; draw(); } catch (e) { $("#all").innerHTML = `<div class="empty er">${esc(e.message)}</div>`; }
+  }
+
+  // ---------- shop setup ----------
+  const LIMITS = [["piece_ft", "Longest piece, ft"], ["crane_lb", "Crane limit, lb"], ["ship_width_ft", "Shipping width without a permit, ft"], ["kettle", "Galvanizer's kettle"], ["connection_pct", "Connection allowance, % of weight"]];
+  async function shopTab() {
+    setTab("shop");
+    main.innerHTML = `<div class="crumb"><b>Shop setup</b><span>The reader checks every bid against this.</span><span class="sp"><button class="btn p" id="save">Save shop setup</button></span></div><div class="wrap shop" id="sw"><div class="empty">Loading…</div></div>`;
+    let S;
+    try { S = (await call("/shop")).shop; } catch (e) { $("#sw").innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+    const rows = (list, cols, kind) => list.map((r, i) => `<tr>${cols.map(([k, ph]) => `<td><input data-kind="${kind}" data-i="${i}" data-f="${k}" value="${esc(r[k] || "")}" placeholder="${esc(ph)}"></td>`).join("")}<td style="width:36px"><button class="x" data-del="${kind}" data-i="${i}" aria-label="Remove">×</button></td></tr>`).join("");
+    const draw = () => {
+      $("#sw").innerHTML = `
+        ${S.example ? `<div class="banner"><span class="s wa">Example data</span><span>These machines and limits are placeholders until your shop's real list is entered. Change any row; saving marks it as yours.</span></div>` : ""}
+        <div class="shopgrid">
+          <div class="pn wide"><div class="ph">Machines and limits<span><button class="btn sm" data-add="machines">Add machine</button></span></div>
+            <table><tr><th>Machine</th><th>Model</th><th>Limits</th><th></th></tr>${rows(S.machines, [["name", "Beam line"], ["model", "To confirm"], ["limits", "Drill and saw, W8 to W36"]], "machines")}</table></div>
+          <div class="pn"><div class="ph">Materials<span><button class="btn sm" data-add="materials">Add material</button></span></div>
+            <table><tr><th>Material</th><th>Where it comes from</th><th></th></tr>${rows(S.materials, [["name", "W shapes A992"], ["range", "Mill order or service center"]], "materials")}</table></div>
+          <div class="pn"><div class="ph">Outside work<span><button class="btn sm" data-add="outside">Add process</button></span></div>
+            <table><tr><th>Process</th><th>Vendor</th><th></th></tr>${rows(S.outside, [["name", "Hot-dip galvanizing"], ["vendor", "To confirm"]], "outside")}</table></div>
+          <div class="pn wide"><div class="ph">Limits</div>
+            <table>${LIMITS.map(([k, t]) => `<tr><td class="lab" style="width:320px">${t}</td><td><input data-lim="${k}" value="${esc((S.limits || {})[k] ?? "")}" aria-label="${t}"></td></tr>`).join("")}</table></div>
+          <div class="pn wide"><div class="ph">Shop standards</div><div style="padding:8px"><textarea id="std" placeholder="Certifications, standard primer, usual exclusions…">${esc(S.standards || "")}</textarea></div></div>
+        </div>`;
+      $("#sw").querySelectorAll("input[data-kind]").forEach((inp) => inp.oninput = () => { S[inp.dataset.kind][+inp.dataset.i][inp.dataset.f] = inp.value; });
+      $("#sw").querySelectorAll("[data-lim]").forEach((inp) => inp.oninput = () => { S.limits = { ...S.limits, [inp.dataset.lim]: inp.value.trim() }; });
+      $("#std").oninput = (e) => { S.standards = e.target.value; };
+      $("#sw").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { S[b.dataset.del].splice(+b.dataset.i, 1); draw(); });
+      $("#sw").querySelectorAll("[data-add]").forEach((b) => b.onclick = () => { S[b.dataset.add].push({}); draw(); });
+    };
+    draw();
+    $("#save").onclick = async () => {
+      $("#save").disabled = true;
+      try { S = (await post("/shop", { shop: S, example: false })).shop; draw(); toast("Shop setup saved. New reads use it."); }
+      catch (e) { toast(e.message); }
+      $("#save").disabled = false;
+    };
+  }
+
+  document.querySelectorAll("#nav button").forEach((b) => b.onclick = () => ({ home, history: historyTab, shop: shopTab })[b.dataset.tab]());
+
+  // ---------- start ----------
+  async function boot() {
+    if (testAgent) { base = testAgent.replace(/\/$/, ""); company = qs.get("co") || "Calstead Studios"; who = "founder@calsteadstudios.com"; whoName = "Gabe Holden"; }
+    else {
+      const cfg = window.PORTAL_CONFIG || {};
+      if (!cfg.supabaseUrl || !window.supabase) return fail("The portal isn't set up.");
+      sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
+      const { data: { session: s } } = await sb.auth.getSession();
+      if (!s) { location.href = "/portal/"; return; }
+      who = s.user.email || "";
+      try { const { data: m } = await sb.from("members").select("name").eq("user_id", s.user.id).not("name", "is", null).limit(1); whoName = (m && m[0] && m[0].name) || ""; } catch (_) {}
+      if (!agentId) return fail("Open the bid reader from your portal.");
+      const { data: a, error } = await sb.from("agents").select("id,name,chat_url,clients(name)").eq("id", agentId).maybeSingle();
+      if (error || !a) return fail("You don't have access to this bid reader.");
+      if (!a.chat_url) return fail("The bid reader's computer is starting up. Try again in a few minutes.");
+      base = a.chat_url.replace(/\/$/, ""); company = (a.clients && a.clients.name) || "";
+    }
+    $("#co").textContent = company || "";
+    $("#who").textContent = who;
+    $("#whoname").textContent = whoName || who;
+    $("#whoclient").textContent = company || "";
+    $("#whoinit").textContent = ((whoName || who).match(/\b[A-Za-z]/g) || ["?"]).slice(0, 2).join("").toUpperCase();
+    const acct = $("#acct");
+    acct.addEventListener("toggle", () => {
+      const r = acct.querySelector("summary").getBoundingClientRect(), m = acct.querySelector(".acctmenu");
+      m.style.top = r.bottom + 8 + "px"; m.style.right = Math.max(8, innerWidth - r.right) + "px";
+    });
+    document.addEventListener("click", (e) => { if (acct.open && !acct.contains(e.target)) acct.open = false; });
+    $("#signout").onclick = async (e) => { e.preventDefault(); try { if (sb) await sb.auth.signOut(); } catch (_) {} location.href = "/portal/"; };
+    document.title = (company ? company + " · " : "") + "Steel bid reader";
+    const r = qs.get("r");
+    r ? openRead(r) : home();
+  }
+  boot().catch((e) => fail(e.message || "Something went wrong."));
+})();
+</script>
+</body>
+</html>

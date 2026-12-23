@@ -99,8 +99,11 @@ package ({src}). The first image is the whole sheet, {w} x {h} px. {closeups}
 Report only what this sheet shows. Never price anything, and never fill a gap with a guess.
 
 members: every piece of steel this sheet lets you count. One row per size + length + level + purpose, with qty = how many.
- - size: the section exactly as labeled, written like W16X26, HSS6X6X3/8, L4X4X1/4, C10X15.3, PL1/2X8, 18K6.
+ - size: the section exactly as labeled, written like W16X26, HSS6X6X3/8, L4X4X1/4, C10X15.3, PL1/2X8, 18K6, 3/4 ROD.
    Use "" when the piece is drawn but has no size. Give each such piece its own row.
+ - kind: beam, girder, column and brace are for the building's own frame. Canopies, roof screens, rails and their
+   posts are "tube", "angle", "plate" or "other". Rods are "other".
+ - A column drawn on a framing plan or elevation with no size next to it: leave it out, the schedule covers it.
  - "TYP", "UNO" and plan notes size the pieces they cover. Joists between labeled joists take the typical size.
  - length_ft: length of one piece in feet, from the grid dimensions (center to center) or the elevation. For
    continuous angle use qty 1 and the total run. -1 if it can't be worked out.
@@ -218,6 +221,9 @@ def weight_per_ft(size):
         if m:
             a, b, t = map(_in, m.groups()[1:])
             return 3.4 * t * (a + b - t) * (2 if m.group(1) else 1)
+        m = re.fullmatch(r"([\d./ -]+?)(?:DIA)? ?(?:ANCHOR ?|HANGER ?|THREADED ?)?ROD", s)
+        if m:
+            return 2.67 * _in(m.group(1).strip()) ** 2          # solid round bar
         m = re.fullmatch(r"PL([^X]+)X([^X]+)", s)
         if m:
             return 3.4 * _in(m.group(1)) * _in(m.group(2))
