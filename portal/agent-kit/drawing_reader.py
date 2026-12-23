@@ -438,7 +438,8 @@ def _stop(rec, folder, why):
     _put(rec)
 
 
-def start(data, person):
+def start(data, person, worker=None):
+    """Screen and store a request, then read it in the background. worker: another agent's reader (bid_reader.py)."""
     files = data.get("files")
     if not isinstance(files, list):   # the older one-file shape
         files = [{"name": data.get("name"), "type": data.get("type"), "data": data.get("data")}]
@@ -488,7 +489,7 @@ def start(data, person):
         with open(os.path.join(folder, "in", "ctx_999_RFQ notes (typed).txt"), "w", encoding="utf-8") as fh:
             fh.write(notes)
     _put(rec)
-    threading.Thread(target=_read_package, args=(rid,), daemon=True).start()
+    threading.Thread(target=worker or _read_package, args=(rid,), daemon=True).start()
     return 200, {"read": rec}
 
 
