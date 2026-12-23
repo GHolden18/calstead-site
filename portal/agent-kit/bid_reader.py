@@ -153,7 +153,8 @@ Leave a piece with no size in the takeoff with size "", and ask about it. Don't 
 
 fields: {keys}. One row for each key. value: short, in an estimator's words. source: the sheet, spec section, addendum
  or email. An addendum overrides the email and the drawings. status "ask" when the documents disagree, "missing" when
- the bid needs it and nothing gives it. building: stories and square feet. connections: who designs them, from what.
+ the bid needs it and nothing gives it. bid_due: date and time only.
+ building: stories and square feet. connections: who designs them, from what.
 connections: connection types with ref, count (from the takeoff if you can, else "not counted") and the shop work.
 scope: what a steel bid has to state: main steel, base plates, anchor rods, joists, deck, studs, stairs, rails,
  lintels, canopy, screens, primer, galvanizing, fireproofing, connection engineering, delivery, erection, testing.
@@ -163,7 +164,9 @@ conflicts: every place where two documents or two sheets disagree. Name both pla
  scope between plan notes and specs; overall dimensions between sheets and against the sum of the bays.
  Leave out anything an addendum already settles.
 questions: RFIs to the GC, most costly first. One question each, no repeats. title: 5-12 words ending in "?".
- detail: what the documents say, and where. suggested: what the shop would carry in the bid if nobody answers, or "".
+ detail: what the documents say, and where. suggested: the assumption
+ to bid on if nobody answers, or "". It goes into the scope letter without the question, so it must make sense alone:
+ "Second floor deck is 18 GA.", not "Carry 18 GA."
  Every conflict, missing size, missing reaction and missing sheet that affects the bid gets one.
 shop_check: check the package against the shop setup: longest and heaviest pieces, assembly size against shipping width
  and the galvanizing kettle, certifications, weld and bolt requirements, outside work. "ok", "warn" or "outside".
@@ -701,7 +704,7 @@ def letter(rec):
         if by[k]:
             lines += [head] + ["  - " + x for x in by[k]] + [""]
     if carry:
-        lines += ["This bid is based on:"] + [f"  - {q['title'].rstrip('?')}: {q['answer'] if q['answer'] and q['answer'] != 'Ask GC' else q['suggested']}" for q in carry] + [""]
+        lines += ["This bid is based on:"] + ["  - " + (q["answer"] if q["answer"] and q["answer"] != "Ask GC" else q["suggested"]) for q in carry] + [""]
     return "\n".join(lines)
 
 

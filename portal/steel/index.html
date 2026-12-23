@@ -211,9 +211,9 @@ td,th{overflow-wrap:break-word}
 /* takeoff */
 .tk td{vertical-align:top}.tk .grp td{background:var(--sub);font-weight:600;font-size:12px;color:var(--mute)}
 .tk .wh{min-width:200px}.tk input{width:100%;min-width:70px;border:1px solid var(--ru);border-radius:4px;padding:4px 6px;background:#fff}
-td.st{width:1%;white-space:nowrap;text-align:right}td.lab{width:150px}td.topic{width:220px}td.cnt{width:110px}
+td.st{width:1%;white-space:nowrap;text-align:right}td.lab{width:150px}td.topic{width:220px}td.cnt{width:32%}
 .pair>.stack{gap:16px}
-@media (max-width:700px){.tk td[data-l]:before,#sizes td[data-l]:before{content:attr(data-l) ": ";color:var(--mute);font-weight:400}td.st{text-align:left}.tk tr.grp{padding:8px 12px;background:var(--sub)}.tk .wh{min-width:0}}
+@media (max-width:700px){.tk td[data-l]:before,#sizes td[data-l]:before{content:attr(data-l) ": ";color:var(--mute);font-weight:400}td.st{text-align:left}.tk td[data-l]{display:inline-block!important;margin-right:14px}.tk tr.grp{padding:8px 12px;background:var(--sub)}.tk .wh{min-width:0}}
 </style>
 </head>
 <body>
@@ -335,7 +335,7 @@ td.st{width:1%;white-space:nowrap;text-align:right}td.lab{width:150px}td.topic{w
   async function home() {
     setTab("home"); history.replaceState(null, "", location.pathname + location.search.replace(/[?&]r=[^&]*/, ""));
     main.innerHTML = `
-      <div class="crumb"><b>Read a bid</b><span>Plans stay on your reader computer. Calstead only sees counts.</span></div>
+      <div class="crumb"><b>Read a bid</b><span>Plans are read on your own reader computer.</span></div>
       <div class="wrap">
         <div id="err"></div>
         <div class="grid2">
@@ -554,7 +554,7 @@ td.st{width:1%;white-space:nowrap;text-align:right}td.lab{width:150px}td.topic{w
 
   function drawNumbers(rec) {
     const R = rec.result, T = R.totals, due = (R.fields.find((f) => f.key === "bid_due") || {}).value;
-    $("#kpis").innerHTML = [["Total steel", tons(T.total_lb) + " tons"], ["Main steel", tons(T.main_lb) + " tons"], ["Main pieces", num(T.pieces)], ["Joists", num(T.joists)], ["Open questions", R.questions.filter((q) => !q.answer).length], ["Bid due", due || "Not given"]]
+    $("#kpis").innerHTML = [["Total steel", tons(T.total_lb) + " tons"], ["Main steel", tons(T.main_lb) + " tons"], ["Main pieces", num(T.pieces)], ["Joists", num(T.joists)], ["Open questions", R.questions.filter((q) => !q.answer).length], ["Bid due", (due || "Not given").split(/ \(|, by |; /)[0]]]
       .map(([k, v]) => `<div><span class="k">${k}</span><b>${esc(v)}</b></div>`).join("");
     $("#tn").textContent = `${tons(T.main_lb)} main + ${tons(T.misc_lb)} misc + ${T.allow_pct}% connections = ${tons(T.total_lb)} tons`;
     $("#sizes").innerHTML = `<tr><th>Size</th><th>Pieces</th><th>Feet</th><th>Lb</th></tr>` + T.by_size.map((b) => `<tr><td><b>${esc(b.size)}</b></td><td data-l="Pieces">${num(b.pieces)}</td><td data-l="Feet">${num(b.feet)}</td><td data-l="Lb">${num(b.lb)}</td></tr>`).join("");
