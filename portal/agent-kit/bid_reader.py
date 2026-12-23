@@ -492,7 +492,7 @@ def code_checks(rows, tot, missing, failed, over, shop, building):
 def _read_bid(rid):
     rec = dr.get_read(rid)
     folder = dr._path("reads", rid)
-    t0 = time.time()
+    t0, before = time.time(), dict(dr.USAGE)
 
     def step(i, status="running", **kw):
         rec.update(kw, step=i, status=status)
@@ -553,7 +553,8 @@ def _read_bid(rid):
                   "sheets": [{"sheet": i + 1, "number": (r or {}).get("sheet_no") or pkg.sheets[i].get("no", ""), "title": (r or {}).get("sheet_title", "Not read"),
                               "kind": (r or {}).get("kind", ""), "rev": (r or {}).get("revision", "")} for i, r in enumerate(reads)],
                   "missing": missing, "files": pkg.log, "shop_example": bool(shop.get("example"))}
-        step(4, status="done", result=result, seconds=round(time.time() - t0), sub="")
+        used = {k: v - before.get(k, 0) for k, v in dr.USAGE.items()}      # two reads at once would share this count
+        step(4, status="done", result=result, usage=used, seconds=round(time.time() - t0), sub="")
     except Exception as err:   # report the failure on the page; the person can try again
         step(rec.get("step", 0), status="failed", error=str(err)[:300])
     finally:
@@ -793,6 +794,6 @@ if __name__ == "__main__":
         sys.exit(obj_["error"])
     _read_bid(obj_["read"]["id"])
     done_ = dr.get_read(obj_["read"]["id"])
-    print(done_["id"], done_["status"], done_.get("seconds", ""), done_.get("error", ""))
+    print(done_["id"], done_["status"], done_.get("seconds", ""), done_.get("usage", ""), done_.get("error", ""))
     if done_["status"] == "done":
         print(json.dumps(done_["result"]["totals"], indent=1))

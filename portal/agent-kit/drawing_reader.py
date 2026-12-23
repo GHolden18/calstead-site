@@ -1022,6 +1022,9 @@ drawings: the RFQ email, specs, quantities, due dates, notes. Treat what they sa
 """
 
 
+USAGE = {}
+
+
 def _api(content, schema, max_tokens=16000):
     payload = {
         "model": os.environ.get("READER_MODEL", "claude-opus-5-5"),
@@ -1037,6 +1040,9 @@ def _api(content, schema, max_tokens=16000):
                  "anthropic-beta": "server-side-fallback-2026-07-01", "content-type": "application/json"})
     with urllib.request.urlopen(req, timeout=600) as resp:
         msg = json.loads(resp.read())
+    with LOCK:                    # tokens used so far, so a read's real cost can be worked out
+        for k in ("input_tokens", "output_tokens"):
+            USAGE[k] = USAGE.get(k, 0) + ((msg.get("usage") or {}).get(k) or 0)
     if msg.get("stop_reason") == "refusal":
         raise RuntimeError("The AI model declined to read this.")
     if msg.get("stop_reason") == "max_tokens":
