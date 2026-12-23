@@ -23,7 +23,7 @@ export AGENT_TOOLS=/root/steel/bid_reader.py
 export AGENT_ACTIONS=
 export CHAT_CONTEXT_FILE=
 export CHAT_PORT=8790
-export READER_MODEL=claude-opus-5-5
+export READER_MODEL=claude-opus-5-6
 ENV
 fi
 cat > /root/start_steel_chat.sh <<'SH'

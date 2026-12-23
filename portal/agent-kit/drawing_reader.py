@@ -30,7 +30,7 @@ a sheet index and a parts list. Two checks run in code, apart from the model: ev
 parts list needs a detail sheet, and missing annual usage is always the first question.
 Files it can't read (DWG, native CAD, meshes, .msg, 7z/rar, links) are listed with what to ask for.
 
-Settings (environment): ANTHROPIC_API_KEY, READER_MODEL (default claude-opus-5-5),
+Settings (environment): ANTHROPIC_API_KEY, READER_MODEL (default claude-opus-5-6),
 AGENT_DATA_DIR, and the portal settings used by report_counts.
 Needs pdftoppm (poppler-utils) for PDFs and Pillow; openpyxl for Excel export.
 """
@@ -403,7 +403,7 @@ def call_claude(png, w, h):
     with open(png, "rb") as f:
         b64 = base64.b64encode(f.read()).decode()
     payload = {
-        "model": os.environ.get("READER_MODEL", "claude-opus-5-5"),
+        "model": os.environ.get("READER_MODEL", "claude-opus-5-6"),
         "max_tokens": 16000,
         "output_config": {"effort": "high", "format": {"type": "json_schema", "schema": SCHEMA}},
         "fallbacks": "default",
@@ -952,8 +952,8 @@ SHEET_EXTRA = {
     "kind": {"type": "string", "enum": ["assembly", "detail", "parts list", "flat pattern", "other"]},
     "parts": {"type": "array", "items": {
         "type": "object", "additionalProperties": False,
-        "required": ["part_no", "description", "qty", "material", "source"],
-        "properties": {"part_no": {"type": "string"}, "description": {"type": "string"}, "qty": {"type": "string"},
+        "required": ["part_no", "rev", "description", "qty", "material", "source"],
+        "properties": {"part_no": {"type": "string"}, "rev": {"type": "string"}, "description": {"type": "string"}, "qty": {"type": "string"},
                        "material": {"type": "string"},
                        "source": {"type": "string", "enum": ["make", "buy", "customer"]}}}},
 }
@@ -964,6 +964,7 @@ SHEET_NOTE = """
 This image is one sheet of a larger request ({src}). Also report:
 sheet_no (as printed, e.g. "2 of 4", or ""), sheet_title, kind (assembly, detail, parts list, flat pattern, other),
 and parts: every row of a parts list / BOM on this sheet, or for a detail sheet the part it details.
+rev: the part's revision letter or number as printed in its row (or in the detail sheet's title block), else "".
 source: "make" for parts the shop fabricates, "buy" for purchased hardware (PEMs, fasteners, feet, gaskets),
 "customer" when the drawing says customer supplied.
 Fill the fields from this sheet only; leave a field "" when it is on another sheet.
@@ -1045,7 +1046,7 @@ USAGE = {}
 
 def _api(content, schema, max_tokens=16000):
     payload = {
-        "model": os.environ.get("READER_MODEL", "claude-opus-5-5"),
+        "model": os.environ.get("READER_MODEL", "claude-opus-5-6"),
         "max_tokens": max_tokens,
         "output_config": {"effort": "high", "format": {"type": "json_schema", "schema": schema}},
         "fallbacks": "default",
@@ -1143,6 +1144,46 @@ def bom_check(reads, sheets, failed):
                 out.append(f"{p.get('part_no')} {p.get('description', '')}".strip()
                            + f" is on the parts list (sheet {i + 1}) but has no detail sheet in this package." + tail)
     return out
+
+
+def _rev(text):
+    """'REV. C (12/04/26)' and 'C' are the same revision. "" when there isn't a clear one."""
+    m = re.fullmatch(r"\s*(?:rev(?:ision)?\b[\s.:]*)?([A-Z]{1,2}|\d{1,3})\s*(?:\(.*\)|[,;].*)?\s*", text or "", re.I)
+    return m.group(1).upper() if m else ""
+
+
+def rev_check(reads, sheets):
+    """Parts whose revision on the parts list differs from the one on their own detail sheet."""
+    listed, detail = {}, {}
+    for i, r in enumerate(reads):
+        if not r or sheets[i]["flat"]:
+            continue
+        if r.get("kind") in ("assembly", "parts list"):
+            for p in r.get("parts", []):
+                if _norm(p.get("part_no")) and _rev(p.get("rev")):
+                    listed.setdefault(_norm(p["part_no"]), (i + 1, _rev(p["rev"]), p))
+        elif r.get("kind") == "detail":
+            f = {x["key"]: x.get("value", "") for x in r.get("fields", [])}
+            if _norm(f.get("part_no")) and _rev(f.get("revision")):
+                detail.setdefault(_norm(f["part_no"]), (i + 1, _rev(f["revision"])))
+    return [{"part_no": p["part_no"], "name": f"{p['part_no']} {p.get('description', '')}".strip(),
+             "list_sheet": a, "list_rev": ra, "sheet": detail[pn][0], "rev": detail[pn][1]}
+            for pn, (a, ra, p) in listed.items() if pn in detail and detail[pn][1] != ra]
+
+
+def add_revs(res, found):
+    """Put revision mismatches the combined sheet left out on the check list and in the questions."""
+    says = re.compile(r"\brev", re.I)
+    for x in found:
+        pn = _norm(x["part_no"])
+        if not any(pn in _norm(b) and says.search(b) for b in res["bom_check"]):
+            res["bom_check"].append(f"{x['name']}: parts list says rev {x['list_rev']}, sheet {x['sheet']} is rev {x['rev']}")
+        if not any(q.get("key") == "revision" and pn in _norm(q.get("title", "") + q.get("detail", "")) for q in res["questions"]):
+            res["questions"].insert(0, {
+                "key": "revision", "title": f"Is {x['part_no']} rev {x['list_rev']} or rev {x['rev']}?",
+                "detail": f"The parts list on sheet {x['list_sheet']} calls {x['name']} rev {x['list_rev']}, but its detail on "
+                          f"sheet {x['sheet']} is rev {x['rev']}. Which one should we quote?", "suggested": "", "answer": ""})
+    return res
 
 
 EAU = re.compile(r"annual|per\s*(?:year|yr)|/\s*(?:year|yr)\b|\byearly\b|\bEAU\b|\bper\s*annum", re.I)
@@ -1252,6 +1293,7 @@ def _read_package(rid):
             theirs = [x for x in res.get("bom_check", [])
                       if not any(_norm(m.split(" ")[0]) and _norm(m.split(" ")[0]) in _norm(x) for m in mine)]
             res["bom_check"] = mine + theirs
+            res = add_revs(res, rev_check(reads, pkg.sheets))
             res["failed"] = failed
             seen_qty = [f.get("value", "") for r in reads if r for f in r.get("fields", []) if f["key"] == "quantity"]
             seen_qty += [f.get("value", "") for r in reads if r for f in r.get("fields", []) if f["key"] == "annual_qty" and f.get("value")]
