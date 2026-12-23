@@ -1178,7 +1178,8 @@ def add_revs(res, found):
         pn = _norm(x["part_no"])
         if not any(pn in _norm(b) and says.search(b) for b in res["bom_check"]):
             res["bom_check"].append(f"{x['name']}: parts list says rev {x['list_rev']}, sheet {x['sheet']} is rev {x['rev']}")
-        if not any(q.get("key") == "revision" and pn in _norm(q.get("title", "") + q.get("detail", "")) for q in res["questions"]):
+        asked = (q.get("title", "") + " " + q.get("detail", "") for q in res["questions"])
+        if not any(pn in _norm(t) and says.search(t) for t in asked):
             res["questions"].insert(0, {
                 "key": "revision", "title": f"Is {x['part_no']} rev {x['list_rev']} or rev {x['rev']}?",
                 "detail": f"The parts list on sheet {x['list_sheet']} calls {x['name']} rev {x['list_rev']}, but its detail on "
