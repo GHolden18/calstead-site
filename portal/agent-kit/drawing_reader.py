@@ -1038,11 +1038,16 @@ def _api(content, schema, max_tokens=16000):
         data=json.dumps(payload).encode(),
         headers={"x-api-key": os.environ.get("ANTHROPIC_API_KEY", ""), "anthropic-version": "2023-06-01",
                  "anthropic-beta": "server-side-fallback-2026-07-01", "content-type": "application/json"})
-    with urllib.request.urlopen(req, timeout=600) as resp:
-        msg = json.loads(resp.read())
-    with LOCK:                    # tokens used so far, so a read's real cost can be worked out
-        for k in ("input_tokens", "output_tokens"):
-            USAGE[k] = USAGE.get(k, 0) + ((msg.get("usage") or {}).get(k) or 0)
+    for _ in range(2):            # Opus 5.6 can stop with "schema_enforcement_failed"; asking again can succeed
+        with urllib.request.urlopen(req, timeout=600) as resp:
+            msg = json.loads(resp.read())
+        with LOCK:                # tokens used so far, so a read's real cost can be worked out
+            for k in ("input_tokens", "output_tokens"):
+                USAGE[k] = USAGE.get(k, 0) + ((msg.get("usage") or {}).get(k) or 0)
+        if msg.get("stop_reason") != "schema_enforcement_failed":
+            break
+    else:
+        raise RuntimeError("The AI model's answer came back in the wrong shape. Try the read again.")
     if msg.get("stop_reason") == "refusal":
         raise RuntimeError("The AI model declined to read this.")
     if msg.get("stop_reason") == "max_tokens":
