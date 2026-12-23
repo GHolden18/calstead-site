@@ -380,6 +380,25 @@ def resized_size(width, height, max_edge=2576, max_tokens=4784):
 
 
 # ---------- the read ----------
+RETRY_WAITS = (10, 20, 40, 60, 60)   # seconds; a big package can hit the account's per-minute limit
+
+
+def _ask(req):
+    """Send one request to Claude. Waits and tries again when the service is busy or over its rate limit."""
+    for wait in RETRY_WAITS + (None,):
+        try:
+            with urllib.request.urlopen(req, timeout=600) as resp:
+                return json.loads(resp.read())
+        except urllib.error.HTTPError as err:
+            body = err.read().decode("utf-8", "replace")
+            if "credit balance" in body:
+                raise RuntimeError("The Claude account is out of credit.") from None
+            if wait is None or err.code not in (408, 429, 500, 502, 503, 504, 529):
+                raise RuntimeError(f"Claude returned an error ({err.code}).") from None
+            after = str(err.headers.get("retry-after") or "")
+            time.sleep(max(wait, min(int(after), 120)) if after.isdigit() else wait)
+
+
 def call_claude(png, w, h):
     with open(png, "rb") as f:
         b64 = base64.b64encode(f.read()).decode()
@@ -399,8 +418,7 @@ def call_claude(png, w, h):
         data=json.dumps(payload).encode(),
         headers={"x-api-key": os.environ.get("ANTHROPIC_API_KEY", ""), "anthropic-version": "2023-06-01",
                  "anthropic-beta": "server-side-fallback-2026-07-01", "content-type": "application/json"})
-    with urllib.request.urlopen(req, timeout=600) as resp:
-        msg = json.loads(resp.read())
+    msg = _ask(req)
     if msg.get("stop_reason") == "refusal":
         raise RuntimeError("The AI model declined to read this drawing.")
     if msg.get("stop_reason") == "max_tokens":
@@ -1039,8 +1057,7 @@ def _api(content, schema, max_tokens=16000):
         headers={"x-api-key": os.environ.get("ANTHROPIC_API_KEY", ""), "anthropic-version": "2023-06-01",
                  "anthropic-beta": "server-side-fallback-2026-07-01", "content-type": "application/json"})
     for _ in range(2):            # Opus 5.6 can stop with "schema_enforcement_failed"; asking again can succeed
-        with urllib.request.urlopen(req, timeout=600) as resp:
-            msg = json.loads(resp.read())
+        msg = _ask(req)
         with LOCK:                # tokens used so far, so a read's real cost can be worked out
             for k in ("input_tokens", "output_tokens"):
                 USAGE[k] = USAGE.get(k, 0) + ((msg.get("usage") or {}).get(k) or 0)
