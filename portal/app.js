@@ -8,7 +8,8 @@
 
   if (api.demo) {
     $("demoline").hidden = false;
-    $("demoline").innerHTML = 'Demo with made-up data. Nothing here is real. <a href="/portal/?demo=admin">See Calstead\'s admin view</a>';
+    const other = new URLSearchParams(location.search).get("demo") === "admin" ? ["/portal/?demo", "See a client's view"] : ["/portal/?demo=admin", "See Calstead's admin view"];
+    $("demoline").innerHTML = `Demo with made-up data. Nothing here is real. <a href="${other[0]}">${other[1]}</a>`;
     $("email").value = "dana@ridgelinefab.example";
     $("loginnote").textContent = "No password. We email you a one-time link. In this demo, the button signs you straight in.";
   }
@@ -875,9 +876,9 @@
     const tag = (i) => i.status === "paid" ? '<span class="tag">Paid</span>' : i.status === "open" ? `<span class="tag due">Due ${esc(dueLbl(i.due_date))}</span>` : `<span class="tag due">${esc(i.status)}</span>`;
     const act = (i) => i.status === "open" && i.hosted_url ? `<button data-pay="${esc(i.hosted_url)}">Pay</button>` : i.pdf_url ? `<a class="btn ghost" href="${esc(i.pdf_url)}" data-receipt target="_blank" rel="noopener" style="padding:8px 16px;min-height:40px">Receipt</a>` : "";
     $("v-billing").innerHTML = `<div class="crumb"><b>Billing</b><span>Calstead fee only. AI and computer usage is billed by each vendor.</span></div>
-      ${due ? `<div class="due-card"><div><span>Due ${esc(dueLbl(due.due_date))}</span><b>${P.money(due.amount_cents)}</b><span class="note" style="color:var(--lav)">Invoice ${esc(due.number)} · ${esc(due.description)}${due.period ? ", " + esc(due.period) : ""}</span></div>
-        ${due.hosted_url ? `<button data-pay="${esc(due.hosted_url)}">Pay invoice</button>` : `<span class="note" style="color:var(--lav)">Payment details are on the emailed invoice.</span>`}</div>`
-        : `<div class="due-card"><div><span>Nothing due</span><b>$0.00</b><span class="note" style="color:var(--lav)">You're all paid up.</span></div></div>`}
+      ${due ? `<div class="due-card"><div><span>Due ${esc(dueLbl(due.due_date))}</span><b>${P.money(due.amount_cents)}</b><span class="note" style="color:inherit">Invoice ${esc(due.number)} · ${esc(due.description)}${due.period ? ", " + esc(due.period) : ""}</span></div>
+        ${due.hosted_url ? `<button data-pay="${esc(due.hosted_url)}">Pay invoice</button>` : `<span class="note" style="color:inherit">Payment details are on the emailed invoice.</span>`}</div>`
+        : `<div class="due-card"><div><span>Nothing due</span><b>$0.00</b><span class="note" style="color:inherit">You're all paid up.</span></div></div>`}
       <div class="panel"><h2>Invoices</h2>
         ${data.invoices.length ? `<table class="stack"><thead><tr><th>Invoice</th><th>Period</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody>
         ${data.invoices.map((i) => `<tr><td class="n">${esc(i.number)}</td><td>${esc(i.period)}</td><td class="n">${P.money(i.amount_cents)}${i.amount_cents === 0 ? ' <span class="note">free month</span>' : ""}</td><td>${tag(i)}</td><td>${act(i)}</td></tr>`).join("")}

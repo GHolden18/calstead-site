@@ -233,7 +233,7 @@ window.PortalAdmin = { make({ api, root, nav, open, clientsChanged }) {
     if (!isNew && !(data && data.client && data.client.id === id)) { root.innerHTML = `<p class="empty">Loading…</p>`; data = await api.load(id); }
     if (page !== "client" || clientId !== (isNew ? null : id)) return;   // moved on while it loaded
     root.innerHTML = `<div class="crumb"><a href="#admin/clients">Clients</a><i class="slash">/</i><b>${esc(isNew ? "New client" : data.client.name)}</b><span class="sp">${isNew ? "" : `<button type="button" class="ghost" data-openclient="${esc(id)}">Open their portal</button>`}</span></div>
-      ${isNew ? "" : `<nav class="atabs" aria-label="${esc(data.client.name)}">${TABS.map(([k, x]) => `<button type="button" data-tab="${k}" aria-selected="${k === tab}">${x}${k === "requests" && data.requests.some((q) => !q.done) ? `<em>${data.requests.filter((q) => !q.done).length}</em>` : ""}</button>`).join("")}</nav>`}
+      ${isNew ? "" : `<div role="tablist" class="atabs" aria-label="${esc(data.client.name)}">${TABS.map(([k, x]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === tab}">${x}${k === "requests" && data.requests.some((q) => !q.done) ? `<em>${data.requests.filter((q) => !q.done).length}</em>` : ""}</button>`).join("")}</div>`}
       <div class="panel" id="listpanel"${isNew || tab === "clients" ? " hidden" : ""}><h2 id="listtitle"></h2><div id="list"></div></div>
       <div class="panel" id="formpanel"><h2 id="formtitle"></h2><form class="form" id="form"></form>
         <div class="acts"><button type="submit" form="form" id="savebtn">Save</button><button type="button" class="ghost" id="clearbtn">Clear</button></div></div>

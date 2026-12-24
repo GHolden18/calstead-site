@@ -6,8 +6,8 @@
 :root{color-scheme:light;
   /* --brand is the one color a client theme changes (set from the client's theme after sign-in). */
   --brand:#635bff;--brand-ink:#ffffff;--brand-soft:#efeeff;
-  --dusk:#f6f8fa;--deep:#ffffff;--card:#ffffff;--lav:#1a1f36;--soft:#3c4257;--lilac:#697386;--line:#e3e8ee;--line2:#ebeef1;
-  --plum:var(--brand);--glow:var(--brand);--ok:#0e9f6e;--warn:#c2410c;--err:#df1b41;--head:#ffffff;--hover:#f6f8fa;
+  --dusk:#f6f8fa;--deep:#ffffff;--card:#ffffff;--lav:#1a1f36;--soft:#3c4257;--lilac:#626c7f;--line:#e3e8ee;--line2:#ebeef1;
+  --plum:var(--brand);--glow:var(--brand);--ok:#0a7350;--warn:#c2410c;--err:#df1b41;--head:#ffffff;--hover:#f6f8fa;
   --r:8px;--shadow:0 1px 1px rgba(0,0,0,.04),0 2px 6px rgba(60,66,87,.08);
   --mono:Inter,system-ui,sans-serif}
 body{font:14px/1.5 Inter,system-ui,sans-serif;font-feature-settings:'tnum';background:var(--dusk);color:var(--lav)}
@@ -250,7 +250,9 @@ aside .acctmenu{position:fixed}
 @media (max-width:900px){.admnav a{padding:0 8px!important}}
 @media (max-width:700px){
  /* phones: each row becomes a small card, and the account menu stays in reach */
- aside .acct{position:sticky;right:0;background:var(--head);padding-left:6px}
+ aside .acct{flex:none}
+ .admnav{flex:1 1 0;min-width:0;overflow-x:auto;scrollbar-width:none}
+ .statusline .r{display:none}
  .team thead,.adm thead{display:none}
  .team tr,.adm tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:12px 0;border-bottom:1px solid var(--line2)}
  .adm tr{padding:12px 14px}
@@ -259,3 +261,6 @@ aside .acctmenu{position:fixed}
  .adm td[data-l]:not(:first-child)::before{content:attr(data-l) ": ";color:var(--lilac);font-size:12px}
  .team td[data-l]::before{content:attr(data-l) ": ";color:var(--lilac);font-size:12px}
 }
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.due-card .btn,.due-card button{background:var(--brand-ink);color:var(--brand)}
+.train{color:color-mix(in srgb,var(--brand) 85%,#000)!important}
