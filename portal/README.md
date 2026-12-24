@@ -1,7 +1,9 @@
 # Client portal
 
 Clients sign in at `/portal/` to see their AI employees, monthly reports and invoices.
-Gabe manages everything at `/portal/admin/`.
+Calstead's admin gets one more view, "Calstead admin", in the same portal (the View list in the account menu):
+all clients, AI employees, requests and invoices. Clients never see it. `/portal/admin/` now forwards there.
+Each client has its own company admins, who add and remove their team on the Account page (`0006_company_admins.sql`).
 
 Rule: Calstead never holds client data. Agents send counts only (how many tasks, how many
 catches, and catch labels from each agent's fixed list). The database rejects anything else.
@@ -11,7 +13,7 @@ catches, and catch labels from each agent's fixed list). The database rejects an
 | Path | What it is |
 | --- | --- |
 | `index.html`, `app.js` | The client pages (overview, each AI employee, reports, billing, account) |
-| `admin/` | Gabe's admin page: clients, people, AI employees and their keys, counts by hand, notes, reports, invoices, vendor costs, change requests |
+| `admin/` | Calstead's admin view, loaded into the portal for an admin only: clients, people, AI employees and their keys, counts by hand, notes, reports, invoices, vendor costs, change requests |
 | `data.js` | Data layer. Supabase when `config.js` is filled in, otherwise demo mode with made-up data |
 | `config.js` | Supabase project URL and publishable key (both public by design) |
 | `vendor/supabase.js` | supabase-js 2.120.0, served from here so the portal has no outside script dependency |
@@ -20,7 +22,7 @@ catches, and catch labels from each agent's fixed list). The database rejects an
 | `planner/` | The production planner's page. Its agent is `agent-kit/planner.py` (tests: `agent-kit/test_planner.py`); made-up vendor emails are in `demo/planner/` |
 | `agent-kit/report_counts.py` | Drop-in script an agent runs to send its daily counts |
 
-Demo mode: `/portal/?demo` and `/portal/admin/?demo` always use made-up data. With `config.js`
+Demo mode: `/portal/?demo` (a client) and `/portal/?demo=admin` (Calstead's admin view) always use made-up data. With `config.js`
 empty, the portal is in demo mode everywhere.
 
 ## Going live (about 10 minutes, once there is a paying client)
@@ -35,7 +37,7 @@ empty, the portal is in demo mode everywhere.
      built-in sender only sends a few emails an hour and is for testing.
    - Optional: edit the magic link email to say "Calstead client portal".
 4. Put the project URL and publishable key in `config.js`.
-5. Sign in at `/portal/admin/` with founder@calsteadstudios.com and add the client, its people
+5. Sign in at `/portal/` with founder@calsteadstudios.com, open the Calstead admin view and add the client, its people
    and its AI employees. "Make key" gives the three lines for the agent's environment file.
 6. Add a "Client sign in" link to the site once real clients use it.
 

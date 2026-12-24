@@ -1,13 +1,15 @@
 // Calstead client portal: the client's pages.
 (function () {
   const P = window.Portal, D = P.dates, esc = P.esc;
-  const api = P.make("client");
+  const api = P.make(new URLSearchParams(location.search).get("demo") === "admin" ? "admin" : "client");
+  const ADMIN = "calstead-admin";   // the switcher's value for Calstead's own view
   const $ = (id) => document.getElementById(id);
   let user = null, admin = false, clients = [], clientId = null, data = null;
 
   if (api.demo) {
     $("demoline").hidden = false;
-    $("demoline").innerHTML = 'Demo with made-up data. Nothing here is real. <a href="/portal/admin/?demo">See the admin side</a>';
+    const other = new URLSearchParams(location.search).get("demo") === "admin" ? ["/portal/?demo", "See a client's view"] : ["/portal/?demo=admin", "See Calstead's admin view"];
+    $("demoline").innerHTML = `Demo with made-up data. Nothing here is real. <a href="${other[0]}">${other[1]}</a>`;
     $("email").value = "dana@ridgelinefab.example";
     $("loginnote").textContent = "No password. We email you a one-time link. In this demo, the button signs you straight in.";
   }
@@ -38,15 +40,12 @@
     user = await api.session();
     if (!user) { showOnly("login"); return; }
     [admin, clients] = await Promise.all([api.isAdmin(), api.clients()]);
-    if (!clients.length) { $("nolinkemail").textContent = user.email; showOnly("nolink"); return; }
+    if (!clients.length && !admin) { $("nolinkemail").textContent = user.email; showOnly("nolink"); return; }
     let saved = null; try { saved = sessionStorage.getItem("portal.client"); } catch (_) {}
-    clientId = (clients.find((c) => c.id === saved) || clients[0]).id;
-    $("adminlink").hidden = !admin;
-    if (clients.length > 1) {
-      $("switchwrap").hidden = false;
-      $("switch").innerHTML = clients.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
-      $("switch").value = clientId;
-    }
+    // An admin lands on the admin view, unless a client view was open or the link points into one.
+    const inClient = clients.some((c) => c.id === saved) && !isAdminHash();
+    clientId = inClient ? saved : admin ? ADMIN : clients[0].id;
+    drawSwitch();
     showOnly("app");
     await loadClient();
   }
@@ -56,14 +55,48 @@
   });
   document.addEventListener("click", (e) => { const m = $("acct"); if (m && m.open && !m.contains(e.target)) m.open = false; });
   window.addEventListener("hashchange", () => { const m = $("acct"); if (m) m.open = false; });
-  $("switch").addEventListener("change", async (e) => {
-    clientId = e.target.value; try { sessionStorage.setItem("portal.client", clientId); } catch (_) {}
+  const isAdminHash = () => /^#admin(\/|$)/.test(location.hash);
+  function drawSwitch() {
+    $("switchwrap").hidden = clients.length < 2 && !admin;
+    $("switch").innerHTML = (admin ? `<option value="${ADMIN}">Calstead admin</option>` : "") + clients.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+    $("switch").value = clientId;
+  }
+  async function switchTo(id, hash) {
+    clientId = id; try { sessionStorage.setItem("portal.client", id); } catch (_) {}
+    $("switch").value = id;
+    history.replaceState(null, "", location.pathname + location.search + (hash || ""));
     await loadClient();
-  });
+  }
+  $("switch").addEventListener("change", (e) => switchTo(e.target.value));
+
+  // Calstead's own view. Its code is only fetched for an admin; the database is what keeps clients out.
+  let adminView = null;
+  async function loadAdmin() {
+    if (!window.PortalAdmin) await new Promise((ok, no) => {
+      const s = document.createElement("script"); s.src = "/portal/admin/admin.js"; s.onload = ok; s.onerror = () => no(new Error("The admin view didn't load. Reload the page.")); document.body.appendChild(s);
+    });
+    adminView = adminView || window.PortalAdmin.make({ api, root: $("v-admin"), nav: $("admnav"),
+      open: (id, hash) => switchTo(id, hash), clientsChanged: (list) => { clients = list; drawSwitch(); } });
+    await adminView.load();
+  }
 
   async function loadClient() {
     $("loading").hidden = false;
     document.querySelectorAll(".view").forEach((v) => v.classList.remove("on"));
+    const adm = clientId === ADMIN;
+    document.querySelectorAll("aside > a[data-v]").forEach((l) => (l.hidden = adm));
+    $("admnav").hidden = !adm; $("statusline").hidden = adm;
+    $("viewing").hidden = adm || !admin;
+    if (adm) {
+      data = null; applyTheme(null);
+      $("whoname").textContent = "Calstead admin"; $("whoemail").textContent = user.email || ""; $("whoclient").textContent = "All clients";
+      $("whoinit").textContent = "CS"; $("acctco").textContent = "Calstead admin"; $("acctco").hidden = false; $("acct").open = false;
+      document.querySelectorAll(".acctmenu a[href='#account']").forEach((l) => (l.hidden = true));
+      try { await loadAdmin(); } catch (err) { $("loading").textContent = "Couldn't load the admin view: " + err.message; return; }
+      $("loading").hidden = true;
+      route(); return;
+    }
+    document.querySelectorAll(".acctmenu a[href='#account']").forEach((l) => (l.hidden = false));
     try { data = await api.load(clientId); }
     catch (err) { $("loading").textContent = "Couldn't load your account: " + err.message; return; }
     $("loading").hidden = true;
@@ -75,6 +108,8 @@
     $("whoinit").textContent = (nm.match(/\b[A-Za-z]/g) || ["?"]).slice(0, 2).join("").toUpperCase();
     $("acctco").textContent = data.client.name;
     $("acctco").hidden = !admin;
+    $("viewing").innerHTML = `You're looking at <b>${esc(data.client.name)}</b>'s portal. <button type="button" class="linkbtn" id="backadmin">Back to admin</button>`;
+    if (admin) $("backadmin").onclick = () => switchTo(ADMIN);
     $("acct").open = false;
     applyTheme(data.client.theme);
     statusLine();
@@ -841,9 +876,9 @@
     const tag = (i) => i.status === "paid" ? '<span class="tag">Paid</span>' : i.status === "open" ? `<span class="tag due">Due ${esc(dueLbl(i.due_date))}</span>` : `<span class="tag due">${esc(i.status)}</span>`;
     const act = (i) => i.status === "open" && i.hosted_url ? `<button data-pay="${esc(i.hosted_url)}">Pay</button>` : i.pdf_url ? `<a class="btn ghost" href="${esc(i.pdf_url)}" data-receipt target="_blank" rel="noopener" style="padding:8px 16px;min-height:40px">Receipt</a>` : "";
     $("v-billing").innerHTML = `<div class="crumb"><b>Billing</b><span>Calstead fee only. AI and computer usage is billed by each vendor.</span></div>
-      ${due ? `<div class="due-card"><div><span>Due ${esc(dueLbl(due.due_date))}</span><b>${P.money(due.amount_cents)}</b><span class="note" style="color:var(--lav)">Invoice ${esc(due.number)} · ${esc(due.description)}${due.period ? ", " + esc(due.period) : ""}</span></div>
-        ${due.hosted_url ? `<button data-pay="${esc(due.hosted_url)}">Pay invoice</button>` : `<span class="note" style="color:var(--lav)">Payment details are on the emailed invoice.</span>`}</div>`
-        : `<div class="due-card"><div><span>Nothing due</span><b>$0.00</b><span class="note" style="color:var(--lav)">You're all paid up.</span></div></div>`}
+      ${due ? `<div class="due-card"><div><span>Due ${esc(dueLbl(due.due_date))}</span><b>${P.money(due.amount_cents)}</b><span class="note" style="color:inherit">Invoice ${esc(due.number)} · ${esc(due.description)}${due.period ? ", " + esc(due.period) : ""}</span></div>
+        ${due.hosted_url ? `<button data-pay="${esc(due.hosted_url)}">Pay invoice</button>` : `<span class="note" style="color:inherit">Payment details are on the emailed invoice.</span>`}</div>`
+        : `<div class="due-card"><div><span>Nothing due</span><b>$0.00</b><span class="note" style="color:inherit">You're all paid up.</span></div></div>`}
       <div class="panel"><h2>Invoices</h2>
         ${data.invoices.length ? `<table class="stack"><thead><tr><th>Invoice</th><th>Period</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody>
         ${data.invoices.map((i) => `<tr><td class="n">${esc(i.number)}</td><td>${esc(i.period)}</td><td class="n">${P.money(i.amount_cents)}${i.amount_cents === 0 ? ' <span class="note">free month</span>' : ""}</td><td>${tag(i)}</td><td>${act(i)}</td></tr>`).join("")}
@@ -874,17 +909,87 @@
   function account() {
     const name = (id) => (data.agents.find((a) => a.id === id) || {}).name || "General";
     $("v-account").innerHTML = `<div class="crumb"><b>Account</b><span>Who at ${esc(data.client.name)} can sign in</span></div>
-      <div class="panel"><h2>People</h2><ul class="list">
-        ${data.members.map((m) => `<li><b>${esc(m.name || m.email)}</b><span>${esc([m.title, m.can_pay ? "can pay invoices" : "reports only"].filter(Boolean).join(" · "))}</span></li>`).join("")}
-      </ul><p class="note" style="margin-top:12px">To add or remove someone, email Gabe.</p></div>
+      <div class="panel" id="team"></div>
       <div class="panel"><h2>Your requests</h2>
         ${data.requests.length ? data.requests.slice(0, 10).map((q) => `<div class="req"><time>${esc(new Date(q.created_at).toLocaleString("en-US", { month: "short", day: "numeric" }))} · ${esc(name(q.agent_id))} · ${q.done ? "Done" : "Open"}</time>${esc(q.body)}</div>`).join("") : `<p class="empty">No requests yet. Use "Ask for a change" on any AI employee.</p>`}
       </div>
       <div class="panel"><h2>Need something else?</h2><p style="color:var(--soft)">Ask for a new task, a rule change, or a pause. A person answers every email, usually the same day.</p>
         <p style="margin-top:14px"><a class="btn" href="mailto:founder@calsteadstudios.com?subject=${encodeURIComponent(data.client.name + " portal")}">Email Gabe</a></p><p class="note" style="margin-top:10px">founder@calsteadstudios.com</p></div>`;
+    team();
+  }
+
+  // ---------- the team: company admins manage their own people ----------
+  const canTeam = () => admin || data.members.some((m) => m.user_id === user.id && m.role === "admin");
+  const roleName = (m) => (m.role === "admin" ? "Admin" : "Member");
+  // One person per line: an email, or "Name, email", or "Name <email>".
+  function parsePeople(text) {
+    const good = [], bad = [];
+    text.split(/[\n;]+/).map((l) => l.trim()).filter(Boolean).forEach((l) => {
+      const m = l.match(/[^\s<>,()"']+@[^\s<>,()"']+\.[^\s<>,()"']+/);
+      if (!m) { bad.push(l); return; }
+      const name = l.replace(m[0], "").replace(/[<>()"',\t]+/g, " ").replace(/\s+/g, " ").trim();
+      const email = m[0].toLowerCase();
+      if (!good.some((g) => g.email === email)) good.push({ email, name });
+    });
+    return { good, bad };
+  }
+  function team(msg, bad) {
+    const mine = canTeam(), el = $("team");
+    el.innerHTML = `<h2>People <span class="note">${data.members.length} can sign in</span></h2>
+      ${mine ? `<p class="note" style="margin-bottom:6px">Admins can add and remove people here. Members use the AI employees and see the same reports.</p>` : ""}
+      <div class="tblwrap"><table class="team"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Invoices</th><th>Signed in</th>${mine ? "<th></th>" : ""}</tr></thead><tbody>
+      ${data.members.map((m) => `<tr><td><b>${esc(m.name || "—")}</b>${m.title ? `<span class="sub">${esc(m.title)}</span>` : ""}</td><td>${esc(m.email)}</td>
+        <td>${mine ? `<select data-role="${esc(m.id)}" aria-label="Role for ${esc(m.email)}"><option value="member"${m.role !== "admin" ? " selected" : ""}>Member</option><option value="admin"${m.role === "admin" ? " selected" : ""}>Admin</option></select>` : roleName(m)}</td>
+        <td>${mine ? `<label class="chk"><input type="checkbox" data-pay-ok="${esc(m.id)}"${m.can_pay ? " checked" : ""} aria-label="${esc(m.email)} can pay invoices"> Can pay</label>` : m.can_pay ? "Can pay" : "—"}</td>
+        <td data-l="Signed in">${m.user_id ? "Yes" : '<span class="note">Not yet</span>'}</td>${mine ? `<td class="r"><button type="button" class="ghost small" data-rm="${esc(m.id)}">Remove</button></td>` : ""}</tr>`).join("")}
+      </tbody></table></div>
+      ${mine ? `<form id="teamadd" class="teamadd"><label for="people">Add people</label>
+        <textarea id="people" rows="3" placeholder="One per line, for example:&#10;Marco Felt, marco@yourshop.com&#10;dana@yourshop.com" required></textarea>
+        <div class="acts" style="margin-top:10px"><select id="peoplerole" aria-label="Role for the people you add"><option value="member">As members</option><option value="admin">As admins</option></select><button type="submit">Add to the team</button><button type="button" class="ghost" id="copyinvite">Copy invite message</button></div></form>` : `<p class="note" style="margin-top:12px">To add or remove someone, ask one of your admins.</p>`}
+      <p class="${bad ? "err" : "ok"}" id="teammsg" role="status"${msg ? "" : " hidden"}>${esc(msg || "")}</p>`;
+    if (!mine) return;
+    const again = async (work, done) => {
+      let t = done, b = false;
+      try { t = (await work()) || done; } catch (err) { t = err.message; b = true; }
+      try { const d = await api.load(clientId); data.members = d.members; data.requests = d.requests; } catch (_) {}
+      if (location.hash === "#account") { account(); team(t, b); }
+    };
+    const change = (m, p) => api.teamSave(clientId, { email: m.email, name: m.name, title: m.title, role: m.role || "member", can_pay: m.can_pay, ...p });
+    const by = (id) => data.members.find((m) => m.id === id);
+    el.querySelectorAll("[data-role]").forEach((s) => (s.onchange = () => { const m = by(s.dataset.role); s.disabled = true; again(() => change(m, { role: s.value }), `${m.name || m.email} is now ${s.value === "admin" ? "an admin" : "a member"}.`); }));
+    el.querySelectorAll("[data-pay-ok]").forEach((c) => (c.onchange = () => { const m = by(c.dataset.payOk); c.disabled = true; again(() => change(m, { can_pay: c.checked }), "Saved."); }));
+    el.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => {
+      const m = by(b.dataset.rm);
+      if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Sure? Remove"; return; }
+      b.disabled = true; again(() => api.teamRemove(m.id), `${m.name || m.email} can't sign in to this portal any more.`);
+    }));
+    $("teamadd").onsubmit = (e) => {
+      e.preventDefault();
+      const { good, bad: skipped } = parsePeople($("people").value), role = $("peoplerole").value;
+      const dup = good.filter((p) => data.members.some((m) => m.email === p.email)), fresh = good.filter((p) => !dup.includes(p));
+      e.target.querySelectorAll("button").forEach((b) => (b.disabled = true));
+      again(async () => {
+        const failed = [];
+        for (const p of fresh) { try { await api.teamSave(clientId, { ...p, role, can_pay: false }); } catch (err) { failed.push(`${p.email} (${err.message})`); } }
+        const n = fresh.length - failed.length;
+        const t = [`Added ${n} ${n === 1 ? "person" : "people"}.`, dup.length ? `Already on the team: ${dup.map((p) => p.email).join(", ")}.` : "", skipped.length ? `No email found in: ${skipped.join(", ")}.` : "", failed.length ? `Not added: ${failed.join(", ")}.` : "", n ? "Send them the invite message so they know where to sign in." : ""].filter(Boolean).join(" ");
+        if (!n) throw new Error(t);
+        return t;
+      });
+    };
+    $("copyinvite").onclick = async () => {
+      const t = `You've been added to ${data.client.name}'s Calstead portal.\n\nSign in at ${location.origin}/portal/ with this email address. There's no password: it emails you a link. Open the link in the same browser you signed in from.`;
+      try { await navigator.clipboard.writeText(t); $("copyinvite").textContent = "Copied"; } catch (_) { $("teammsg").textContent = t; $("teammsg").hidden = false; }
+    };
   }
 
   function route() {
+    if (clientId === ADMIN) {
+      document.querySelectorAll(".view").forEach((s) => s.classList.toggle("on", s.id === "v-admin"));
+      if (adminView) adminView.route(location.hash);
+      return;
+    }
+    if (isAdminHash() && admin) { switchTo(ADMIN, location.hash); return; }
     if (!data) return;
     const h = location.hash.slice(1) || "overview";
     let v = "overview";

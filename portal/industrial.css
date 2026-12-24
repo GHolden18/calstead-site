@@ -6,8 +6,8 @@
 :root{color-scheme:light;
   /* --brand is the one color a client theme changes (set from the client's theme after sign-in). */
   --brand:#635bff;--brand-ink:#ffffff;--brand-soft:#efeeff;
-  --dusk:#f6f8fa;--deep:#ffffff;--card:#ffffff;--lav:#1a1f36;--soft:#3c4257;--lilac:#697386;--line:#e3e8ee;--line2:#ebeef1;
-  --plum:var(--brand);--glow:var(--brand);--ok:#0e9f6e;--warn:#c2410c;--err:#df1b41;--head:#ffffff;--hover:#f6f8fa;
+  --dusk:#f6f8fa;--deep:#ffffff;--card:#ffffff;--lav:#1a1f36;--soft:#3c4257;--lilac:#626c7f;--line:#e3e8ee;--line2:#ebeef1;
+  --plum:var(--brand);--glow:var(--brand);--ok:#0a7350;--warn:#c2410c;--err:#df1b41;--head:#ffffff;--hover:#f6f8fa;
   --r:8px;--shadow:0 1px 1px rgba(0,0,0,.04),0 2px 6px rgba(60,66,87,.08);
   --mono:Inter,system-ui,sans-serif}
 body{font:14px/1.5 Inter,system-ui,sans-serif;font-feature-settings:'tnum';background:var(--dusk);color:var(--lav)}
@@ -220,3 +220,47 @@ aside .acctmenu a.acctitem:hover{background:var(--hover);color:var(--lav)}
 .crumb a.btn.ghost,.crumb a.btn.ghost:hover{color:var(--lav)}
 aside .acctmenu{position:fixed}
 @media (max-width:900px){aside a[data-v=account]{display:none!important}.brandrow img,aside img{height:32px!important}.brandrow{margin-right:6px}aside a{padding:0 8px!important}aside .acct summary{padding:2px}aside .acct .chev{display:none}}
+
+/* Calstead's admin view and the company team list */
+.admnav{display:flex;flex:none}
+.admnav[hidden]{display:none}
+.viewing{background:#fff6e5;border-bottom:1px solid #f0d49a;color:var(--lav);font-size:13px;padding:7px 20px;text-align:center}
+.linkbtn,.linkbtn:hover{background:none;border:0;box-shadow:none;color:var(--glow);padding:0 4px;min-height:24px;text-decoration:underline;filter:none}
+.tblwrap{overflow-x:auto}
+.adm td,.adm th{padding:10px 14px;vertical-align:middle}
+.adm td.wide{overflow-wrap:anywhere;min-width:200px}
+.adm td.btns{white-space:nowrap;text-align:right}
+.adm th{white-space:nowrap}
+.btn.small{min-height:28px;padding:0 10px;font-size:12px}
+#v-admin .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 16px;align-items:end}
+#v-admin .form label{margin:10px 0 5px}
+#v-admin .form .wide{grid-column:1/-1}
+#v-admin .form .check{display:flex;gap:8px;align-items:center;min-height:36px;margin:0}
+#v-admin .form .check input{width:18px;min-height:18px}
+#v-admin .acts,.teamadd .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+#v-admin>.err,#v-admin>.ok{margin:0 20px 16px}
+.keytext{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:var(--dusk);border:1px solid var(--line);border-radius:var(--r);padding:14px;white-space:pre-wrap;word-break:break-all;margin-top:12px}
+.team td,.team th{padding:10px 12px 10px 0}
+.team select,.teamadd select{width:auto;min-height:32px;padding:4px 8px;font-size:13px}
+.team .chk{display:inline-flex;gap:6px;align-items:center;font-weight:400;margin:0;white-space:nowrap}
+.team .chk input{width:16px;min-height:16px}
+.teamadd{border-top:1px solid var(--line2);margin-top:14px;padding-top:14px}
+.teamadd textarea{max-width:640px}
+#teammsg{margin-top:12px;overflow-wrap:anywhere}
+@media (max-width:900px){.admnav a{padding:0 8px!important}}
+@media (max-width:700px){
+ /* phones: each row becomes a small card, and the account menu stays in reach */
+ aside .acct{flex:none}
+ .admnav{flex:1 1 0;min-width:0;overflow-x:auto;scrollbar-width:none}
+ .statusline .r{display:none}
+ .team thead,.adm thead{display:none}
+ .team tr,.adm tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:12px 0;border-bottom:1px solid var(--line2)}
+ .adm tr{padding:12px 14px}
+ .team td,.adm td,.adm td.num,.adm td.r,.adm td.btns{display:block;padding:0;border:0;text-align:left}
+ .team td:first-child,.team td:nth-child(2),.adm td:first-child,.adm td.wide,.adm td.btns{flex:1 0 100%;overflow-wrap:anywhere}
+ .adm td[data-l]:not(:first-child)::before{content:attr(data-l) ": ";color:var(--lilac);font-size:12px}
+ .team td[data-l]::before{content:attr(data-l) ": ";color:var(--lilac);font-size:12px}
+}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.due-card .btn,.due-card button{background:var(--brand-ink);color:var(--brand)}
+.train{color:color-mix(in srgb,var(--brand) 85%,#000)!important}

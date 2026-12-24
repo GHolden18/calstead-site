@@ -3,85 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Portal admin · Calstead Studios</title>
+<title>Calstead admin</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#1A0B3D">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="stylesheet" href="/portal/portal.css">
-<style>
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 20px}
-.tabs button{background:transparent;color:var(--soft);border:1px solid var(--line);padding:8px 14px;min-height:40px;font-weight:500}
-.tabs button.cur{background:var(--card);color:var(--lav);font-weight:700;border-color:var(--glow)}
-.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 16px;align-items:end}
-.form label{margin:12px 0 6px}
-.form .wide{grid-column:1/-1}
-.form .check{display:flex;gap:10px;align-items:center;min-height:44px}
-.form .check input{width:22px;min-height:22px}
-.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-.rows{width:100%}
-.rows td{font-size:.95rem}
-.rows td button{padding:6px 12px;min-height:36px;font-size:.88rem}
-.key{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem;background:var(--dusk);border:1px solid var(--line);border-radius:12px;padding:14px;white-space:pre-wrap;word-break:break-all;margin-top:12px}
-.top{display:flex;flex-wrap:wrap;gap:14px;align-items:end;justify-content:space-between;margin-bottom:24px}
-.top select{max-width:340px}
-#admin main{max-width:1240px}
-.rows td.btns{white-space:nowrap}
-@media(max-width:820px){
- .rows.stack tr{display:block;padding:12px 0;border-bottom:1px solid var(--line)}
- .rows.stack td{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;border:0;padding:3px 0}
- .rows.stack td::before{content:attr(data-l);color:var(--lilac);font-size:.85rem}
- .rows.stack td.btns{display:flex;gap:6px;flex-wrap:wrap;padding-top:8px}
- .rows.stack td.btns::before{content:none}
-}
-</style>
+<script>location.replace("/portal/" + location.search.replace(/^\?demo(=[^&]*)?/, "?demo=admin") + "#admin");</script>
+<noscript><meta http-equiv="refresh" content="0;url=/portal/"></noscript>
 </head>
-<body>
-<div class="demoline" id="demoline" hidden>Demo with made-up data. Changes last until you reload.</div>
-
-<section role="main" id="login" hidden>
-  <img class="waves" src="/assets/waves-quiet.svg" alt="">
-  <form class="signin" id="signin">
-    <img src="/assets/calstead-portal.svg" alt="Calstead Studios">
-    <h1>Portal admin</h1>
-    <p>For Calstead staff. Clients sign in at <a href="/portal/">/portal/</a>.</p>
-    <label for="email">Email</label>
-    <input id="email" type="email" required autocomplete="email" value="founder@calsteadstudios.com">
-    <button type="submit" id="sendlink">Email me a sign-in link</button>
-    <p class="ok" id="sent" hidden>Check your email for the sign-in link.</p>
-    <p class="err" id="loginerr" hidden></p>
-  </form>
-</section>
-
-<section role="main" id="denied" class="center" hidden>
-  <div class="signin"><h1>Not an admin</h1><p>This login isn't on the admin list.</p><p style="margin-top:18px"><button class="ghost" type="button" data-signout>Sign out</button></p></div>
-</section>
-
-<div id="admin" hidden>
-  <main style="margin:0 auto">
-    <div class="top">
-      <div><img src="/assets/calstead-portal.svg" alt="Calstead Studios" style="height:54px;margin-left:-12px"><h1 style="font-size:2.2rem">Portal admin</h1></div>
-      <div style="min-width:260px"><label for="client" style="margin-top:0">Client</label><select id="client"></select></div>
-      <div class="acts" style="margin:0"><a class="btn ghost" id="viewas" href="/portal/">Open client view</a><button class="ghost" type="button" data-signout>Sign out</button></div>
-    </div>
-    <div class="tabs" id="tabs"></div>
-    <div class="panel" style="margin-top:0"><h2 id="formtitle"></h2><form class="form" id="form"></form>
-      <div class="acts"><button type="submit" form="form" id="savebtn">Save</button><button type="button" class="ghost" id="clearbtn">Clear</button></div>
-      <p class="err" id="formerr" hidden></p><p class="ok" id="formok" hidden></p>
-    </div>
-    <div class="panel"><h2 id="listtitle"></h2><div id="list"></div></div>
-  </main>
-</div>
-
-<dialog id="keydlg">
-  <h2>Agent key</h2>
-  <p>Put these three lines in the agent's environment file. The key is shown only once; making a new one replaces it.</p>
-  <div class="key" id="keytext"></div>
-  <div class="acts"><button type="button" id="copykey">Copy</button><button type="button" class="ghost" data-close>Close</button></div>
-</dialog>
-
-<script src="/portal/vendor/supabase.js"></script>
-<script src="/portal/config.js"></script>
-<script src="/portal/data.js"></script>
-<script src="/portal/admin/admin.js"></script>
-</body>
+<body><p><a href="/portal/#admin">The admin view is now part of the portal.</a></p></body>
 </html>
