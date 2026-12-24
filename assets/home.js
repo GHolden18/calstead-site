@@ -40,7 +40,7 @@
 
   function setUp(card) {
     const work = card.querySelector(".work");
-    const paper = work.querySelector(".sample, .drawing");
+    const paper = work.querySelector(".sample");
     const panel = card.querySelector(".panel");
     const title = card.querySelector("h3");
     const spots = [...work.querySelectorAll("[data-spot]")];
@@ -62,8 +62,8 @@
       button.type = "button";
       button.className = "spot";
       const label = spot.querySelector("span, th");
-      if (label) { button.textContent = label.textContent; label.replaceChildren(button); }
-      else { button.setAttribute("aria-label", spot.dataset.name); spot.append(button); }
+      button.textContent = label.textContent;
+      label.replaceChildren(button);
       const value = spot.querySelector("[data-before]");
       if (value) value.dataset.after = value.textContent;
       spot.addEventListener("click", () => guess(spot));
@@ -148,7 +148,7 @@
         if (!spot.classList.contains("caught")) catchIt(spot);
       }
       await wait(time - past);
-      if (mine === run) finish(work.dataset.caught || (flags.length > 1 ? "Caught both." : "Caught it."));
+      if (mine === run) finish((flags.length > 1 ? "Caught both." : "Caught it."));
     }
 
     check.addEventListener("click", () => {
@@ -181,6 +181,21 @@
     reset();
     return { open, work, demo: async () => { await wait(500); if (!touched && card.classList.contains("on")) sweep(); } };
   }
+
+  /* Name your own job, and the email to us starts with it. */
+  const job = document.getElementById("bottleneck");
+  const ask = document.getElementById("ask");
+  const chips = [...document.querySelectorAll(".chips button")];
+  const write = () => {
+    const what = job.value.trim();
+    for (const chip of chips) chip.setAttribute("aria-pressed", chip.textContent === what);
+    ask.href = "mailto:founder@calsteadstudios.com?subject=" + encodeURIComponent(what ? "Free first build: " + what : "Free first build")
+      + (what ? "&body=" + encodeURIComponent(`Hi Calstead,\n\nThe job that slows us down: ${what}\n\nHow we do it today:\n`) : "");
+  };
+  document.querySelector(".pick").hidden = false;
+  job.addEventListener("input", write);
+  for (const chip of chips) chip.addEventListener("click", () => { job.value = chip.textContent; write(); });
+  write();
 
   function burst(spot) {
     if (still.matches) return;

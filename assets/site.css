@@ -189,13 +189,6 @@ main:focus { outline: none; }
 .resume dt { font-weight: 700; }
 .resume dd { margin: 0; }
 
-.sheet { margin: 0; }
-.drawing { position: relative; }
-.drawing img { width: 100%; height: auto; border-radius: 12px; background: #fff; }
-.pin { display: none; }
-.found { margin-top: 12px; background: var(--dusk); color: var(--lavender); border-radius: 12px; padding: 12px 18px; display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 0.9375rem; }
-.found b { flex-basis: 100%; font-size: 1.125rem; letter-spacing: -0.02em; }
-.found span::before { content: "! "; color: #FFB27A; font-weight: 700; }
 
 .sample { position: relative; background: #fff; border-radius: 14px; padding: 20px 22px; line-height: 1.35; }
 .sample .cap { font-weight: 700; font-size: 1.1875rem; letter-spacing: -0.02em; margin-bottom: 8px; }
@@ -207,13 +200,30 @@ main:focus { outline: none; }
 .sample th:first-child { text-align: left; font-weight: 400; }
 .sample thead th { border-top: 0; font-weight: 700; }
 .sample .flag b, .sample .flag td { color: #A8330A; font-weight: 700; }
-.sample .flag .na { color: inherit; font-weight: 500; }
 .lines li:not(.flag) b { white-space: nowrap; }
 .lines .flag b::before { content: "! "; }
 .sample .done { margin-top: 4px; padding: 12px 8px 0; border-top: 2px solid var(--dusk); font-weight: 700; }
 .note { margin-top: 20px; font-size: 0.9375rem; }
 .ladder.last { margin-bottom: 0; }
 .after { padding-top: 0; }
+
+.scan { width: 100%; height: 150px; object-fit: cover; object-position: top; border: 1px solid #E4DAF5; border-radius: 8px; margin-bottom: 14px; }
+
+/* Custom work: the visitor names the job, and the email starts written. */
+.custom { margin-top: clamp(40px, 6vw, 64px); background: #FFB27A; color: var(--dusk); border-radius: 24px; padding: clamp(24px, 4vw, 48px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
+.custom h3 { font-size: clamp(2rem, 4.2vw, 3.25rem); letter-spacing: -0.03em; line-height: 1.05; }
+.custom h3 + p { margin-top: 18px; font-size: 1.25rem; font-weight: 500; line-height: 1.4; }
+.custom label { display: block; font-weight: 700; font-size: 1.25rem; letter-spacing: -0.02em; }
+.custom input { width: 100%; margin-top: 10px; font: inherit; font-size: 1.125rem; color: var(--dusk); background: #fff; border: 2px solid var(--dusk); border-radius: 12px; padding: 13px 16px; }
+.custom input::placeholder { color: #655784; opacity: 1; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 20px; }
+.chips button { font: inherit; font-weight: 500; color: var(--dusk); background: none; border: 2px solid var(--dusk); border-radius: 999px; min-height: 44px; padding: 6px 16px; cursor: pointer; }
+.chips button[aria-pressed="true"] { background: var(--dusk); color: var(--lavender); }
+@media (hover: hover) { .chips button:not([aria-pressed="true"]):hover { background: #FFCDA6; } }
+.custom .button { background: var(--dusk); color: #fff; }
+.custom .button:hover { background: var(--night); }
+.custom :focus-visible { outline: 3px solid #5B21A6; outline-offset: 3px; }
+.custom .fine { margin-top: 12px; font-size: 0.9375rem; }
 
 /* The accordion. */
 .live { --shut: 84px; container-type: inline-size; display: flex; gap: 10px; }
@@ -250,11 +260,6 @@ main:focus { outline: none; }
 .live .work .lines .caught, .live tr.caught { background: #FFE6D3; }
 .live .done { opacity: 0; }
 .live .checked .done { opacity: 1; }
-.live .pin { display: block; position: absolute; width: 32px; height: 32px; margin: -16px 0 0 -16px; }
-.live .pin .spot { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #7A2BE8; background: rgba(176, 124, 255, 0.3); }
-.live .pin.fine .spot { border-color: #6B5B8C; background: none; opacity: 0.45; }
-.live .pin.caught .spot { border-color: #C2410C; background: #C2410C; color: #fff; text-align: center; font-weight: 700; }
-.live .pin.caught .spot::before { content: "!"; }
 .play { margin-top: 16px; display: flex; align-items: center; gap: 16px; min-height: 52px; }
 .play button { flex: none; font: inherit; font-weight: 700; font-size: 1.125rem; letter-spacing: -0.01em; color: #fff; background: #7A2BE8; border: 0; border-radius: 999px; padding: 13px 24px; cursor: pointer; transition: transform 0.15s, background-color 0.15s; }
 .play button:hover { background: #5B21A6; }
@@ -280,6 +285,7 @@ main:focus { outline: none; }
   .panel, .live .panel { padding: 8px 24px 24px; gap: 24px; }
 }
 @media (max-width: 760px) {
+  .custom { grid-template-columns: minmax(0, 1fr); }
   .panel { grid-template-columns: minmax(0, 1fr); }
   .resume h3 { padding: 24px 24px 0; }
   .sample { padding: 16px 12px; }

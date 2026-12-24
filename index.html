@@ -45,7 +45,7 @@
   <section id="candidates" class="deep">
     <div class="wrap">
       <h2>Meet the candidates</h2>
-      <p class="big lede">Open one, then see if you can spot the problem before it does.</p>
+      <p class="big lede">Five examples. Yours is built around your bottleneck. Open one and see if you can spot the problem first.</p>
       <ul class="roster">
         <li class="resume" id="quote-prepper">
           <h3>Quote Prepper</h3>
@@ -57,26 +57,22 @@
             <dl>
               <div><dt>Tools</dt><dd>Email, PDF drawings, Excel</dd></div>
               <div><dt>Hands back</dt><dd>Material list, shop steps and the questions email</dd></div>
-              <div><dt>Checks</dt><dd>Missing dimensions, unclear notes</dd></div>
+              <div><dt>Checks</dt><dd>Missing sizes, unclear notes</dd></div>
               <div><dt>Your call</dt><dd>The price</dd></div>
             </dl>
           </div>
-          <div class="work" data-caught="Caught both, plus 6 more questions.">
-          <figure class="sheet">
-            <div class="drawing">
-              <img src="/assets/business/drawing.jpg" width="1700" height="1100" loading="lazy" alt="A sample shop drawing of a 40 gallon hydraulic tank, with a port schedule and notes">
-              <span class="pin" data-spot data-name="Tank height" style="left:5.6%;top:32.5%"></span>
-              <span class="pin flag" data-spot data-name="Port locations" style="left:13.9%;top:41.4%"></span>
-              <span class="pin flag" data-spot data-name="Mounting feet" style="left:33.6%;top:52%"></span>
-              <span class="pin" data-spot data-name="Tank width" style="left:22.4%;top:61.3%"></span>
-              <span class="pin" data-spot data-name="Tank depth" style="left:48.7%;top:52.7%"></span>
-            </div>
-            <figcaption class="found done">
-              <b>8 questions ready</b>
-              <span>Foot holes not dimensioned</span>
-              <span>Port locations missing</span>
-            </figcaption>
-          </figure>
+          <div class="work">
+          <div class="sample">
+            <img class="scan" src="/assets/business/drawing.jpg" width="1700" height="1100" loading="lazy" alt="A sample shop drawing of a 40 gallon hydraulic tank">
+            <p class="cap">Quote request: 40 gallon tank</p>
+            <ul class="lines">
+              <li data-spot><span>Size</span><b>30 × 20 × 16 in</b></li>
+              <li data-spot><span>Steel</span><b>11 gauge</b></li>
+              <li data-spot><span>How many</span><b>100 a month</b></li>
+              <li class="flag" data-spot><span>Bolt holes in the feet</span><b data-before="To be decided">Size never given</b></li>
+            </ul>
+            <p class="done">Email to the customer drafted: “What size are the bolt holes?”</p>
+          </div>
           </div>
           </div>
         </li>
@@ -90,7 +86,7 @@
             <dl>
               <div><dt>Tools</dt><dd>Email, photos, PDF forms</dd></div>
               <div><dt>Hands back</dt><dd>A claim file ready to review</dd></div>
-              <div><dt>Checks</dt><dd>Missing papers, amounts that disagree</dd></div>
+              <div><dt>Checks</dt><dd>Photos, papers and amounts agree</dd></div>
               <div><dt>Your call</dt><dd>The decision</dd></div>
             </dl>
           </div>
@@ -98,12 +94,12 @@
           <div class="sample">
             <p class="cap">Freight damage claim</p>
             <ul class="lines">
-              <li data-spot><span>Damaged</span><b>2 of 12 pallets</b></li>
-              <li data-spot><span>Amount, from invoice</span><b>$1,840.00</b></li>
-              <li data-spot><span>Photos</span><b>6 attached</b></li>
-              <li class="flag" data-spot><span>Delivery receipt</span><b data-before="Signed, no notes">Signed with no damage noted</b></li>
+              <li data-spot><span>Delivered</span><b>12 pallets</b></li>
+              <li data-spot><span>Claimed as damaged</span><b>4 pallets</b></li>
+              <li class="flag" data-spot><span>Damaged in the photos</span><b data-before="2 pallets">Only 2 pallets</b></li>
+              <li data-spot><span>Amount claimed</span><b>$1,840</b></li>
             </ul>
-            <p class="done">Form filled, 1 problem to look at</p>
+            <p class="done">Email drafted: “Please send photos of the other 2 pallets.”</p>
           </div>
           </div>
           </div>
@@ -114,26 +110,26 @@
           <div class="panel">
           <div class="cv">
             <p class="field">Accounting</p>
-            <p class="job">Lines up every invoice with its purchase order and packing slip.</p>
+            <p class="job">Compares every bill with what you ordered and what arrived.</p>
             <dl>
               <div><dt>Tools</dt><dd>Email, PDF, your accounting system</dd></div>
               <div><dt>Hands back</dt><dd>Matched invoices and a short list of problems</dd></div>
-              <div><dt>Checks</dt><dd>Quantity, price, freight, duplicates</dd></div>
+              <div><dt>Checks</dt><dd>You only pay for what arrived</dd></div>
               <div><dt>Your call</dt><dd>The payment</dd></div>
             </dl>
           </div>
           <div class="work">
           <div class="sample">
-            <p class="cap" id="match-cap">Bearing order, three papers</p>
+            <p class="cap" id="match-cap">Parts order</p>
             <table aria-labelledby="match-cap">
-              <thead><tr><th scope="col">Line</th><th scope="col">Invoice</th><th scope="col">Order</th><th scope="col">Slip</th></tr></thead>
+              <thead><tr><th scope="col">Item</th><th scope="col">Ordered</th><th scope="col">Arrived</th><th scope="col">Billed</th></tr></thead>
               <tbody>
-                <tr class="flag" data-spot><th scope="row">Quantity</th><td>120</td><td>120</td><td>100</td></tr>
-                <tr class="flag" data-spot><th scope="row">Unit price</th><td>$14.20</td><td>$13.80</td><td class="na">n/a</td></tr>
-                <tr data-spot><th scope="row">Freight</th><td>$45.00</td><td>$45.00</td><td>n/a</td></tr>
+                <tr class="flag" data-spot><th scope="row">Bearings</th><td>120</td><td>100</td><td>120</td></tr>
+                <tr data-spot><th scope="row">Belts</th><td>40</td><td>40</td><td>40</td></tr>
+                <tr data-spot><th scope="row">Filters</th><td>24</td><td>24</td><td>24</td></tr>
               </tbody>
             </table>
-            <p class="done">On hold: 20 billed but not received, and a 40 cent price difference</p>
+            <p class="done">On hold: billed for 20 bearings that never arrived</p>
           </div>
           </div>
           </div>
@@ -144,24 +140,26 @@
           <div class="panel">
           <div class="cv">
             <p class="field">Construction</p>
-            <p class="job">Goes through the plans against the permit checklist and fills in the application.</p>
+            <p class="job">Fills in the permit application from your plans.</p>
             <dl>
-              <div><dt>Tools</dt><dd>PDF plans, city forms, code checklist</dd></div>
+              <div><dt>Tools</dt><dd>PDF plans, city forms and checklists</dd></div>
               <div><dt>Hands back</dt><dd>A filled application and a list of gaps</dd></div>
-              <div><dt>Checks</dt><dd>Every checklist item, with its sheet number</dd></div>
+              <div><dt>Checks</dt><dd>The form matches the plans</dd></div>
               <div><dt>Your call</dt><dd>The sign-off</dd></div>
             </dl>
           </div>
           <div class="work">
           <div class="sample">
-            <p class="cap">Office remodel permit</p>
-            <ul class="lines">
-              <li data-spot><span>Exit door width</span><b>Sheet A-101</b></li>
-              <li data-spot><span>Restroom clearances</span><b>Sheet A-102</b></li>
-              <li class="flag" data-spot><span>Smoke detectors</span><b data-before="No sheet">Not shown on plans</b></li>
-              <li class="flag" data-spot><span>Contractor license</span><b data-before="Blank">Number missing</b></li>
-            </ul>
-            <p class="done">Application filled, 2 gaps to fix</p>
+            <p class="cap" id="permit-cap">Office remodel permit</p>
+            <table aria-labelledby="permit-cap">
+              <thead><tr><th scope="col">Count</th><th scope="col">On the form</th><th scope="col">On the plans</th></tr></thead>
+              <tbody>
+                <tr data-spot><th scope="row">Floors</th><td>1</td><td>1</td></tr>
+                <tr class="flag" data-spot><th scope="row">Rooms</th><td>6</td><td>8</td></tr>
+                <tr data-spot><th scope="row">Exits</th><td>2</td><td>2</td></tr>
+              </tbody>
+            </table>
+            <p class="done">Fix before filing: the form says 6 rooms, the plans show 8</p>
           </div>
           </div>
           </div>
@@ -176,27 +174,46 @@
             <dl>
               <div><dt>Tools</dt><dd>Fax, email, your office system</dd></div>
               <div><dt>Hands back</dt><dd>A new record and a drafted follow-up</dd></div>
-              <div><dt>Checks</dt><dd>Insurance, signatures, blank fields</dd></div>
+              <div><dt>Checks</dt><dd>Blank fields, missing signatures</dd></div>
               <div><dt>Your call</dt><dd>Who to take on</dd></div>
             </dl>
           </div>
           <div class="work">
           <div class="sample">
-            <p class="cap">Physical therapy referral</p>
+            <p class="cap">New patient form</p>
             <ul class="lines">
-              <li data-spot><span>Referring office</span><b>Entered</b></li>
-              <li data-spot><span>Reason for visit</span><b>Entered</b></li>
-              <li class="flag" data-spot><span>Insurance member ID</span><b data-before="Blank">Missing</b></li>
-              <li class="flag" data-spot><span>Patient signature</span><b data-before="Blank">Missing</b></li>
+              <li data-spot><span>Name</span><b>Jordan Sample</b></li>
+              <li data-spot><span>Date of birth</span><b>April 12, 1988</b></li>
+              <li data-spot><span>Has insurance</span><b>Yes</b></li>
+              <li class="flag" data-spot><span>Insurance ID</span><b data-before="Blank">Left blank</b></li>
             </ul>
-            <p class="done">Follow-up drafted for the referring office</p>
+            <p class="done">Email drafted: “Please send your insurance ID.”</p>
           </div>
           </div>
           </div>
         </li>
       </ul>
       <p class="soft note">Example hires. Names and numbers in the samples are made up.</p>
-      <p class="next any"><b>Don’t see your job?</b> If it repeats, an AI employee can probably do it. <a href="mailto:founder@calsteadstudios.com?subject=Free%20first%20build">Ask for a free first build</a></p>
+      <div class="custom">
+        <div>
+          <h3>These are only examples. Yours is custom.</h3>
+          <p>Tell us what slows your business down. We build an AI employee for that job, with your forms and your rules.</p>
+        </div>
+        <div class="ask">
+          <div class="pick" hidden>
+            <label for="bottleneck">What job slows you down?</label>
+            <input id="bottleneck" type="text" maxlength="80" autocomplete="off" placeholder="Type it in your own words">
+            <div class="chips" role="group" aria-label="Or pick one">
+              <button type="button">Retyping orders</button>
+              <button type="button">Chasing late payments</button>
+              <button type="button">Scheduling jobs</button>
+              <button type="button">Weekly reports</button>
+            </div>
+          </div>
+          <a class="button" id="ask" href="mailto:founder@calsteadstudios.com?subject=Free%20first%20build">Ask for a free first build</a>
+          <p class="fine">Opens an email to us. Nothing you type is saved on this page.</p>
+        </div>
+      </div>
     </div>
   </section>
 
