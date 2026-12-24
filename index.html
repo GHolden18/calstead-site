@@ -4,18 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Calstead Studios</title>
-<meta name="description" content="Hire an AI employee from Calstead Studios. It works around the clock, flags what’s missing, and we train it on your business before you pay. Based in Ames, Iowa.">
+<meta name="description" content="Hire an AI employee from Calstead Studios. It works around the clock, flags what’s missing, and it’s trained on your business. Based in Ames, Iowa.">
 <meta name="theme-color" content="#1A0B3D">
 <link rel="canonical" href="https://calsteadstudios.com/">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon-180.png">
 <meta property="og:title" content="Calstead Studios">
-<meta property="og:description" content="Hire an AI employee. It works around the clock, flags what’s missing, and we train it on your business before you pay.">
+<meta property="og:description" content="Hire an AI employee. It works around the clock, flags what’s missing, and it’s trained on your business.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://calsteadstudios.com/">
 <meta property="og:image" content="https://calsteadstudios.com/assets/card.png">
-<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/site.css?v=1223">
+<script src="/assets/home.js?v=1223" defer></script>
+<script src="/assets/desk.js?v=1223" defer></script>
+<script src="/assets/inside.js?v=1223" defer></script>
 </head>
 <body>
 
@@ -24,7 +27,7 @@
   <div class="wrap">
     <a class="logo" href="/" aria-label="Calstead Studios, home"><img src="/assets/calstead.svg" alt="Calstead Studios" width="218" height="72"></a>
     <nav aria-label="Sections">
-      <a href="#business">Business</a>
+      <a href="#candidates">Business</a>
       <a href="/apps/">Our work</a>
       <a href="#contact">Contact</a>
     </nav>
@@ -35,55 +38,272 @@
   <div class="open">
     <img class="waves" src="/assets/waves.svg" alt="" aria-hidden="true">
     <div class="wrap">
-      <h1>Hire an AI <span class="keep">employee<span class="light" aria-hidden="true"></span></span></h1>
-      <p class="say">Works around the clock. Flags what’s missing. Trained on your business before you pay.</p>
-      <p class="cta"><a class="button" href="#business">See how it works</a></p>
+      <h1>Hire an AI <span class="keep"><span class="role">employee</span><span class="light" aria-hidden="true"></span></span></h1>
+      <p class="say">Works around the clock. Flags what’s missing. Trained on your business.</p>
+      <p class="cta"><a class="button" href="#monday">See the difference</a></p>
     </div>
   </div>
 
-  <section id="business" class="deep">
+  <section id="monday" class="deep" hidden>
     <div class="wrap">
-      <h2>Your next hire</h2>
-      <p class="big lede">Tell us the job that eats your week. We train an AI employee to do it.</p>
-      <ol class="ladder">
-        <li><b>Free first build</b><span>It does the real job on your real work, before you pay anything.</span></li>
+      <div class="top">
+        <div>
+          <h2>Same desk. Same Monday.</h2>
+          <p class="big lede">Drag the line and meet the crew that clears it.</p>
+        </div>
+        <p class="total"><b>143</b> waiting on you</p>
+      </div>
+      <div class="desk">
+        <input class="cut" type="range" min="0" max="100" step="1" value="100" aria-label="Slide from the messy desk to the clear one">
+        <div class="stage"></div>
+        <div class="grip" aria-hidden="true"></div>
+        <span class="when" aria-hidden="true">Before</span>
+        <span class="when then" aria-hidden="true">After</span>
+        <div class="bubble" role="status" hidden></div>
+      </div>
+      <p class="under"><button class="button go" type="button">Put them to work</button><span class="soft">Tap a pile or a worker to see more. The numbers are made up.</span><button class="hold" type="button" aria-label="Pause the background motion"></button></p>
+    </div>
+  </section>
+
+  <section id="candidates" class="deep after">
+    <div class="wrap">
+      <h2>Meet the candidates</h2>
+      <p class="big lede">Five examples. Yours is built around your bottleneck. Open one and see if you can spot the problem first.</p>
+      <ul class="roster">
+        <li class="resume" id="quote-prepper">
+          <h3>Quote Prepper</h3>
+          <span class="letter" aria-hidden="true">H</span>
+          <div class="panel">
+          <div class="cv">
+            <p class="field">Manufacturing</p>
+            <p class="job">Reads the drawing and the request, and gets the quote ready for your estimator.</p>
+            <dl>
+              <div><dt>Tools</dt><dd>Email, PDF drawings, Excel</dd></div>
+              <div><dt>Hands back</dt><dd>Material list, shop steps and the questions email</dd></div>
+              <div><dt>Checks</dt><dd>Missing sizes, unclear notes</dd></div>
+              <div><dt>Your call</dt><dd>The price</dd></div>
+            </dl>
+          </div>
+          <div class="work">
+          <div class="sample">
+            <img class="scan" src="/assets/business/drawing.jpg" width="1700" height="1100" loading="lazy" alt="A sample shop drawing of a 40 gallon hydraulic tank">
+            <p class="cap">Quote request: 40 gallon tank</p>
+            <ul class="lines">
+              <li data-spot><span>Size</span><b>30 × 20 × 16 in</b></li>
+              <li data-spot><span>Steel</span><b>11 gauge</b></li>
+              <li data-spot><span>How many</span><b>100 a month</b></li>
+              <li class="flag" data-spot><span>Bolt holes in the feet</span><b data-before="To be decided">Size never given</b></li>
+            </ul>
+            <p class="done">Email to the customer drafted: “What size are the bolt holes?”</p>
+          </div>
+          </div>
+          </div>
+        </li>
+        <li class="resume" id="claims-clerk">
+          <h3>Claims Clerk</h3>
+          <span class="letter" aria-hidden="true">I</span>
+          <div class="panel">
+          <div class="cv">
+            <p class="field">Insurance and trucking</p>
+            <p class="job">Turns reports, photos and invoices into a filled claim form.</p>
+            <dl>
+              <div><dt>Tools</dt><dd>Email, photos, PDF forms</dd></div>
+              <div><dt>Hands back</dt><dd>A claim file ready to review</dd></div>
+              <div><dt>Checks</dt><dd>Photos, papers and amounts agree</dd></div>
+              <div><dt>Your call</dt><dd>The decision</dd></div>
+            </dl>
+          </div>
+          <div class="work">
+          <div class="sample">
+            <p class="cap">Freight damage claim</p>
+            <ul class="lines">
+              <li data-spot><span>Delivered</span><b>12 pallets</b></li>
+              <li data-spot><span>Claimed as damaged</span><b>4 pallets</b></li>
+              <li class="flag" data-spot><span>Damaged in the photos</span><b data-before="2 pallets">Only 2 pallets</b></li>
+              <li data-spot><span>Amount claimed</span><b>$1,840</b></li>
+            </ul>
+            <p class="done">Email drafted: “Please send photos of the other 2 pallets.”</p>
+          </div>
+          </div>
+          </div>
+        </li>
+        <li class="resume" id="invoice-matcher">
+          <h3>Invoice Matcher</h3>
+          <span class="letter" aria-hidden="true">R</span>
+          <div class="panel">
+          <div class="cv">
+            <p class="field">Accounting</p>
+            <p class="job">Compares every bill with what you ordered and what arrived.</p>
+            <dl>
+              <div><dt>Tools</dt><dd>Email, PDF, your accounting system</dd></div>
+              <div><dt>Hands back</dt><dd>Matched invoices and a short list of problems</dd></div>
+              <div><dt>Checks</dt><dd>You only pay for what arrived</dd></div>
+              <div><dt>Your call</dt><dd>The payment</dd></div>
+            </dl>
+          </div>
+          <div class="work">
+          <div class="sample">
+            <p class="cap" id="match-cap">Parts order</p>
+            <table aria-labelledby="match-cap">
+              <thead><tr><th scope="col">Item</th><th scope="col">Ordered</th><th scope="col">Arrived</th><th scope="col">Billed</th></tr></thead>
+              <tbody>
+                <tr class="flag" data-spot><th scope="row">Bearings</th><td>120</td><td>100</td><td>120</td></tr>
+                <tr data-spot><th scope="row">Belts</th><td>40</td><td>40</td><td>40</td></tr>
+                <tr data-spot><th scope="row">Filters</th><td>24</td><td>24</td><td>24</td></tr>
+              </tbody>
+            </table>
+            <p class="done">On hold: billed for 20 bearings that never arrived</p>
+          </div>
+          </div>
+          </div>
+        </li>
+        <li class="resume" id="permit-packet-builder">
+          <h3>Permit Packet Builder</h3>
+          <span class="letter" aria-hidden="true">E</span>
+          <div class="panel">
+          <div class="cv">
+            <p class="field">Construction</p>
+            <p class="job">Fills in the permit application from your plans.</p>
+            <dl>
+              <div><dt>Tools</dt><dd>PDF plans, city forms and checklists</dd></div>
+              <div><dt>Hands back</dt><dd>A filled application and a list of gaps</dd></div>
+              <div><dt>Checks</dt><dd>The form matches the plans</dd></div>
+              <div><dt>Your call</dt><dd>The sign-off</dd></div>
+            </dl>
+          </div>
+          <div class="work">
+          <div class="sample">
+            <p class="cap" id="permit-cap">Office remodel permit</p>
+            <table aria-labelledby="permit-cap">
+              <thead><tr><th scope="col">Count</th><th scope="col">On the form</th><th scope="col">On the plans</th></tr></thead>
+              <tbody>
+                <tr data-spot><th scope="row">Floors</th><td>1</td><td>1</td></tr>
+                <tr class="flag" data-spot><th scope="row">Rooms</th><td>6</td><td>8</td></tr>
+                <tr data-spot><th scope="row">Exits</th><td>2</td><td>2</td></tr>
+              </tbody>
+            </table>
+            <p class="done">Fix before filing: the form says 6 rooms, the plans show 8</p>
+          </div>
+          </div>
+          </div>
+        </li>
+        <li class="resume" id="intake-coordinator">
+          <h3>Intake Coordinator</h3>
+          <span class="letter" aria-hidden="true">D</span>
+          <div class="panel">
+          <div class="cv">
+            <p class="field">Healthcare and law offices</p>
+            <p class="job">Moves referral faxes and new client forms into your system.</p>
+            <dl>
+              <div><dt>Tools</dt><dd>Fax, email, your office system</dd></div>
+              <div><dt>Hands back</dt><dd>A new record and a drafted follow-up</dd></div>
+              <div><dt>Checks</dt><dd>Blank fields, missing signatures</dd></div>
+              <div><dt>Your call</dt><dd>Who to take on</dd></div>
+            </dl>
+          </div>
+          <div class="work">
+          <div class="sample">
+            <p class="cap">New patient form</p>
+            <ul class="lines">
+              <li data-spot><span>Name</span><b>Jordan Sample</b></li>
+              <li data-spot><span>Date of birth</span><b>April 12, 1988</b></li>
+              <li data-spot><span>Has insurance</span><b>Yes</b></li>
+              <li class="flag" data-spot><span>Insurance ID</span><b data-before="Blank">Left blank</b></li>
+            </ul>
+            <p class="done">Email drafted: “Please send your insurance ID.”</p>
+          </div>
+          </div>
+          </div>
+        </li>
+      </ul>
+      <p class="soft note">Example hires. Names and numbers in the samples are made up.</p>
+      <div class="custom">
+        <div>
+          <h3>These are only examples. Yours is custom.</h3>
+          <p>Tell us what slows your business down. We build an AI employee for that job, with your forms and your rules.</p>
+        </div>
+        <div class="ask">
+          <div class="pick" hidden>
+            <label for="bottleneck">What job slows you down?</label>
+            <input id="bottleneck" type="text" maxlength="80" autocomplete="off" placeholder="Type it in your own words">
+            <div class="chips" role="group" aria-label="Or pick one">
+              <button type="button">Retyping orders</button>
+              <button type="button">Chasing late payments</button>
+              <button type="button">Scheduling jobs</button>
+              <button type="button">Weekly reports</button>
+            </div>
+          </div>
+          <a class="button" id="ask" href="mailto:founder@calsteadstudios.com?subject=A%20job%20for%20an%20AI%20employee">Tell us about it</a>
+          <p class="fine">Opens an email to us. Nothing you type is saved on this page.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="inside" class="deep after">
+    <div class="wrap">
+      <h2>What’s inside one quote</h2>
+      <p class="big lede">One drawing comes in. This is what your estimator gets back.</p>
+      <div class="pages" tabindex="0" role="group" aria-label="The pages of one quote">
+        <div class="spread">
+          <article class="leaf" style="--i:0">
+            <h3>The drawing</h3>
+            <div class="tank" role="img" aria-label="A sample shop drawing of a tank with five ports"></div>
+            <p>Every size read</p>
+          </article>
+          <article class="leaf" style="--i:1">
+            <h3>Material list</h3>
+            <dl>
+              <div><dt>Shell</dt><dd>11 gauge</dd></div>
+              <div><dt>Top plate</dt><dd>3/16 in</dd></div>
+              <div><dt>Baffle</dt><dd>12 gauge</dd></div>
+              <div><dt>Ports</dt><dd>5</dd></div>
+            </dl>
+            <p>Counted from the drawing</p>
+          </article>
+          <article class="leaf" style="--i:2">
+            <h3>Shop steps</h3>
+            <ol><li>Cut</li><li>Bend</li><li>Weld</li><li>Leak test</li><li>Paint</li></ol>
+          </article>
+          <article class="leaf ask" style="--i:3">
+            <h3>One question</h3>
+            <span class="mark" aria-hidden="true">?</span>
+            <p class="q">What size are the bolt holes in the feet?</p>
+            <p>Email to the customer drafted</p>
+          </article>
+          <article class="leaf cover" style="--i:4">
+            <h3>Ready to price</h3>
+            <span class="face" data-worker="0"></span>
+            <p class="q">40 gallon tank<br>100 a month</p>
+            <p class="price"><span>Your price</span><b>$</b></p>
+          </article>
+        </div>
+      </div>
+      <div class="pull" hidden>
+        <button class="button" type="button">Put it back together</button>
+        <input type="range" min="0" max="100" value="100" aria-label="Pull the pages apart">
+      </div>
+      <p class="soft note">A sample quote for a made-up customer.</p>
+    </div>
+  </section>
+
+  <section id="business">
+    <div class="wrap">
+      <h2>How hiring works</h2>
+      <p class="big lede">From your bottleneck to a working AI employee.</p>
+      <ol class="ladder last">
+        <li><b>Show us the job</b><span>Walk us through the work that slows you down and how you do it today.</span></li>
         <li><b>Trained on you</b><span>Your forms, your rules, the tools your team already uses.</span></li>
         <li><b>Managed for you</b><span>We check its work and keep it sharp as your business changes.</span></li>
       </ol>
     </div>
-    <div class="wrap app example">
-      <div class="words">
-        <span class="status">Example hire</span>
-        <h3 class="name">The quote prepper</h3>
-        <p>For a metal shop. Hand it a customer’s drawing and it gets the quote ready.</p>
-        <ul class="facts">
-          <li><b>Materials</b> and sizes</li>
-          <li><b>Every shop step</b>, cut to paint</li>
-          <li><b>Missing details</b> flagged</li>
-          <li><b>The questions email</b>, already written</li>
-        </ul>
-      </div>
-      <div class="shot">
-        <figure class="sheet">
-          <img src="/assets/business/drawing.jpg" width="1700" height="1100" loading="lazy" alt="A sample shop drawing of a 40 gallon hydraulic tank, with a port schedule and notes">
-          <figcaption class="found">
-            <b>8 questions ready</b>
-            <span>Foot holes not dimensioned</span>
-            <span>Port locations missing</span>
-          </figcaption>
-        </figure>
-      </div>
-    </div>
-    <div class="wrap">
-      <p class="next any"><b>Any industry.</b> Shops, offices, hotels, clubs. If a job repeats, an AI employee can probably do it. <a href="mailto:founder@calsteadstudios.com?subject=Free%20first%20build">Ask for a free first build</a></p>
-    </div>
   </section>
 
-  <section id="about">
+  <section id="about" class="after">
     <div class="wrap two">
       <h2>About the studio</h2>
       <div class="body">
-        <p>Calstead Studios LLC was founded in 2026 by Gabe Holden in Ames, Iowa. We train and manage AI employees for businesses, from the free first build to the hire your team counts on every day.</p>
+        <p>Calstead Studios LLC was founded in 2026 by Gabe Holden in Ames, Iowa. We train and manage AI employees for businesses.</p>
         <p class="soft">Looking for InternSignal, Setdown, Fatside or Knavery? <a href="/apps/">See our work</a></p>
       </div>
     </div>
