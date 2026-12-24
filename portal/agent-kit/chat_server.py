@@ -52,11 +52,27 @@ import chat_convos   # noqa: E402
 
 HOME = agent_store.DIR
 SECRET_FILE = os.path.join(HOME, "secret")
-SESSION_HOURS = 12
+SESSION_HOURS = 1    # the portal quietly asks for a new one, so someone taken off the team is out within the hour
 MAX_TEXT = 4000
 RATE = (30, 600)   # at most 30 messages per 10 minutes per person
+READS = (40, 3600)      # files sent to the AI by an app page (drawings, bids, vendor emails), per person
+READ_PATHS = ("/x/read", "/x/updates")
+UPLOADS = (60, 600)     # files added to a chat, per person
+SIGN_INS = (120, 600)   # sign-in tickets checked, for everyone together
 lock = threading.Lock()
 recent = {}
+
+
+def too_many(what, who, rule):
+    """True when this person already did this as often as the rule (times, seconds) allows. Counts this one if not."""
+    now = time.time()
+    with lock:
+        times = [t for t in recent.get((what, who), []) if t > now - rule[1]]
+        if len(times) < rule[0]:
+            times.append(now)
+            recent[(what, who)] = times
+            return False
+        return True
 
 
 def env(name, default=None):
@@ -274,6 +290,8 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, json.JSONDecodeError):
             return self.send(400, {"error": "bad request"})
         if self.path == "/session":
+            if too_many("session", "", SIGN_INS):
+                return self.send(429, {"error": "Too many sign-ins just now. Try again in a few minutes."})
             try:
                 who = portal("redeem_chat_ticket", {"p_key": env("PORTAL_AGENT_KEY"), "p_ticket": str(data.get("ticket", ""))})
             except urllib.error.HTTPError:
@@ -286,6 +304,8 @@ class Handler(BaseHTTPRequestHandler):
         if not p:
             return self.send(401, {"error": "sign in again"})
         if self.path.startswith("/x/"):
+            if self.path.partition("?")[0] in READ_PATHS and too_many("read", p["e"], READS):
+                return self.send(429, {"error": "That's a lot of files in an hour. Wait a bit, then send the rest."})
             return self.plugin_page("POST", data, p)
         m = re.fullmatch(r"/convos/([0-9a-f]{12}|main)/message", self.path)
         if m or self.path == "/message":
@@ -300,12 +320,8 @@ class Handler(BaseHTTPRequestHandler):
             files = [chat_convos.public_meta(f) for f in files if f]
             if (not text and not files) or len(text) > MAX_TEXT:
                 return self.send(400, {"error": f"Write 1 to {MAX_TEXT} characters."})
-            now = time.time()
-            with lock:
-                times = [t for t in recent.get(p["e"], []) if t > now - RATE[1]]
-                if len(times) >= RATE[0]:
-                    return self.send(429, {"error": "That's a lot of messages. Wait a few minutes."})
-                recent[p["e"]] = times + [now]
+            if too_many("message", p["e"], RATE):
+                return self.send(429, {"error": "That's a lot of messages. Wait a few minutes."})
             chat_convos.add_message(c["id"], "person", p["e"], text, files)
             events = chat_convos.run_turn(p, c["id"], context_tail())
             if m:
@@ -328,6 +344,8 @@ class Handler(BaseHTTPRequestHandler):
                 chat_convos.update_convo(m.group(1), title=str(data.get("title", "")).strip()[:80])
             return self.send(200, {"ok": True})
         if self.path == "/files":
+            if too_many("upload", p["e"], UPLOADS):
+                return self.send(429, {"error": "That's a lot of files. Wait a few minutes."})
             try:
                 meta = chat_convos.save_upload(data.get("name"), data.get("type"), str(data.get("data", "")), p["e"])
             except (ValueError, TypeError) as err:
