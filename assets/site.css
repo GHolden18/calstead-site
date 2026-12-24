@@ -301,7 +301,7 @@ main:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) { .live .resume, .live .on .panel, .play button { transition: none; } }
 
 /* One desk, before and after (assets/desk.js draws it). */
-#monday { overflow-x: clip; }
+#monday { overflow-x: clip; padding-bottom: clamp(44px, 5vw, 64px); }
 #monday .top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px 40px; }
 #monday .total { font-weight: 700; font-size: 1.25rem; line-height: 1.1; }
 #monday .total b { display: block; font-size: clamp(3.5rem, 8vw, 5.5rem); line-height: 0.95; letter-spacing: -0.05em; color: #FFB27A; }
