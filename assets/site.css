@@ -156,7 +156,6 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .ladder b { display: block; font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: -0.03em; line-height: 1.1; }
 .ladder b::before { content: counter(rung) "  "; color: var(--glow); }
 .ladder span { display: block; margin-top: 10px; color: #DCCDFB; }
-.example { grid-template-columns: minmax(0, 1fr) minmax(0, 520px); }
 .sheet { position: relative; margin: 0 0 48px; }
 .sheet img { background: #fff; border-radius: 14px; border: 6px solid #2A1A5E; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.45); width: 100%; height: auto; }
 .found { position: absolute; right: -12px; bottom: -48px; background: var(--lavender); color: var(--dusk); border-radius: 18px; padding: 16px 20px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4); display: grid; gap: 4px; font-size: 0.9375rem; }
@@ -166,8 +165,6 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .any a { font-weight: 700; white-space: nowrap; }
 @media (max-width: 760px) {
   .ladder { grid-template-columns: minmax(0, 1fr); }
-  .example { grid-template-columns: minmax(0, 1fr); }
-  .example .shot { max-width: none; }
   .found { right: 8px; }
 }
 .intro { margin: -12px 0 clamp(48px, 7vw, 88px); }
@@ -183,3 +180,40 @@ main:focus { outline: none; }
 /* Text enlarged to 400% (a 320px-wide page) must not scroll sideways. */
 .button { max-width: 100%; overflow-wrap: anywhere; }
 @media (max-width: 360px) { .button { padding-left: 16px; padding-right: 16px; font-size: 1rem; } }
+
+/* The candidates: each AI employee as a résumé on paper, with a sample of its work (Dec 23). */
+.roster { list-style: none; padding: 0; margin: clamp(40px, 6vw, 64px) 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.resume { background: var(--lavender); color: var(--dusk); border-radius: 20px; padding: clamp(24px, 3.4vw, 40px); display: flex; flex-direction: column; gap: 28px; }
+.resume .field { font-weight: 500; color: #5B21A6; }
+.resume h3 { font-size: clamp(1.75rem, 3.2vw, 2.5rem); letter-spacing: -0.03em; line-height: 1.05; margin-top: 4px; }
+.resume .job { margin-top: 14px; font-size: 1.125rem; font-weight: 500; line-height: 1.45; }
+.resume dl { margin: 22px 0 0; }
+.resume dl div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid rgba(26, 11, 61, 0.16); line-height: 1.4; }
+.resume dt { font-weight: 700; }
+.resume dd { margin: 0; }
+.lead.resume { grid-column: 1 / -1; padding-top: clamp(24px, 3.4vw, 40px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(28px, 4vw, 56px); align-items: center; }
+.resume .sheet img { border-width: 1px; border-color: rgba(26, 11, 61, 0.2); box-shadow: none; }
+.resume .found { right: 16px; background: var(--dusk); color: var(--lavender); }
+.resume .found span::before { color: #FFB27A; }
+.sample { margin-top: auto; background: #fff; border-radius: 12px; padding: 18px 20px; font-size: 0.9375rem; line-height: 1.35; }
+.sample .cap { font-weight: 700; font-size: 1.0625rem; margin-bottom: 8px; }
+.lines { list-style: none; margin: 0; padding: 0; }
+.lines li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid #E4DAF5; }
+.lines b { font-weight: 500; text-align: right; }
+.sample table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sample th, .sample td { padding: 8px 0 8px 8px; text-align: right; font-weight: 500; border-top: 1px solid #E4DAF5; }
+.sample th:first-child { text-align: left; padding-left: 0; font-weight: 400; }
+.sample thead th { border-top: 0; font-weight: 700; }
+.sample .flag b, .sample .flag td { color: #B4380A; font-weight: 700; }
+.sample .flag .na { color: inherit; font-weight: 500; }
+.lines .flag b::before { content: "! "; }
+.sample .done { margin-top: 8px; padding-top: 12px; border-top: 2px solid var(--dusk); font-weight: 700; }
+.note { margin-top: 20px; font-size: 0.9375rem; }
+.ladder.last { margin-bottom: 0; }
+.after { padding-top: 0; }
+@media (max-width: 760px) {
+  .roster, .lead.resume { grid-template-columns: minmax(0, 1fr); }
+  .resume dl div { grid-template-columns: 6.75rem minmax(0, 1fr); }
+  .resume .sheet { margin-bottom: 0; }
+  .resume .found { position: static; margin-top: 12px; box-shadow: none; }
+}
