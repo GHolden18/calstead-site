@@ -17,6 +17,7 @@ catches, and catch labels from each agent's fixed list). The database rejects an
 | `vendor/supabase.js` | supabase-js 2.120.0, served from here so the portal has no outside script dependency |
 | `supabase/migrations/` | Tables, privacy rules (row-level security) and the `report_counts` endpoint |
 | `supabase/functions/` | `stripe-webhook` (Stripe to portal invoices) and `billing-portal` (opens Stripe's page to change how a client pays) |
+| `planner/` | The production planner's page. Its agent is `agent-kit/planner.py` (tests: `agent-kit/test_planner.py`); made-up vendor emails are in `demo/planner/` |
 | `agent-kit/report_counts.py` | Drop-in script an agent runs to send its daily counts |
 
 Demo mode: `/portal/?demo` and `/portal/admin/?demo` always use made-up data. With `config.js`

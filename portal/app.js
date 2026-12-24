@@ -171,7 +171,7 @@
   }
 
   // Agents with their own page: settings.app -> folder and button label.
-  const PAGES = { reader: ["reader", "Open drawing reader"], steel: ["steel", "Open bid reader"] };
+  const PAGES = { reader: ["reader", "Open drawing reader"], steel: ["steel", "Open bid reader"], planner: ["planner", "Open planner"] };
   const TABS = [["needs", "Needs you"], ["overview", "Overview"], ["chat", "Chat"], ["did", "What it did"], ["knows", "What it knows"], ["settings", "Settings"]];
   function agentView(a, tab) {
     const m = thisMonth(), x = tot(m, a.id);
