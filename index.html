@@ -17,6 +17,8 @@
 <meta property="og:image" content="https://calsteadstudios.com/assets/card.png">
 <link rel="stylesheet" href="/assets/site.css">
 <script src="/assets/home.js" defer></script>
+<script src="/assets/desk.js" defer></script>
+<script src="/assets/inside.js" defer></script>
 </head>
 <body>
 
@@ -38,11 +40,32 @@
     <div class="wrap">
       <h1>Hire an AI <span class="keep"><span class="role">employee</span><span class="light" aria-hidden="true"></span></span></h1>
       <p class="say">Works around the clock. Flags what’s missing. Trained on your business before you pay.</p>
-      <p class="cta"><a class="button" href="#candidates">Meet the candidates</a></p>
+      <p class="cta"><a class="button" href="#monday">See the difference</a></p>
     </div>
   </div>
 
-  <section id="candidates" class="deep">
+  <section id="monday" class="deep" hidden>
+    <div class="wrap">
+      <div class="top">
+        <div>
+          <h2>Same desk. Same Monday.</h2>
+          <p class="big lede">Drag the line and meet the crew that clears it.</p>
+        </div>
+        <p class="total"><b>143</b> waiting on you</p>
+      </div>
+      <div class="desk">
+        <input class="cut" type="range" min="0" max="100" step="1" value="100" aria-label="Slide from the messy desk to the clear one">
+        <div class="stage"></div>
+        <div class="grip" aria-hidden="true"></div>
+        <span class="when" aria-hidden="true">Before</span>
+        <span class="when then" aria-hidden="true">After</span>
+        <div class="bubble" role="status" hidden></div>
+      </div>
+      <p class="under"><button class="button go" type="button">Put them to work</button><span class="soft">Tap a pile or a worker to see more. The numbers are made up.</span><button class="hold" type="button" aria-label="Pause the background motion"></button></p>
+    </div>
+  </section>
+
+  <section id="candidates" class="deep after">
     <div class="wrap">
       <h2>Meet the candidates</h2>
       <p class="big lede">Five examples. Yours is built around your bottleneck. Open one and see if you can spot the problem first.</p>
@@ -214,6 +237,53 @@
           <p class="fine">Opens an email to us. Nothing you type is saved on this page.</p>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section id="inside" class="deep after">
+    <div class="wrap">
+      <h2>What’s inside one quote</h2>
+      <p class="big lede">One drawing comes in. This is what your estimator gets back.</p>
+      <div class="pages" tabindex="0" role="group" aria-label="The pages of one quote">
+        <div class="spread">
+          <article class="leaf" style="--i:0">
+            <h3>The drawing</h3>
+            <div class="tank" role="img" aria-label="A sample shop drawing of a tank with five ports"></div>
+            <p>Every size and note, read</p>
+          </article>
+          <article class="leaf" style="--i:1">
+            <h3>Material list</h3>
+            <dl>
+              <div><dt>Shell</dt><dd>11 gauge</dd></div>
+              <div><dt>Top plate</dt><dd>3/16 in</dd></div>
+              <div><dt>Baffle</dt><dd>12 gauge</dd></div>
+              <div><dt>Ports</dt><dd>5</dd></div>
+            </dl>
+            <p>Counted from the drawing</p>
+          </article>
+          <article class="leaf" style="--i:2">
+            <h3>Shop steps</h3>
+            <ol><li>Cut</li><li>Bend</li><li>Weld</li><li>Leak test</li><li>Paint</li></ol>
+          </article>
+          <article class="leaf ask" style="--i:3">
+            <h3>One question</h3>
+            <span class="mark" aria-hidden="true">?</span>
+            <p class="q">What size are the bolt holes in the feet?</p>
+            <p>Email to the customer drafted</p>
+          </article>
+          <article class="leaf cover" style="--i:4">
+            <h3>Ready to price</h3>
+            <span class="face" data-worker="0"></span>
+            <p class="q">40 gallon tank<br>100 a month</p>
+            <p class="price"><span>Your price</span><b>$</b></p>
+          </article>
+        </div>
+      </div>
+      <div class="pull" hidden>
+        <button class="button" type="button">Put it back together</button>
+        <input type="range" min="0" max="100" value="100" aria-label="Pull the pages apart">
+      </div>
+      <p class="soft note">A sample quote for a made-up customer.</p>
     </div>
   </section>
 
