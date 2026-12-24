@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>What slow quoting costs a fabrication shop: free calculator | Calstead Studios</title>
+<meta name="description" content="Free calculator for sheet metal and fabrication shops. See what quoting costs you a year and what the jobs you never quote are worth. No sign-up.">
+<meta name="theme-color" content="#1A0B3D">
+<link rel="canonical" href="https://calsteadstudios.com/quoting/metal-fabrication/">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon-180.png">
+<meta property="og:title" content="What is quoting costing your shop?">
+<meta property="og:description" content="A free calculator for fabrication shops, plus a sample drawing check. No sign-up.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://calsteadstudios.com/quoting/metal-fabrication/">
+<meta property="og:image" content="https://calsteadstudios.com/assets/card.png">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/quoting/quoting.css">
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to the main content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="Calstead Studios, home"><img src="/assets/calstead.svg" alt="Calstead Studios" width="218" height="72"></a>
+    <nav aria-label="Sections">
+      <a href="/#business">Business</a>
+      <a href="/apps/">Our work</a>
+      <a href="/#contact">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="costs">
+    <div class="wrap">
+      <h1>What is quoting costing your shop?</h1>
+      <p class="say">For sheet metal and fabrication shops. Change the numbers to match yours. They stay in your browser.</p>
+      <form class="calc">
+        <div>
+          <fieldset>
+            <legend>The quotes you send</legend>
+            <div class="ask"><label for="quotes">Quotes a week</label><div class="unit"><input id="quotes" name="quotes" type="number" inputmode="decimal" min="0" max="1000" step="any" value="12"></div></div>
+            <div class="ask"><label for="hours">Hours on each one <small>Reading, pricing and chasing answers</small></label><div class="unit"><input id="hours" name="hours" type="number" inputmode="decimal" min="0" max="200" step="any" value="1.5"></div></div>
+            <div class="ask"><label for="rate">Hourly cost of whoever quotes <small>Pay plus taxes and benefits</small></label><div class="unit"><span aria-hidden="true">$</span><input id="rate" name="rate" type="number" inputmode="decimal" min="0" max="1000" step="any" value="45"></div></div>
+          </fieldset>
+          <fieldset>
+            <legend>The ones you never get to</legend>
+            <div class="ask"><label for="skipped">Requests skipped a month <small>Turned down, or too late to matter</small></label><div class="unit"><input id="skipped" name="skipped" type="number" inputmode="decimal" min="0" max="1000" step="any" value="4"></div></div>
+            <div class="ask"><label for="win">Quotes you usually win</label><div class="unit"><input id="win" name="win" type="number" inputmode="decimal" min="0" max="100" step="any" value="25"><span aria-hidden="true">%</span></div></div>
+            <div class="ask"><label for="job">Average job</label><div class="unit"><span aria-hidden="true">$</span><input id="job" name="job" type="number" inputmode="decimal" min="0" max="10000000" step="any" value="3000"></div></div>
+          </fieldset>
+        </div>
+        <div class="answer">
+          <dl aria-live="polite">
+            <dt>Time spent quoting</dt>
+            <dd><b id="cost">$40,500</b><span id="hours-out">900 hours a year, or 23 full work weeks</span></dd>
+            <dt>Sales you never quoted</dt>
+            <dd><b id="missed">$36,000</b><span>a year, if you won them at your usual rate</span></dd>
+          </dl>
+          <button type="button" class="plain" id="share">Copy a link to these numbers</button>
+        </div>
+      </form>
+      <p class="math">The starting numbers are examples, not averages. Time is quotes × hours × hourly cost × 50 weeks. Sales is skipped requests × 12 × win rate × average job. It is sales, not profit, so we don’t add the two together.</p>
+    </div>
+  </section>
+
+  <section class="deep" id="sample">
+    <div class="wrap">
+      <h2>Where the time goes</h2>
+      <p class="lede">This drawing looks finished. Four things on it would hold up a quote.</p>
+      <p class="cta"><button type="button" class="look" id="look" hidden>Check the drawing</button></p>
+      <div class="check">
+        <figure class="paper">
+          <img src="/quoting/sample-cover.jpg" width="1700" height="1100" loading="lazy" alt="Sample drawing of a bent aluminum enclosure cover with six studs and eighteen louvers">
+          <span class="pin" style="--n:0;left:69.8%;top:50%" aria-hidden="true">1</span>
+          <span class="pin" style="--n:1;left:29.5%;top:26.6%" aria-hidden="true">2</span>
+          <span class="pin" style="--n:2;left:14.1%;top:16.8%" aria-hidden="true">3</span>
+          <span class="pin" style="--n:3;left:5.4%;top:39.5%" aria-hidden="true">4</span>
+          <figcaption>A made-up part for a made-up customer. This check is scripted to show the idea.</figcaption>
+        </figure>
+        <div class="after">
+          <p id="told" tabindex="-1" class="soft" style="margin-bottom:20px">Four things to ask about before quoting.</p>
+          <ol class="finds">
+            <li><i aria-hidden="true">1</i><b>Bend radius is left open</b><span>The view says “see note.” The note says “confirm.”</span></li>
+            <li><i aria-hidden="true">2</i><b>Louvers have no height</b><span>Length and width are there. How far they stick up isn’t.</span></li>
+            <li><i aria-hidden="true">3</i><b>Stud holes aren’t located</b><span>Six studs, a ±.005 hole tolerance and no positions.</span></li>
+            <li><i aria-hidden="true">4</i><b>The flat size skips the bends</b><span>11.00 is just 8.00 + 1.50 + 1.50, with nothing taken off for bending.</span></li>
+          </ol>
+        </div>
+      </div>
+      <div class="letter" id="letter">
+        <h3>The questions email, already written</h3>
+        <div id="words">
+          <p>Hi, thanks for sending NC-21407 rev B. Four quick questions before we quote it:</p>
+          <ol>
+            <li>What inside bend radius do you need, or is our shop standard OK?</li>
+            <li>How high should the louvers be formed?</li>
+            <li>Can you send the locations for the six S-832-1 studs?</li>
+            <li>The 11.00 flat size is marked reference. OK if we work out our own flat from the 8.00 and 1.50 formed sizes?</li>
+          </ol>
+          <p>Everything else is clear. We’ll send the quote once we hear back.</p>
+        </div>
+        <button type="button" class="plain" id="copy">Copy the email</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="yours">
+    <div class="wrap two">
+      <div>
+        <h2>Try it on one of yours</h2>
+        <p style="margin-top:28px"><a class="button" id="ask" href="mailto:founder@calsteadstudios.com?subject=Free%20drawing%20check">Email a past drawing</a></p>
+      </div>
+      <div class="body faq">
+        <h3>What do I get back?</h3>
+        <p>Material, sizes, shop steps, what’s missing and a questions email you can send. It’s free, and a person looks it over first.</p>
+        <h3>Does it set my price?</h3>
+        <p>No. It gets the drawing ready to price. You decide the number.</p>
+        <h3>What shouldn’t I send?</h3>
+        <p>Anything export controlled (ITAR, for example), or anything your customer agreement says you can’t share. A job you’ve already quoted works best, because you can compare it with your own read.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Calstead Studios LLC</span>
+    <nav aria-label="Footer">
+      <a href="/">Home</a>
+      <a href="/apps/">Our work</a>
+      <a href="mailto:founder@calsteadstudios.com">Contact</a>
+    </nav>
+  </div>
+  <img class="waves" src="/assets/waves-quiet.svg" alt="" aria-hidden="true">
+</footer>
+
+<script src="/quoting/calc.js" defer></script>
+</body>
+</html>
