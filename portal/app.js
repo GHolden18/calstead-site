@@ -897,7 +897,7 @@
     const notes = data.notes.filter((n) => D.monthOf(n.day) === month).sort((p, q) => (p.day > q.day ? 1 : -1));
     const name = (id) => (data.agents.find((a) => a.id === id) || {}).name || "";
     $("v-report").innerHTML = `<div class="crumb noprint"><a href="#reports">Reports</a><i class="slash">/</i><b>${P.monthName(month)}</b><span class="sp"><button class="ghost" type="button" onclick="window.print()">Save as PDF</button></span></div>
-      <div class="head rep"><div><p class="note">${esc(data.client.name)} · Calstead Studios</p><h1>${P.monthName(month)} report</h1><p>${esc(r.headline)}</p></div></div>
+      <div class="head rep"><div><h1>${P.monthName(month)} report for ${esc(data.client.name)}</h1><p>${esc(r.headline)}</p></div></div>
       <div class="kpis">
         ${kpi(P.fmt(t.hours), "hours saved", "")}${kpi(P.fmt(t.caught), "flagged for you", "")}
         ${kpi("$" + P.fmt(t.value), "est. labor value", "")}${kpi(P.fmt(t.done), "tasks done", "")}
