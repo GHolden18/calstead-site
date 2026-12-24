@@ -22,6 +22,9 @@ catches, and catch labels from each agent's fixed list). The database rejects an
 | `planner/` | The production planner's page. Its agent is `agent-kit/planner.py` (tests: `agent-kit/test_planner.py`); made-up vendor emails are in `demo/planner/` |
 | `agent-kit/report_counts.py` | Drop-in script an agent runs to send its daily counts |
 
+`guard.js` runs first on every portal page: it moves http visitors to https and hides the page inside another site's frame. Each page
+also has a Content-Security-Policy, so only scripts from this site run.
+
 Demo mode: `/portal/?demo` (a client) and `/portal/?demo=admin` (Calstead's admin view) always use made-up data. With `config.js`
 empty, the portal is in demo mode everywhere.
 
@@ -38,6 +41,8 @@ empty, the portal is in demo mode everywhere.
    - Edit the **Magic link or OTP** and **Confirm sign up** emails (both are used: returning people get the first, new people the second).
      Show the code as `{{ .Token }}`, and link the button to `https://calsteadstudios.com/portal/#signin={{ .TokenHash }}`.
      Don't use `{{ .ConfirmationURL }}`: mail scanners open it, which uses up the link and the code together.
+   - Hooks: **Before User Created**, type Postgres, function `public.only_invited` (from `0007_sign_in_safety.sql`).
+     Then only people on a client's team, or a Calstead admin, can get a login.
 4. Put the project URL and publishable key in `config.js`.
 5. Sign in at `/portal/` with founder@calsteadstudios.com, open the Calstead admin view and add the client, its people
    and its AI employees. "Make key" gives the three lines for the agent's environment file.
