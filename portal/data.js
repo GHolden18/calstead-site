@@ -190,6 +190,9 @@
         ok(await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectTo || location.origin + location.pathname } }));
         return { instant: false };
       },
+      // The code typed in from the email, or the one-time key in the email's button.
+      async useCode(email, token) { ok(await sb.auth.verifyOtp({ email, token, type: "email" })); },
+      async useLink(token_hash) { ok(await sb.auth.verifyOtp({ token_hash, type: "email" })); },
       async signOut() { await sb.auth.signOut(); },
       async isAdmin() { return !!ok(await sb.rpc("am_admin")); },
       async clients() { return ok(await sb.from("clients").select("*").order("name")); },
