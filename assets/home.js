@@ -189,7 +189,7 @@
   const write = () => {
     const what = job.value.trim();
     for (const chip of chips) chip.setAttribute("aria-pressed", chip.textContent === what);
-    ask.href = "mailto:founder@calsteadstudios.com?subject=" + encodeURIComponent(what ? "Free first build: " + what : "Free first build")
+    ask.href = "mailto:founder@calsteadstudios.com?subject=" + encodeURIComponent(what ? "A job for an AI employee: " + what : "A job for an AI employee")
       + (what ? "&body=" + encodeURIComponent(`Hi Calstead,\n\nThe job that slows us down: ${what}\n\nHow we do it today:\n`) : "");
   };
   document.querySelector(".pick").hidden = false;
