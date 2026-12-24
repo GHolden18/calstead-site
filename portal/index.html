@@ -46,17 +46,18 @@
     <a href="#reports" data-v="reports" title="Reports"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l5 5v13H6zM14 3v6h6M9 13h8M9 17h6"/></svg><span class="lbl">Reports</span></a>
     <a href="#billing" data-v="billing" title="Billing"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 10h18M7 15h4"/></svg><span class="lbl">Billing</span></a>
     <a href="#account" data-v="account" title="Account"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span class="lbl">Account</span></a>
-    <a href="/portal/admin/" id="adminlink" title="Admin" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><span class="lbl">Admin</span></a>
+    <span class="admnav" id="admnav" hidden></span>
     <details class="acct" id="acct">
       <summary aria-label="Account menu"><span class="acctco" id="acctco" hidden></span><span class="av" id="whoinit" aria-hidden="true"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
       <div class="acctmenu">
         <div class="accthead"><b id="whoname"></b><span id="whoemail"></span><span id="whoclient"></span></div>
-        <div class="switch" id="switchwrap" hidden><label for="switch">Viewing client</label><select id="switch"></select></div>
+        <div class="switch" id="switchwrap" hidden><label for="switch">View</label><select id="switch"></select></div>
         <a href="#account" class="acctitem">Account</a>
         <a href="#" data-signout class="acctitem">Sign out</a>
       </div>
     </details>
   </aside>
+  <div class="viewing" id="viewing" hidden></div>
   <main>
     <p class="loading" id="loading">Loading…</p>
     <section class="view" id="v-overview"></section>
@@ -65,6 +66,7 @@
     <section class="view" id="v-report"></section>
     <section class="view" id="v-billing"></section>
     <section class="view" id="v-account"></section>
+    <section class="view" id="v-admin"></section>
   </main>
   <footer class="statusline" id="statusline"></footer>
 </div>
@@ -79,6 +81,13 @@
     <p class="err" id="askerr" hidden></p>
     <div class="acts"><button type="submit">Send request</button><button type="button" class="ghost" data-close>Cancel</button></div>
   </form>
+</dialog>
+
+<dialog id="keydlg">
+  <h2>Agent key</h2>
+  <p>Put these three lines in the agent's environment file. The key is shown only once; making a new one replaces it.</p>
+  <div class="keytext" id="keytext"></div>
+  <div class="acts"><button type="button" id="copykey">Copy</button><button type="button" class="ghost" data-close>Close</button></div>
 </dialog>
 
 <dialog id="demopay">

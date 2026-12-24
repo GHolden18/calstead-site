@@ -24,9 +24,9 @@
       { id: C2, name: "Lakeside Family Dental", hourly_value: 45, stripe_customer_id: null },
     ];
     const members = [
-      { id: "m1", client_id: C1, email: "dana@ridgelinefab.example", name: "Dana Ruiz", title: "Owner", can_pay: true, user_id: "u-dana" },
-      { id: "m2", client_id: C1, email: "marco@ridgelinefab.example", name: "Marco Felt", title: "Estimator", can_pay: false, user_id: null },
-      { id: "m3", client_id: C2, email: "office@lakesidedental.example", name: "Priya Shah", title: "Office manager", can_pay: true, user_id: null },
+      { id: "m1", client_id: C1, email: "dana@ridgelinefab.example", name: "Dana Ruiz", title: "Owner", can_pay: true, role: "admin", user_id: "u-dana" },
+      { id: "m2", client_id: C1, email: "marco@ridgelinefab.example", name: "Marco Felt", title: "Estimator", can_pay: false, role: "member", user_id: null },
+      { id: "m3", client_id: C2, email: "office@lakesidedental.example", name: "Priya Shah", title: "Office manager", can_pay: true, role: "admin", user_id: null },
     ];
     const agents = [
       { id: "a-quote", client_id: C1, name: "The quote prepper", job: "Reads customer drawings and gets each quote ready: materials, shop steps, and the questions email.", runs_on: "Runs in your Microsoft Copilot Studio", status: "working", unit: "quotes", minutes_per_task: 50, catch_types: ["Missing hole dimensions", "Material grade missing", "Finish not specified", "Tolerance conflict", "Quantity mismatch"], started_on: addDays(t, -100), sort: 1, rate: [1.6, 0.7] },
@@ -119,6 +119,25 @@
           canPay: admin || db.members.some((m) => m.client_id === clientId && m.user_id === user.id && m.can_pay),
         };
       },
+      // Calstead's admin view: every client at once.
+      async loadAll() {
+        if (!user || user.id !== "u-gabe") throw new Error("not allowed");
+        return { clients: db.clients.slice(), members: db.members.slice(), agents: db.agents.slice(), summaries: db.daily_summaries.slice(), requests: db.change_requests.slice(), invoices: db.invoices.slice() };
+      },
+      async teamSave(clientId, p) {
+        const email = String(p.email || "").trim().toLowerCase(), old = db.members.find((m) => m.client_id === clientId && m.email === email);
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("That email address doesn't look right.");
+        if (old && old.role === "admin" && p.role !== "admin" && !db.members.some((m) => m.client_id === clientId && m.role === "admin" && m !== old)) throw new Error("A company needs at least one admin. Make someone else an admin first.");
+        const row = { name: p.name || null, title: p.title || null, role: p.role || "member", can_pay: !!p.can_pay };
+        if (old) Object.assign(old, row); else db.members.push({ id: uid(), client_id: clientId, email, user_id: null, ...row });
+        db.change_requests.unshift({ id: uid(), client_id: clientId, agent_id: null, user_id: user.id, body: old ? `Updated ${email}.` : `Added ${email} to the team as ${row.role}.`, done: true, created_at: new Date().toISOString() });
+      },
+      async teamRemove(id) {
+        const m = db.members.find((x) => x.id === id);
+        if (m.role === "admin" && !db.members.some((x) => x.client_id === m.client_id && x.role === "admin" && x !== m)) throw new Error("A company needs at least one admin. Make someone else an admin first.");
+        db.members.splice(db.members.indexOf(m), 1);
+        db.change_requests.unshift({ id: uid(), client_id: m.client_id, agent_id: null, user_id: user.id, body: `Removed ${m.email} from the team.`, done: true, created_at: new Date().toISOString() });
+      },
       async save(table, row) {
         const list = db[table];
         if (table === "daily_summaries") {
@@ -190,6 +209,21 @@
         ]).then((rs) => rs.map(ok));
         return { client, members, agents, summaries, notes, reports, invoices, vendors, requests, canPay: !!canPay };
       },
+      // Calstead's admin view: every client at once. The database only returns it all to a Calstead admin.
+      async loadAll() {
+        const since = addMonths(monthOf(today()), -1) + "-01", all = (t) => sb.from(t).select("*");
+        const [clients, members, agents, summaries, requests, invoices] = (await Promise.all([
+          all("clients").order("name"), all("members").order("name"), all("agents").order("sort"),
+          all("daily_summaries").gte("day", since).order("day").limit(20000),
+          all("change_requests").order("created_at", { ascending: false }).limit(300),
+          all("invoices").order("due_date", { ascending: false }).limit(1000),
+        ])).map(ok);
+        return { clients, members, agents, summaries, requests, invoices };
+      },
+      async teamSave(clientId, p) {
+        return ok(await sb.rpc("team_save", { p_client: clientId, p_email: p.email, p_name: p.name || null, p_title: p.title || null, p_role: p.role || "member", p_can_pay: !!p.can_pay }));
+      },
+      async teamRemove(id) { ok(await sb.rpc("team_remove", { p_member: id })); },
       async save(table, row) {
         const r = { ...row };
         if (table === "daily_summaries") return ok(await sb.from(table).upsert(r, { onConflict: "agent_id,day" }).select().single());
