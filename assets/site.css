@@ -156,16 +156,10 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .ladder b { display: block; font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: -0.03em; line-height: 1.1; }
 .ladder b::before { content: counter(rung) "  "; color: var(--glow); }
 .ladder span { display: block; margin-top: 10px; color: #DCCDFB; }
-.sheet { position: relative; margin: 0 0 48px; }
-.sheet img { background: #fff; border-radius: 14px; border: 6px solid #2A1A5E; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.45); width: 100%; height: auto; }
-.found { position: absolute; right: -12px; bottom: -48px; background: var(--lavender); color: var(--dusk); border-radius: 18px; padding: 16px 20px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4); display: grid; gap: 4px; font-size: 0.9375rem; }
-.found b { font-size: 1.25rem; letter-spacing: -0.02em; }
-.found span::before { content: "! "; color: #C2410C; font-weight: 700; }
 .any b { color: var(--lavender); }
 .any a { font-weight: 700; white-space: nowrap; }
 @media (max-width: 760px) {
   .ladder { grid-template-columns: minmax(0, 1fr); }
-  .found { right: 8px; }
 }
 .intro { margin: -12px 0 clamp(48px, 7vw, 88px); }
 .group { font-size: 0.9375rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lilac); margin: 0 0 clamp(20px, 3vw, 28px); }
@@ -181,39 +175,117 @@ main:focus { outline: none; }
 .button { max-width: 100%; overflow-wrap: anywhere; }
 @media (max-width: 360px) { .button { padding-left: 16px; padding-right: 16px; font-size: 1rem; } }
 
-/* The candidates: each AI employee as a résumé on paper, with a sample of its work (Dec 23). */
-.roster { list-style: none; padding: 0; margin: clamp(40px, 6vw, 64px) 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-.resume { background: var(--lavender); color: var(--dusk); border-radius: 20px; padding: clamp(24px, 3.4vw, 40px); display: flex; flex-direction: column; gap: 28px; }
-.resume .field { font-weight: 500; color: #5B21A6; }
-.resume h3 { font-size: clamp(1.75rem, 3.2vw, 2.5rem); letter-spacing: -0.03em; line-height: 1.05; margin-top: 4px; }
-.resume .job { margin-top: 14px; font-size: 1.125rem; font-weight: 500; line-height: 1.45; }
-.resume dl { margin: 22px 0 0; }
-.resume dl div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid rgba(26, 11, 61, 0.16); line-height: 1.4; }
+/* The candidates: each AI employee as a résumé, with a sample of its work (Dec 23).
+   Without assets/home.js every card is open. With it, .live turns the list into an accordion that spells HIRED. */
+.roster { list-style: none; padding: 0; margin: clamp(32px, 5vw, 48px) auto 0; display: grid; gap: 12px; }
+.resume { position: relative; background: var(--lavender); color: var(--dusk); border-radius: 24px; overflow: hidden; }
+.resume h3 { font-size: clamp(1.75rem, 3.4vw, 2.75rem); letter-spacing: -0.03em; line-height: 1.05; padding: 32px 32px 0; }
+.resume .letter { display: none; }
+.panel { padding: 8px 32px 32px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 40px; }
+.resume .field { font-weight: 700; color: #5B21A6; }
+.resume .job { margin-top: 16px; font-size: 1.25rem; font-weight: 500; line-height: 1.4; }
+.resume dl { margin: 20px 0 0; }
+.resume dl div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid rgba(26, 11, 61, 0.16); line-height: 1.4; }
 .resume dt { font-weight: 700; }
 .resume dd { margin: 0; }
-.lead.resume { grid-column: 1 / -1; padding-top: clamp(24px, 3.4vw, 40px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(28px, 4vw, 56px); align-items: center; }
-.resume .sheet img { border-width: 1px; border-color: rgba(26, 11, 61, 0.2); box-shadow: none; }
-.resume .found { right: 16px; background: var(--dusk); color: var(--lavender); }
-.resume .found span::before { color: #FFB27A; }
-.sample { margin-top: auto; background: #fff; border-radius: 12px; padding: 18px 20px; font-size: 0.9375rem; line-height: 1.35; }
-.sample .cap { font-weight: 700; font-size: 1.0625rem; margin-bottom: 8px; }
+
+.sheet { margin: 0; }
+.drawing { position: relative; }
+.drawing img { width: 100%; height: auto; border-radius: 12px; background: #fff; }
+.pin { display: none; }
+.found { margin-top: 12px; background: var(--dusk); color: var(--lavender); border-radius: 12px; padding: 12px 18px; display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 0.9375rem; }
+.found b { flex-basis: 100%; font-size: 1.125rem; letter-spacing: -0.02em; }
+.found span::before { content: "! "; color: #FFB27A; font-weight: 700; }
+
+.sample { position: relative; background: #fff; border-radius: 14px; padding: 20px 22px; line-height: 1.35; }
+.sample .cap { font-weight: 700; font-size: 1.1875rem; letter-spacing: -0.02em; margin-bottom: 8px; }
 .lines { list-style: none; margin: 0; padding: 0; }
-.lines li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid #E4DAF5; }
+.lines li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 8px; border-top: 1px solid #E4DAF5; }
 .lines b { font-weight: 500; text-align: right; }
 .sample table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.sample th, .sample td { padding: 8px 0 8px 8px; text-align: right; font-weight: 500; border-top: 1px solid #E4DAF5; }
-.sample th:first-child { text-align: left; padding-left: 0; font-weight: 400; }
+.sample th, .sample td { padding: 10px 8px; text-align: right; font-weight: 500; border-top: 1px solid #E4DAF5; }
+.sample th:first-child { text-align: left; font-weight: 400; }
 .sample thead th { border-top: 0; font-weight: 700; }
-.sample .flag b, .sample .flag td { color: #B4380A; font-weight: 700; }
+.sample .flag b, .sample .flag td { color: #A8330A; font-weight: 700; }
 .sample .flag .na { color: inherit; font-weight: 500; }
+.lines li:not(.flag) b { white-space: nowrap; }
 .lines .flag b::before { content: "! "; }
-.sample .done { margin-top: 8px; padding-top: 12px; border-top: 2px solid var(--dusk); font-weight: 700; }
+.sample .done { margin-top: 4px; padding: 12px 8px 0; border-top: 2px solid var(--dusk); font-weight: 700; }
 .note { margin-top: 20px; font-size: 0.9375rem; }
 .ladder.last { margin-bottom: 0; }
 .after { padding-top: 0; }
-@media (max-width: 760px) {
-  .roster, .lead.resume { grid-template-columns: minmax(0, 1fr); }
-  .resume dl div { grid-template-columns: 6.75rem minmax(0, 1fr); }
-  .resume .sheet { margin-bottom: 0; }
-  .resume .found { position: static; margin-top: 12px; box-shadow: none; }
+
+/* The accordion. */
+.live { --shut: 84px; container-type: inline-size; display: flex; gap: 10px; }
+.live .resume { flex: 0 0 var(--shut); min-height: 600px; background: var(--tone); color: var(--on); transition: flex-grow 0.55s cubic-bezier(0.3, 1.25, 0.5, 1), background-color 0.3s; }
+.live .resume.on { flex-grow: 1; background: var(--lavender); color: var(--dusk); }
+.live .resume:nth-child(1) { --tone: #7A2BE8; --on: #fff; }
+.live .resume:nth-child(2) { --tone: #B07CFF; --on: var(--dusk); }
+.live .resume:nth-child(3) { --tone: #FFB27A; --on: var(--dusk); }
+.live .resume:nth-child(4) { --tone: #B49CFF; --on: var(--dusk); }
+.live .resume:nth-child(5) { --tone: #5A22B0; --on: #fff; }
+.live .resume h3 { padding: 0; font-size: inherit; }
+.live .tab { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; letter-spacing: -0.03em; text-align: left; }
+.live .resume:not(.on) .tab { position: absolute; inset: 0; width: 100%; padding: 24px 0; writing-mode: vertical-rl; font-size: 1.625rem; display: flex; align-items: center; white-space: nowrap; }
+.live .resume.on .tab { display: block; padding: 28px 32px 4px; font-size: clamp(1.75rem, 4vw, 3.25rem); cursor: default; }
+.live .tab:focus-visible { outline: 3px solid var(--glow); outline-offset: -6px; border-radius: 24px; }
+.live .resume.on .tab:focus-visible { outline-color: #5B21A6; }
+.live .letter { display: block; position: absolute; left: 0; bottom: 14px; width: var(--shut); text-align: center; font-size: 5rem; font-weight: 700; line-height: 1; letter-spacing: -0.04em; pointer-events: none; }
+.live .on .letter { left: 16px; color: #7A2BE8; font-size: 6.5rem; }
+.live .panel { padding-bottom: 32px; width: calc(100cqw - 4 * (var(--shut) + 10px)); visibility: hidden; opacity: 0; }
+.live .resume:not(.on) .panel { position: absolute; }
+.live .on .panel { visibility: visible; opacity: 1; transition: opacity 0.3s 0.2s; }
+.live .job { font-size: 1.125rem; }
+.live dl { margin-top: 14px; }
+.live dl div { padding: 7px 0; font-size: 1rem; }
+
+/* Spot the problem: before the check, a flagged line looks like any other. */
+.live [data-spot] { cursor: pointer; }
+.live .lines li, .live tbody tr { transition: background-color 0.2s; }
+.live .lines li:hover, .live tbody tr:hover { background: #F4EDFF; }
+.live .spot { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.live .spot:focus-visible, .play button:focus-visible { outline: 3px solid #7A2BE8; outline-offset: 3px; border-radius: 6px; }
+.live .flag:not(.caught) b, .live .flag:not(.caught) td { color: inherit; font-weight: 500; }
+.live .flag:not(.caught) b::before { content: none; }
+.live .work .lines .caught, .live tr.caught { background: #FFE6D3; }
+.live .done { opacity: 0; }
+.live .checked .done { opacity: 1; }
+.live .pin { display: block; position: absolute; width: 32px; height: 32px; margin: -16px 0 0 -16px; }
+.live .pin .spot { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #7A2BE8; background: rgba(176, 124, 255, 0.3); }
+.live .pin.fine .spot { border-color: #6B5B8C; background: none; opacity: 0.45; }
+.live .pin.caught .spot { border-color: #C2410C; background: #C2410C; color: #fff; text-align: center; font-weight: 700; }
+.live .pin.caught .spot::before { content: "!"; }
+.play { margin-top: 16px; display: flex; align-items: center; gap: 16px; min-height: 52px; }
+.play button { flex: none; font: inherit; font-weight: 700; font-size: 1.125rem; letter-spacing: -0.01em; color: #fff; background: #7A2BE8; border: 0; border-radius: 999px; padding: 13px 24px; cursor: pointer; transition: transform 0.15s, background-color 0.15s; }
+.play button:hover { background: #5B21A6; }
+.play button:active { transform: scale(0.95); }
+.play p { font-weight: 700; line-height: 1.3; }
+.beam { position: absolute; left: 0; right: 0; top: 0; height: 4px; background: #7A2BE8; box-shadow: 0 0 24px 8px rgba(142, 60, 255, 0.5); pointer-events: none; }
+.bit { position: fixed; z-index: 5; width: 10px; height: 10px; border-radius: 50%; pointer-events: none; }
+
+/* The headline tries on a few jobs, then settles. */
+.open h1 { font-size: min(clamp(2.75rem, 8vw, 5.75rem), 11.2vw); }
+.open .keep { display: block; }
+.role { display: inline-block; }
+
+@media (min-width: 1241px) { #candidates .roster.live { width: min(1240px, 100vw - 2 * var(--gutter)); margin-left: 50%; transform: translateX(-50%); } }
+@media (max-width: 1240px) {
+  .live { display: grid; gap: 8px; }
+  .live .resume { min-height: 0; }
+  .live .resume:not(.on) .tab { position: static; writing-mode: horizontal-tb; padding: 0 88px 0 24px; min-height: 76px; font-size: 1.5rem; white-space: normal; }
+  .live .resume.on .tab { padding: 26px 88px 0 24px; }
+  .live .letter, .live .on .letter { left: auto; right: 16px; top: 8px; bottom: auto; width: 60px; font-size: 3.25rem; }
+  .live .panel { width: auto; display: none; }
+  .live .on .panel { display: grid; }
+  .panel, .live .panel { padding: 8px 24px 24px; gap: 24px; }
 }
+@media (max-width: 760px) {
+  .panel { grid-template-columns: minmax(0, 1fr); }
+  .resume h3 { padding: 24px 24px 0; }
+  .sample { padding: 16px 12px; }
+  .sample th, .sample td { padding-left: 4px; padding-right: 4px; }
+  .live .work { order: -1; }
+  .live .cv .field { display: none; }
+  .live .cv .job { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .live .resume, .live .on .panel, .play button { transition: none; } }

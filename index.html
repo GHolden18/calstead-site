@@ -16,6 +16,7 @@
 <meta property="og:url" content="https://calsteadstudios.com/">
 <meta property="og:image" content="https://calsteadstudios.com/assets/card.png">
 <link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/home.js" defer></script>
 </head>
 <body>
 
@@ -35,7 +36,7 @@
   <div class="open">
     <img class="waves" src="/assets/waves.svg" alt="" aria-hidden="true">
     <div class="wrap">
-      <h1>Hire an AI <span class="keep">employee<span class="light" aria-hidden="true"></span></span></h1>
+      <h1>Hire an AI <span class="keep"><span class="role">employee</span><span class="light" aria-hidden="true"></span></span></h1>
       <p class="say">Works around the clock. Flags what’s missing. Trained on your business before you pay.</p>
       <p class="cta"><a class="button" href="#candidates">Meet the candidates</a></p>
     </div>
@@ -44,12 +45,14 @@
   <section id="candidates" class="deep">
     <div class="wrap">
       <h2>Meet the candidates</h2>
-      <p class="big lede">Five jobs that eat hours of reading, typing and checking.</p>
+      <p class="big lede">Open one, then see if you can spot the problem before it does.</p>
       <ul class="roster">
-        <li class="resume lead" id="quote-prepper">
+        <li class="resume" id="quote-prepper">
+          <h3>Quote Prepper</h3>
+          <span class="letter" aria-hidden="true">H</span>
+          <div class="panel">
           <div class="cv">
             <p class="field">Manufacturing</p>
-            <h3>Quote Prepper</h3>
             <p class="job">Reads the drawing and the request, and gets the quote ready for your estimator.</p>
             <dl>
               <div><dt>Tools</dt><dd>Email, PDF drawings, Excel</dd></div>
@@ -58,19 +61,31 @@
               <div><dt>Your call</dt><dd>The price</dd></div>
             </dl>
           </div>
+          <div class="work" data-caught="Caught both, plus 6 more questions.">
           <figure class="sheet">
-            <img src="/assets/business/drawing.jpg" width="1700" height="1100" loading="lazy" alt="A sample shop drawing of a 40 gallon hydraulic tank, with a port schedule and notes">
-            <figcaption class="found">
+            <div class="drawing">
+              <img src="/assets/business/drawing.jpg" width="1700" height="1100" loading="lazy" alt="A sample shop drawing of a 40 gallon hydraulic tank, with a port schedule and notes">
+              <span class="pin" data-spot data-name="Tank height" style="left:5.6%;top:32.5%"></span>
+              <span class="pin flag" data-spot data-name="Port locations" style="left:13.9%;top:41.4%"></span>
+              <span class="pin flag" data-spot data-name="Mounting feet" style="left:33.6%;top:52%"></span>
+              <span class="pin" data-spot data-name="Tank width" style="left:22.4%;top:61.3%"></span>
+              <span class="pin" data-spot data-name="Tank depth" style="left:48.7%;top:52.7%"></span>
+            </div>
+            <figcaption class="found done">
               <b>8 questions ready</b>
               <span>Foot holes not dimensioned</span>
               <span>Port locations missing</span>
             </figcaption>
           </figure>
+          </div>
+          </div>
         </li>
         <li class="resume" id="claims-clerk">
+          <h3>Claims Clerk</h3>
+          <span class="letter" aria-hidden="true">I</span>
+          <div class="panel">
           <div class="cv">
             <p class="field">Insurance and trucking</p>
-            <h3>Claims Clerk</h3>
             <p class="job">Turns reports, photos and invoices into a filled claim form.</p>
             <dl>
               <div><dt>Tools</dt><dd>Email, photos, PDF forms</dd></div>
@@ -79,21 +94,26 @@
               <div><dt>Your call</dt><dd>The decision</dd></div>
             </dl>
           </div>
+          <div class="work">
           <div class="sample">
             <p class="cap">Freight damage claim</p>
             <ul class="lines">
-              <li><span>Damaged</span><b>2 of 12 pallets</b></li>
-              <li><span>Amount, from invoice</span><b>$1,840.00</b></li>
-              <li><span>Photos</span><b>6 attached</b></li>
-              <li class="flag"><span>Delivery receipt</span><b>Signed with no damage noted</b></li>
+              <li data-spot><span>Damaged</span><b>2 of 12 pallets</b></li>
+              <li data-spot><span>Amount, from invoice</span><b>$1,840.00</b></li>
+              <li data-spot><span>Photos</span><b>6 attached</b></li>
+              <li class="flag" data-spot><span>Delivery receipt</span><b data-before="Signed, no notes">Signed with no damage noted</b></li>
             </ul>
             <p class="done">Form filled, 1 problem to look at</p>
           </div>
+          </div>
+          </div>
         </li>
         <li class="resume" id="invoice-matcher">
+          <h3>Invoice Matcher</h3>
+          <span class="letter" aria-hidden="true">R</span>
+          <div class="panel">
           <div class="cv">
             <p class="field">Accounting</p>
-            <h3>Invoice Matcher</h3>
             <p class="job">Lines up every invoice with its purchase order and packing slip.</p>
             <dl>
               <div><dt>Tools</dt><dd>Email, PDF, your accounting system</dd></div>
@@ -102,23 +122,28 @@
               <div><dt>Your call</dt><dd>The payment</dd></div>
             </dl>
           </div>
+          <div class="work">
           <div class="sample">
             <p class="cap" id="match-cap">Bearing order, three papers</p>
             <table aria-labelledby="match-cap">
               <thead><tr><th scope="col">Line</th><th scope="col">Invoice</th><th scope="col">Order</th><th scope="col">Slip</th></tr></thead>
               <tbody>
-                <tr class="flag"><th scope="row">Quantity</th><td>120</td><td>120</td><td>100</td></tr>
-                <tr class="flag"><th scope="row">Unit price</th><td>$14.20</td><td>$13.80</td><td class="na">n/a</td></tr>
-                <tr><th scope="row">Freight</th><td>$45.00</td><td>$45.00</td><td>n/a</td></tr>
+                <tr class="flag" data-spot><th scope="row">Quantity</th><td>120</td><td>120</td><td>100</td></tr>
+                <tr class="flag" data-spot><th scope="row">Unit price</th><td>$14.20</td><td>$13.80</td><td class="na">n/a</td></tr>
+                <tr data-spot><th scope="row">Freight</th><td>$45.00</td><td>$45.00</td><td>n/a</td></tr>
               </tbody>
             </table>
             <p class="done">On hold: 20 billed but not received, and a 40 cent price difference</p>
           </div>
+          </div>
+          </div>
         </li>
         <li class="resume" id="permit-packet-builder">
+          <h3>Permit Packet Builder</h3>
+          <span class="letter" aria-hidden="true">E</span>
+          <div class="panel">
           <div class="cv">
             <p class="field">Construction</p>
-            <h3>Permit Packet Builder</h3>
             <p class="job">Goes through the plans against the permit checklist and fills in the application.</p>
             <dl>
               <div><dt>Tools</dt><dd>PDF plans, city forms, code checklist</dd></div>
@@ -127,21 +152,26 @@
               <div><dt>Your call</dt><dd>The sign-off</dd></div>
             </dl>
           </div>
+          <div class="work">
           <div class="sample">
             <p class="cap">Office remodel permit</p>
             <ul class="lines">
-              <li><span>Exit door width</span><b>Sheet A-101</b></li>
-              <li><span>Restroom clearances</span><b>Sheet A-102</b></li>
-              <li class="flag"><span>Smoke detectors</span><b>Not shown on plans</b></li>
-              <li class="flag"><span>Contractor license</span><b>Number missing</b></li>
+              <li data-spot><span>Exit door width</span><b>Sheet A-101</b></li>
+              <li data-spot><span>Restroom clearances</span><b>Sheet A-102</b></li>
+              <li class="flag" data-spot><span>Smoke detectors</span><b data-before="No sheet">Not shown on plans</b></li>
+              <li class="flag" data-spot><span>Contractor license</span><b data-before="Blank">Number missing</b></li>
             </ul>
             <p class="done">Application filled, 2 gaps to fix</p>
           </div>
+          </div>
+          </div>
         </li>
         <li class="resume" id="intake-coordinator">
+          <h3>Intake Coordinator</h3>
+          <span class="letter" aria-hidden="true">D</span>
+          <div class="panel">
           <div class="cv">
             <p class="field">Healthcare and law offices</p>
-            <h3>Intake Coordinator</h3>
             <p class="job">Moves referral faxes and new client forms into your system.</p>
             <dl>
               <div><dt>Tools</dt><dd>Fax, email, your office system</dd></div>
@@ -150,15 +180,18 @@
               <div><dt>Your call</dt><dd>Who to take on</dd></div>
             </dl>
           </div>
+          <div class="work">
           <div class="sample">
             <p class="cap">Physical therapy referral</p>
             <ul class="lines">
-              <li><span>Referring office</span><b>Entered</b></li>
-              <li><span>Reason for visit</span><b>Entered</b></li>
-              <li class="flag"><span>Insurance member ID</span><b>Missing</b></li>
-              <li class="flag"><span>Patient signature</span><b>Missing</b></li>
+              <li data-spot><span>Referring office</span><b>Entered</b></li>
+              <li data-spot><span>Reason for visit</span><b>Entered</b></li>
+              <li class="flag" data-spot><span>Insurance member ID</span><b data-before="Blank">Missing</b></li>
+              <li class="flag" data-spot><span>Patient signature</span><b data-before="Blank">Missing</b></li>
             </ul>
             <p class="done">Follow-up drafted for the referring office</p>
+          </div>
+          </div>
           </div>
         </li>
       </ul>
