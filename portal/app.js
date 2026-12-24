@@ -11,7 +11,7 @@
     const other = new URLSearchParams(location.search).get("demo") === "admin" ? ["/portal/?demo", "See a client's view"] : ["/portal/?demo=admin", "See Calstead's admin view"];
     $("demoline").innerHTML = `Demo with made-up data. Nothing here is real. <a href="${other[0]}">${other[1]}</a>`;
     $("email").value = "dana@ridgelinefab.example";
-    $("loginnote").textContent = "No password. We email you a one-time link. In this demo, the button signs you straight in.";
+    $("loginnote").textContent = "No password. We email you a one-time code. In this demo, the button signs you straight in.";
   }
 
   // ---------- sign in ----------
@@ -19,18 +19,62 @@
     ["login", "nolink"].forEach((x) => ($(x).hidden = x !== id));
     $("app").classList.toggle("on", id === "app");
   }
+  // Three steps share the sign-in page: ask for a code, type it in, or finish from the email's button.
+  let codeEmail = "", linkKey = "";
+  function signinStep(id) { ["signin", "codeform", "linkform"].forEach((x) => ($(x).hidden = x !== id)); }
+  function say(id, text) { $(id).textContent = text || ""; $(id).hidden = !text; }
+  const wait = (m) => (/after (\d+) second/i.exec(m) || [])[1];
+  const sendError = (m) => wait(m) ? `Please wait ${wait(m)} seconds, then ask for a new code.`
+    : /rate/i.test(m) ? "Too many sign-in emails just now. Try again in a few minutes." : m;
+  const codeError = (m) => /expired|invalid|not found/i.test(m) ? "That code didn't work. Check it, or send a new one. Only the newest code works." : /rate/i.test(m) ? "Too many tries just now. Wait a few minutes, then try again." : m;
+  function askForCode(email) {
+    codeEmail = email; $("codeto").textContent = email; $("code").value = ""; say("codeerr"); say("codeok");
+    signinStep("codeform"); $("code").focus();
+  }
   $("signin").addEventListener("submit", async (e) => {
     e.preventDefault();
-    $("loginerr").hidden = true; $("sendlink").disabled = true;
+    say("loginerr"); $("sendlink").disabled = true;
+    const email = $("email").value.trim();
     try {
-      const r = await api.signIn($("email").value.trim());
-      if (r.instant) return start();
-      $("sent").hidden = false;
-    } catch (err) {
-      $("loginerr").textContent = /rate/i.test(err.message) ? "Too many sign-in emails just now. Try again in a few minutes." : err.message;
-      $("loginerr").hidden = false;
-    } finally { $("sendlink").disabled = false; }
+      const r = await api.signIn(email);
+      if (r.instant) return await start();
+      askForCode(email);
+    } catch (err) { say("loginerr", sendError(err.message)); } finally { $("sendlink").disabled = false; }
   });
+  $("codeform").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    say("codeerr"); say("codeok");
+    const token = $("code").value.replace(/\D/g, "");
+    if (token.length < 6) return say("codeerr", "Type the whole code from the email.");
+    $("usecode").disabled = true;
+    try { await api.useCode(codeEmail, token); }
+    catch (err) { say("codeerr", codeError(err.message)); $("code").select(); return; }
+    finally { $("usecode").disabled = false; }
+    await start().catch((err) => say("codeerr", err.message));
+  });
+  $("newcode").addEventListener("click", async () => {
+    say("codeerr"); say("codeok"); $("newcode").disabled = true;
+    try { await api.signIn(codeEmail); $("code").value = ""; say("codeok", "New code sent. The old one no longer works."); $("code").focus(); }
+    catch (err) { say("codeerr", sendError(err.message)); } finally { $("newcode").disabled = false; }
+  });
+  $("otheremail").addEventListener("click", () => { signinStep("signin"); $("email").focus(); $("email").select(); });
+  // The email's button only opens this page. Pressing the button here is what signs in,
+  // so a mail scanner that opens every link can't use up the sign-in.
+  $("linkform").addEventListener("submit", async (e) => {
+    e.preventDefault(); $("uselink").disabled = true;
+    try { await api.useLink(linkKey); }
+    catch (err) { signinStep("signin"); say("loginerr", /expired|invalid|not found/i.test(err.message) ? "That email was already used or has expired. Ask for a new code." : err.message); return; }
+    finally { $("uselink").disabled = false; }
+    await start().catch((err) => { signinStep("signin"); say("loginerr", err.message); });
+  });
+  function readLink() {
+    const m = /^#signin=([\w-]+)$/.exec(location.hash);
+    if (!m || api.demo) return;
+    linkKey = m[1]; history.replaceState(null, "", location.pathname + location.search);
+    signinStep("linkform");
+  }
+  readLink();
+  window.addEventListener("hashchange", readLink);
   document.addEventListener("click", async (e) => {
     if (e.target.closest("[data-signout]")) { e.preventDefault(); await api.signOut(); location.hash = ""; location.reload(); }
     if (e.target.closest("[data-close]")) e.target.closest("dialog").close();

@@ -22,10 +22,26 @@
     <p>See your AI employees, their monthly reports and your invoices.</p>
     <label for="email">Work email</label>
     <input id="email" type="email" required autocomplete="email" placeholder="you@yourbusiness.com">
-    <button type="submit" id="sendlink">Email me a sign-in link</button>
-    <p class="note" id="loginnote">No password. We email you a one-time link. <a href="/privacy/#business">Privacy</a></p>
-    <p class="ok" id="sent" hidden>Check your email. If this address has portal access, a sign-in link is on its way.</p>
-    <p class="err" id="loginerr" hidden></p>
+    <button type="submit" id="sendlink">Email me a sign-in code</button>
+    <p class="note" id="loginnote">No password. We email you a one-time code. <a href="/privacy/#business">Privacy</a></p>
+    <p class="err" id="loginerr" role="alert" hidden></p>
+  </form>
+  <form class="signin" id="codeform" hidden>
+    <img src="/assets/calstead-portal.svg" alt="Calstead Studios">
+    <h1>Check your email</h1>
+    <p>We sent a sign-in code to <b id="codeto"></b>. It can take a minute, so check spam too.</p>
+    <label for="code">Code from the email</label>
+    <input id="code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="14">
+    <button type="submit" id="usecode">Sign in</button>
+    <p class="err" id="codeerr" role="alert" hidden></p>
+    <p class="ok" id="codeok" role="status" hidden></p>
+    <p class="note"><button type="button" class="linkbtn" id="newcode">Send a new code</button> <button type="button" class="linkbtn" id="otheremail">Use a different email</button></p>
+  </form>
+  <form class="signin" id="linkform" hidden>
+    <img src="/assets/calstead-portal.svg" alt="Calstead Studios">
+    <h1>You're almost in</h1>
+    <p>Press the button to finish signing in on this device.</p>
+    <button type="submit" id="uselink">Sign in to the portal</button>
   </form>
 </section>
 

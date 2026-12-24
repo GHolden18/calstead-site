@@ -264,3 +264,7 @@ aside .acctmenu{position:fixed}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .due-card .btn,.due-card button{background:var(--brand-ink);color:var(--brand)}
 .train{color:color-mix(in srgb,var(--brand) 85%,#000)!important}
+.signin[hidden]{display:none}
+.signin .code{font-size:22px;letter-spacing:.2em;font-weight:600}
+.signin .linkbtn{width:auto;min-height:32px;margin:0 12px 0 0;font-size:13px}
+.signin p.err{color:var(--err)}

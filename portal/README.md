@@ -35,7 +35,9 @@ empty, the portal is in demo mode everywhere.
      `https://calsteadstudios.com/portal/` and `https://calsteadstudios.com/portal/admin/`.
    - Emails: set up custom SMTP (for example from the calsteadstudios.com mail provider). The
      built-in sender only sends a few emails an hour and is for testing.
-   - Optional: edit the magic link email to say "Calstead client portal".
+   - Edit the **Magic link or OTP** and **Confirm sign up** emails (both are used: returning people get the first, new people the second).
+     Show the code as `{{ .Token }}`, and link the button to `https://calsteadstudios.com/portal/#signin={{ .TokenHash }}`.
+     Don't use `{{ .ConfirmationURL }}`: mail scanners open it, which uses up the link and the code together.
 4. Put the project URL and publishable key in `config.js`.
 5. Sign in at `/portal/` with founder@calsteadstudios.com, open the Calstead admin view and add the client, its people
    and its AI employees. "Make key" gives the three lines for the agent's environment file.
