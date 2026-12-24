@@ -210,6 +210,12 @@ main:focus { outline: none; }
 .note { margin-top: 20px; font-size: 0.9375rem; }
 .ladder.last { margin-bottom: 0; }
 .after { padding-top: 0; }
+#business, #about { padding-bottom: clamp(44px, 5vw, 64px); }
+/* Get in touch: one centered column. The footer adds its own 56px below. */
+#contact { padding: clamp(44px, 5vw, 64px) 0 8px; text-align: center; }
+#contact .wrap > * { margin-left: auto; margin-right: auto; }
+#contact .wrap > * + * { margin-top: 20px; }
+#contact .big { max-width: none; text-wrap: balance; }
 
 .scan { width: 100%; height: 150px; object-fit: cover; object-position: top; border: 1px solid #E4DAF5; border-radius: 8px; margin-bottom: 14px; }
 
