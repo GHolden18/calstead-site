@@ -287,7 +287,7 @@
   /* The same worker, for other parts of the page. */
   for (const spot of document.querySelectorAll("[data-worker]")) {
     const i = +spot.dataset.worker;
-    spot.innerHTML = `<svg viewBox="-62 -136 124 140" aria-hidden="true">${worker([0, 0], CREW[i], i, { size: 1, text: 1 }).replace(/<g transform="translate\([^"]*"><rect[^>]*fill="#fff"\/><text.*$/, "")}</svg>`;
+    spot.innerHTML = `<svg viewBox="-74 -136 148 146" aria-hidden="true">${worker([0, 0], CREW[i], i, { size: 1, text: 1 }).replace(/<g transform="translate\([^"]*"><rect[^>]*fill="#fff"\/><text.*$/, "")}</svg>`;
   }
 
   section.hidden = false;

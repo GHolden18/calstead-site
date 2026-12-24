@@ -358,7 +358,7 @@ main:focus { outline: none; }
 .leaf { position: absolute; left: 50%; top: 36px; width: var(--wide); height: 336px; margin-left: calc(var(--wide) / -2); padding: 22px 20px 18px; display: flex; flex-direction: column; background: #fff; color: var(--dusk); border-radius: 16px; box-shadow: 0 1px 0 rgba(26, 11, 61, 0.25), 0 24px 40px rgba(0, 0, 0, 0.35); transform: translate3d(calc((var(--i) - 2) * (var(--gap) * var(--s) + (1 - var(--s)) * 9px)), calc((var(--i) - 2) * (1 - var(--s)) * 7px), calc(var(--i) * 2px)) rotateY(calc(-26deg + 14deg * var(--s))) rotate(calc((var(--i) - 2) * (1 - var(--s)) * -1.5deg)); }
 .leaf h3 { font-size: 1.4375rem; letter-spacing: -0.03em; }
 .leaf p { margin-top: auto; font-size: 0.9375rem; line-height: 1.35; font-weight: 500; }
-.leaf .tank { flex: 1; margin: 14px 0; border-radius: 8px; border: 1px solid #E4DAF5; background: #fff url("business/drawing.jpg") 6% 14% / 262% auto no-repeat; }
+.leaf .tank { flex: 1; margin: 14px 0; border-radius: 8px; border: 1px solid #E4DAF5; background: #fff url("business/drawing.jpg") 3% 14% / 285% auto no-repeat; }
 .leaf dl { margin: 12px 0 0; }
 .leaf dl div { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid #E4DAF5; }
 .leaf dd { margin: 0; font-weight: 700; }
