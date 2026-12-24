@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   document.documentElement.classList.add("js");
-  var WEEKS = 50;
+  var WEEKS = 50, own = location.hash.length > 1; // the email only quotes numbers the visitor set, never our examples
   var form = document.querySelector(".calc");
   var fields = Array.prototype.slice.call(form.querySelectorAll("input"));
   var out = function (id) { return document.getElementById(id); };
@@ -32,9 +32,9 @@
     out("hours-out").textContent = whole.format(hours) + " hours a year, or " + whole.format(hours / 40) + " full work weeks";
     out("missed").textContent = money.format(missed);
     var ask = out("ask");
-    ask.href = "mailto:founder@calsteadstudios.com?subject=" + encodeURIComponent("Free drawing check") +
-      "&body=" + encodeURIComponent("Hi,\n\nWe spend about " + whole.format(hours) + " hours a year on quotes (" + money.format(cost) +
-      ").\n\nA past drawing is attached. It is commercial work, not export controlled.\n\nShop name:\n");
+    ask.href = "mailto:founder@calsteadstudios.com?subject=" + encodeURIComponent("A Quote Prepper for our shop") +
+      "&body=" + encodeURIComponent("Hi Calstead,\n\n" + (own ? "We spend about " + whole.format(hours) + " hours a year on quotes (" + money.format(cost) +
+      ").\n\n" : "") + "Shop name:\n\nWhat we make:\n");
   }
 
   function copy(text, button, done) {
@@ -46,7 +46,7 @@
 
   fromLink();
   show();
-  form.addEventListener("input", show);
+  form.addEventListener("input", function () { own = true; show(); });
   form.addEventListener("submit", function (e) { e.preventDefault(); });
   out("share").addEventListener("click", function () {
     var q = new URLSearchParams();

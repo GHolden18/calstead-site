@@ -186,12 +186,28 @@
   const job = document.getElementById("bottleneck");
   const ask = document.getElementById("ask");
   const chips = [...document.querySelectorAll(".chips button")];
+  // What the job costs: hours a week × cost per hour × 50 weeks.
+  const hours = document.getElementById("job-hours");
+  const rate = document.getElementById("job-rate");
+  const year = document.querySelector(".year");
+  const amount = (el) => Math.min(Math.max(parseFloat(el.value) || 0, 0), Number(el.max));
+  let own = false; // the email only quotes numbers the visitor typed, never our examples
   const write = () => {
     const what = job.value.trim();
+    const picked = chips.some((chip) => chip.textContent === what);
+    const cost = "$" + Math.round(amount(hours) * amount(rate) * 50).toLocaleString("en-US");
+    year.querySelector("b").textContent = cost;
+    year.querySelector("span").textContent = "a year on " + (picked ? what[0].toLowerCase() + what.slice(1) : what || "that job");
     for (const chip of chips) chip.setAttribute("aria-pressed", chip.textContent === what);
+    const lines = [];
+    if (what) lines.push(`The job that slows us down: ${what}`);
+    if (own) lines.push(`It takes about ${amount(hours)} hours a week, or ${cost} a year.`);
     ask.href = "mailto:founder@calsteadstudios.com?subject=" + encodeURIComponent(what ? "A job for an AI employee: " + what : "A job for an AI employee")
-      + (what ? "&body=" + encodeURIComponent(`Hi Calstead,\n\nThe job that slows us down: ${what}\n\nHow we do it today:\n`) : "");
+      + (lines.length ? "&body=" + encodeURIComponent(`Hi Calstead,\n\n${lines.join("\n\n")}\n\nHow we do it today:\n`) : "");
   };
+  document.querySelector(".price-it").hidden = false;
+  year.hidden = false;
+  for (const el of [hours, rate]) el.addEventListener("input", () => { own = true; write(); });
   document.querySelector(".pick").hidden = false;
   job.addEventListener("input", write);
   for (const chip of chips) chip.addEventListener("click", () => { job.value = chip.textContent; write(); });
