@@ -98,6 +98,11 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .doc li + li { margin-top: 10px; }
 .doc h1 + p { color: var(--lilac); }
 .back { display: inline-block; margin-bottom: 32px; font-weight: 500; }
+.doc h3 { margin: 28px 0 8px; font-size: 1.125rem; letter-spacing: -0.01em; }
+.doc h2 + h3 { margin-top: 16px; }
+.doc h2[id] { scroll-margin-top: 24px; }
+.jump { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 28px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.jump a { padding: 6px 0; font-weight: 500; }
 
 
 /* Our work, and each product's own page. */
