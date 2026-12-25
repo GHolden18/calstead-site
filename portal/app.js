@@ -174,7 +174,10 @@
     $("acctco").textContent = data.client.name;
     $("acctco").hidden = !admin;
     $("viewing").innerHTML = `You're looking at <b>${esc(data.client.name)}</b>'s portal. <button type="button" class="linkbtn" id="backadmin">Back to admin</button>`;
-    if (isDemo(data.client)) $("viewing").innerHTML = `<b>${esc(data.client.name)}</b>. This company hasn't signed up, and the numbers are made up. <button type="button" class="linkbtn" id="backadmin">Back to admin</button>`;
+    if (isDemo(data.client)) {   // everyone sees the demo line; only Calstead gets the way back
+      $("viewing").hidden = false;
+      $("viewing").innerHTML = `<b>${esc(data.client.name)}</b> with made-up numbers.${admin ? ` <button type="button" class="linkbtn" id="backadmin">Back to admin</button>` : ""}`;
+    }
     if (admin) $("backadmin").onclick = () => switchTo(ADMIN);
     $("acct").open = false;
     applyTheme(data.client.theme);
@@ -227,7 +230,8 @@
   const plural = (n, one, many) => `${P.fmt(n)} ${n === 1 ? one : many || one + "s"}`;
   const pageOf = (a) => (a.settings && PAGES[a.settings.app]) || null;
   const toolURL = (a, more) => api.demoChat ? `#agent-${a.id}` : `/portal/${pageOf(a)[0]}/?a=${encodeURIComponent(a.id)}${more || ""}`;
-  const reach = (a) => !!(a.chat_url || (a.settings && a.settings.on) || (api.demoChat && pageOf(a)));
+  // Only Calstead can use an agent a demo borrows, so nobody else is offered it.
+  const reach = (a) => !!(a.chat_url || (admin && a.settings && a.settings.on) || (api.demoChat && pageOf(a)));
   // An admin looking into a client's portal sees how many items wait, not what they are, and can't start work there.
   const insider = () => isDemo(data.client) || data.members.some((m) => m.user_id === user.id);
   function overview() {
@@ -256,7 +260,7 @@
     const app = a.settings && a.settings.app, call = await toolLink(a);
     if (app === "reader" || app === "steel") {
       let reads = ((await call("/x/reads")).reads || []).filter((r) => r.status === "done" && r.questions && recentDay(r.at));
-      if (isDemo(data.client)) reads = reads.filter((r) => (a.settings.reads || []).includes(r.id));
+      if (isDemo(data.client) && !a.chat_url) reads = reads.filter((r) => (a.settings.reads || []).includes(r.id));
       const full = await Promise.all(reads.slice(0, 8).map((r) => call("/x/reads/" + r.id).then((j) => ({ r, res: (j.read || j).result || {} }))));
       return full.map(({ r, res }) => ({ r, open: (res.questions || []).filter((q) => !q.answer).length })).filter((o) => o.open)
         .map(({ r, open }) => ({ title: `${r.description || r.part_no || r.project || r.name}: ${plural(open, "question")} before you can ${app === "steel" ? "bid" : "quote"}`, sub: [r.customer || r.gc, r.description && r.part_no].filter(Boolean).join(", "), btn: "Answer questions", href: toolURL(a, "&r=" + r.id) }));
@@ -308,7 +312,7 @@
       try {
         const files = await Promise.all(list.map((f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ name: f.name, type: f.type, data: String(r.result).split(",")[1] || "" }); r.onerror = () => no(new Error("That file couldn't be opened.")); r.readAsDataURL(f); })));
         const id = (await (await toolLink(a))("/x/read", { method: "POST", body: JSON.stringify({ files, commercial: true, context: "" }) })).read.id;
-        if (isDemo(data.client) && api.sb) await api.sb.from("agents").update({ settings: { ...a.settings, reads: [id, ...(a.settings.reads || [])].slice(0, 200) } }).eq("id", a.id);
+        if (isDemo(data.client) && !a.chat_url && api.sb) await api.sb.from("agents").update({ settings: { ...a.settings, reads: [id, ...(a.settings.reads || [])].slice(0, 200) } }).eq("id", a.id);
         location.href = toolURL(a, "&r=" + id);
       } catch (err) { quoteBox(a); $("qerr").textContent = /fetch/i.test(err.message) ? "The drawing reader's computer isn't answering. Try again in a minute." : err.message; $("qerr").hidden = false; }
     };
@@ -360,7 +364,7 @@
     const tabs = TABS.filter(([k]) => live || k === "overview" || k === "settings");
     if (!tabs.some(([k]) => k === tab)) tab = live && a.waiting_count ? "needs" : "overview";
     $("v-agent").innerHTML = `<div class="crumb"><a href="#employees">AI employees</a><i class="slash">/</i><b>${esc(a.name)}</b>${pill(a.status)}
-        <span class="sp noprint">${chartOf(a) ? `<a class="btn ghost" href="#visual/${chartOf(a)}">See its flow chart</a>` : ""}${(live || (a.settings && a.settings.on)) && a.settings && PAGES[a.settings.app] ? `<a class="btn" href="/portal/${PAGES[a.settings.app][0]}/?a=${encodeURIComponent(a.id)}">${PAGES[a.settings.app][1]}</a>` : ""}<button class="ghost" type="button" id="askbtn">Ask for a change</button></span></div>
+        <span class="sp noprint">${chartOf(a) ? `<a class="btn ghost" href="#visual/${chartOf(a)}">See its flow chart</a>` : ""}${(live || reach(a)) && a.settings && PAGES[a.settings.app] ? `<a class="btn" href="/portal/${PAGES[a.settings.app][0]}/?a=${encodeURIComponent(a.id)}">${PAGES[a.settings.app][1]}</a>` : ""}<button class="ghost" type="button" id="askbtn">Ask for a change</button></span></div>
       <p class="sub">${esc(a.job)} <span>${esc(a.runs_on)}</span></p>
       <nav class="atabs noprint" role="tablist" aria-label="${esc(a.name)}">${tabs.map(([k, t]) => `<button type="button" role="tab" data-atab="${k}" aria-selected="${k === tab}">${t}${k === "needs" ? `<em id="tabneed"${a.waiting_count ? "" : " hidden"}>${P.fmt(a.waiting_count || 0)}</em>` : ""}</button>`).join("")}</nav>
       ${live ? `<section class="atab" data-tab="needs">${needsPanel(a)}</section>` : ""}

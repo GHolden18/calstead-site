@@ -486,7 +486,7 @@ ul.plain{margin:0;padding:12px 16px 14px 34px;font-size:13px}ul.plain li{margin:
       const { data: a, error } = await sb.from("agents").select("id,name,chat_url,settings,clients(name)").eq("id", agentId).maybeSingle();
       if (error || !a) return fail("You don't have access to this planner.");
       const h = await window.DemoPortal.host(sb, a);
-      if (!h) return fail("This demo only opens for Calstead.");
+      if (!h) return fail("This isn't ready for your login yet. Ask Gabe.");
       hostId = h.id;
       if (window.DemoPortal.is(a.clients)) { demo = a; window.DemoPortal.dress(a); }
       if (!h.chat_url) return fail("The planner's computer is starting up. Try again in a few minutes.");

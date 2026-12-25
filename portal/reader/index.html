@@ -287,6 +287,7 @@ body.as-wyoming .asname{display:flex}
   let sb = null;
   let hostId = agentId;   // the agent whose computer answers; a demo portal can borrow one of Calstead's
   let demo = null;        // the demo portal's own agent row, or null
+  let borrowed = false;   // that demo is using Calstead's reader
   const tokKey = () => "portal.chat." + (hostId || "test");
   async function session(force) {
     let tok = null; try { tok = sessionStorage.getItem(tokKey()); } catch (_) {}
@@ -318,9 +319,9 @@ body.as-wyoming .asname{display:flex}
     try { r = await raw(path, opt); } catch (e) { throw new Error(e.message && !/fetch/i.test(e.message) ? e.message : "The drawing reader's computer isn't answering. It may be restarting; try again in a minute."); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || "Something went wrong.");
-    return demo ? ownReads(j) : j;
+    return borrowed ? ownReads(j) : j;
   }
-  // A demo portal borrows Calstead's reader, so it shows only the sample drawings and what was read from this portal.
+  // While a demo portal borrows Calstead's reader, it shows only the sample drawings and what was read from this portal.
   const SAMPLES = [["chiller-base-frame-NT-70450.pdf", "Chiller base frame", "5 sheets"], ["drill-fixture-FX-22087.pdf", "Drill fixture", "2 sheets"]];
   const mine = () => demo.settings.reads || [];
   const isMine = (r) => mine().includes(r.id) || SAMPLES.some(([f]) => r.name === f);
@@ -462,7 +463,7 @@ body.as-wyoming .asname{display:flex}
     }));
     try {
       const [all, rs] = await Promise.all([call("/stats"), call("/reads")]);
-      const st = demo ? ownStats(all, rs.reads) : all;
+      const st = borrowed ? ownStats(all, rs.reads) : all;
       $("#mon").textContent = new Date().toLocaleDateString([], { month: "long" });
       $("#stats").innerHTML = [["Drawings read", st.read], ["Open questions found", st.questions], ["Time saved / quote", st.minutes_per + " min"], ["Hours saved", (st.minutes_saved / 60).toFixed(1)], ["Export-controlled stopped", st.itar]]
         .map(([k, v]) => `<div class="statrow"><span>${k}</span><b class="mono">${esc(v)}</b></div>`).join("");
@@ -494,7 +495,7 @@ body.as-wyoming .asname{display:flex}
       for (const f of ctxFiles) files.push({ name: f.name, type: f.type, data: await b64(f), context: true });
       const notes = ($("#ctxnotes") && $("#ctxnotes").value || "").trim();
       const j = await post("/read", { files, commercial: true, context: notes });
-      if (demo) await keepRead(j.read.id);
+      if (borrowed) await keepRead(j.read.id);
       ctxFiles = []; try { sessionStorage.removeItem("reader.ctx"); } catch (_) {}
       openRead(j.read.id, j.read);
     } catch (e) { home().then(() => show(e.message)); }
@@ -947,9 +948,9 @@ body.as-wyoming .asname{display:flex}
       const { data: a, error } = await sb.from("agents").select("id,name,chat_url,settings,clients(name)").eq("id", agentId).maybeSingle();
       if (error || !a) return fail("You don't have access to this drawing reader.");
       const h = await window.DemoPortal.host(sb, a);
-      if (!h) return fail("This demo only opens for Calstead.");
+      if (!h) return fail("This isn't ready for your login yet. Ask Gabe.");
       hostId = h.id;
-      if (window.DemoPortal.is(a.clients)) { demo = a; window.DemoPortal.dress(a); }
+      if (window.DemoPortal.is(a.clients)) { demo = a; borrowed = h.id !== a.id; window.DemoPortal.dress(a); }
       if (!h.chat_url) return fail("The drawing reader's computer is starting up. Try again in a few minutes.");
       base = h.chat_url.replace(/\/$/, ""); company = (a.clients && a.clients.name) || "";
     }

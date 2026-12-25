@@ -767,7 +767,7 @@ td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg 
       const { data: a, error } = await sb.from("agents").select("id,name,chat_url,settings,clients(name)").eq("id", agentId).maybeSingle();
       if (error || !a) return fail("You don't have access to this steel buyer.");
       const h = await window.DemoPortal.host(sb, a);
-      if (!h) return fail("This demo only opens for Calstead.");
+      if (!h) return fail("This isn't ready for your login yet. Ask Gabe.");
       hostId = h.id;
       if (window.DemoPortal.is(a.clients)) { demo = a; window.DemoPortal.dress(a); }
       if (!h.chat_url) return fail("The steel buyer's computer is starting up. Try again in a few minutes.");
