@@ -1,7 +1,9 @@
 """Steel buyer: the best steel price across suppliers, late steel, and how many parts were shipped and received.
 
-Plugin for chat_server.py (set AGENT_TOOLS=~/buyer.py). Needs won_order.py, steel_watch.py, planner.py and drawing_reader.py beside it.
+Plugin for chat_server.py (set AGENT_TOOLS=~/buyer.py). Needs won_order.py, steel_plan.py, steel_watch.py, planner.py and drawing_reader.py beside it.
 
+  0. Steel plan: the next two quarters of steel against stock and supplier agreements (steel_plan.py). A job takes from those first,
+     and only what they don't cover goes out for quotes.
   1. Buying: takes the shop's own steel list, or the one the planner hands over, compares every supplier's quote, and drafts the orders.
      The code does all the arithmetic. It looks at every mix of suppliers, freight included, and leaves out quotes
      that land after the steel is needed, have run out, or skip a size.
@@ -15,7 +17,9 @@ It never buys, never sends anything, and a person approves every draft order.
 Pages (signed-in portal session), under /x/:
   GET /state, POST /load {sample:true}|{handoff:true}|{job:{no,name,units,need},steel,parts,vendors}, POST /day {day,setup} (sample only),
   POST /approve {supplier,total}, POST /unapprove {supplier}, POST /sent {supplier}, POST /promise {supplier,date}, POST /arrive {supplier,counts},
-  POST /made {counts,built}, POST /ship {from,to,counts}, POST /receive {slip,counts}, POST /watch, GET /mail, POST /mail {files,text}, POST /mail/<id> {line,action}, POST /clear
+  POST /made {counts,built}, POST /ship {from,to,counts}, POST /receive {slip,counts}, POST /watch, GET /mail, POST /mail {files,text}, POST /mail/<id> {line,action}, POST /clear,
+  POST /cover {on} (take this job's steel from stock and agreements), POST /plan/sample, /plan/clear, /plan/steel {rows}, /plan/deal {deal}, /plan/deal/remove {id},
+  /plan/release {deal,steel,lb,by}, /plan/release/step {id,to}, /plan/offer {supplier,valid,lines}|{clear}
 
 Command line:  python3 buyer.py --sample   (testing without the portal)
                python3 buyer.py --watch    (the daily check, run by cron)
@@ -38,11 +42,13 @@ import urllib.error
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import drawing_reader as dr  # noqa: E402
 import planner  # noqa: E402
+import steel_plan as sp  # noqa: E402
 import steel_watch as watch  # noqa: E402
 import won_order as won  # noqa: E402
 
 DIR = os.path.join(os.path.dirname(dr.DIR), "buyer")
 WATCH = os.path.join(os.path.dirname(dr.DIR), "steel-watch")     # apart from the job, so clearing a job keeps the price history
+PLAN = os.path.join(os.path.dirname(dr.DIR), "steel-plan", "plan.json")      # apart from the job too: it outlives every job
 LOCK = threading.RLock()
 D, norm = dt.date.fromisoformat, planner.norm
 MAX_SUPPLIERS = 12
@@ -62,12 +68,25 @@ def save(s):
     dr._save(_file("state.json"), s)
 
 
+def load_plan():
+    return dr._load(PLAN, None) or sp.empty()
+
+
+def save_plan(p):
+    dr._save(PLAN, p)
+
+
 def today(s):
     return D(s["as_of"]) if s.get("as_of") else dt.date.today()
 
 
 def day(d):
     return f"{D(d) if isinstance(d, str) else d:%b %-d}"
+
+
+def to_buy(s):
+    """The steel that stock and agreements don't cover, so it needs quotes."""
+    return [x for x in s["order"]["steel"] if x["id"] not in s.get("covered", {})]
 
 
 def steel_text(x):
@@ -78,7 +97,7 @@ def steel_text(x):
 def compare(s):
     """Every quote for every size, and the cheapest mix of suppliers that lands in time."""
     now, need = today(s) if not s["orders"] else D(s["bought"]), D(s["order"]["need"])
-    steel, quotes = s["order"]["steel"], s["quotes"][:MAX_SUPPLIERS]
+    steel, quotes = to_buy(s), s["quotes"][:MAX_SUPPLIERS]
     sup = []
     for q in quotes:
         lands = now + dt.timedelta(q["lead"])
@@ -137,7 +156,7 @@ def po_text(s, o):
 
 def ask_text(s):
     """The email that asks any supplier for prices on this steel list."""
-    return ("Hi,\n\nPlease quote this steel:\n\n" + "\n".join("- " + steel_text(x) + f" (about {x['lb']:,} lb)" for x in s["order"]["steel"])
+    return ("Hi,\n\nPlease quote this steel:\n\n" + "\n".join("- " + steel_text(x) + f" (about {x['lb']:,} lb)" for x in to_buy(s))
             + f"\n\nWe need it at our dock by {day(s['order']['need'])}. Please give the price per pound for each item, freight, how many days to deliver, "
               "how long the prices hold, and any surcharge or minimum.\n\nThank you")
 
@@ -331,6 +350,34 @@ def order_now(s, supplier, person, seen=None):
         raise ValueError(f"That order changed while you were looking at it. It is now ${o['total']:,.2f}. Check it and approve again.")
     s["bought"] = s["bought"] or today(s).isoformat()
     s["orders"].append(planner.plain({**o, "status": "approved", "promised": "", "arrived": "", "by_whom": person.get("e", "")}))
+
+
+# ---------- taking a job's steel from stock and agreements ----------
+def can_cover(s, p):
+    """What the plan could cover on this job. A made-up plan never covers a real job, or the other way round."""
+    return sp.pull(p, s["order"]["steel"], D(s["order"]["need"])) if p["steel"] and p["sample"] == s["sample"] else {}
+
+
+def cover(s, p, on, person):
+    no = s["order"]["job"]["no"]
+    if s["orders"]:
+        raise ValueError("Orders for this job are already approved, so this can't change now.")
+    if on is True and not s.get("covered"):
+        got = can_cover(s, p)
+        if not got:
+            raise ValueError("Stock and agreements don't cover any of this job's steel.")
+        size = {x["id"]: x for x in s["order"]["steel"]}
+        for i, x in got.items():
+            for src in x["sources"]:
+                if src["deal"]:
+                    src["release"] = sp.release(p, src["deal"], x["steel"], src["lb"], s["order"]["need"], person.get("e", ""), no, steel_text({**size[i], "sheets": src["pcs"]}))
+        s["covered"] = got
+    elif on is False and s.get("covered"):
+        mine = {src["release"] for x in s["covered"].values() for src in x["sources"] if src.get("release")}
+        if any(r["id"] in mine and r["status"] != "approved" for r in p["releases"]):
+            raise ValueError("A release for this job was already sent, so this can't be undone here.")
+        p["releases"] = [r for r in p["releases"] if r["id"] not in mine]
+        s["covered"] = {}
 
 
 def whole(v, what):
@@ -590,7 +637,7 @@ def todo(s):
     """What a buyer should do today, worked out from the job."""
     now, out = today(s), []
     b = compare(s)
-    if not s["orders"]:
+    if not s["orders"] and to_buy(s):
         for q in b["suppliers"]:
             left = (D(q["valid"]) - now).days if q["valid"] else 99
             if left < 0:
@@ -640,13 +687,15 @@ def _report():
 def page(s):
     hand = won.waiting()
     seen = dr._load(os.path.join(WATCH, "watch.json"), None)
+    p = load_plan()
+    plan = planner.plain(sp.view(p, seen)) if p["steel"] else None
     if not s:
-        return {"state": None, "handoff": hand and hand["job"], "market": seen, "note": watch.BLS_NOTE}
+        return {"state": None, "plan": plan, "handoff": hand and hand["job"], "market": seen, "note": watch.BLS_NOTE}
     c, (parts, trucks) = compare(s), count(s)
     done = {o["supplier"] for o in s["orders"]}
     for o in c["orders"]:
         o["approved"], o["po"] = o["supplier"] in done, po_text(s, o)
-    return planner.plain({"state": {"sample": s["sample"], "day": s["day"], "setup": s.get("setup", ""), "built": s.get("built", 0), "ask": ask_text(s), "todo": todo(s),
+    return planner.plain({"plan": plan, "state": {"covered": s.get("covered", {}), "can_cover": {} if s.get("covered") or s["orders"] else can_cover(s, p), "sample": s["sample"], "day": s["day"], "setup": s.get("setup", ""), "built": s.get("built", 0), "ask": ask_text(s), "todo": todo(s),
                                     "trend": watch.trends(sample_log(s) if s["sample"] else quote_log(), s["order"]["steel"], today(s).isoformat()), "as_of": today(s), "order": s["order"], "buy": c, "placed": chase(s), "parts": parts, "trucks": trucks,
                                     "waiting": sum(m["status"] == "waiting" for m in mails())}, "handoff": hand and hand["job"], "market": seen, "note": watch.BLS_NOTE})
 
@@ -658,6 +707,43 @@ def handle(method, path, data, person):
         return "json", 400, {"error": str(err)[:300]}
 
 
+def fresh_sample_plan():
+    """The sample job starts over, so releases it made on the sample plan go too. A shop's own plan is never touched."""
+    p = load_plan()
+    if p["sample"] or not p["steel"]:
+        save_plan(sp.sample())
+
+
+def change_plan(s, p, what, data, person):
+    if what in ("sample", "clear"):
+        if what == "sample" and p["steel"] and not p["sample"]:
+            raise ValueError("Clear your own steel plan before loading the sample.")
+        if s and s.get("covered") and s["sample"] == p["sample"]:
+            raise ValueError(f"Job {s['order']['job']['no']} takes steel from this plan. Undo that first.")
+        new = sp.sample() if what == "sample" else sp.empty()
+        p.clear()
+        p.update(new)
+        return
+    if dr.find_marking(json.dumps(data)[:200000]):
+        raise ValueError("This carries an export-control marking. Nothing was kept.")
+    if what == "steel":
+        sp.set_steel(p, data.get("rows"))
+    elif what == "deal":
+        sp.set_deal(p, table(data.get("deal")))
+    elif what == "deal/remove":
+        sp.drop_deal(p, data.get("id"))
+    elif what == "release":
+        sp.release(p, data.get("deal"), data.get("steel"), data.get("lb"), data.get("by"), person.get("e", ""))
+    elif what == "release/step":
+        if data.get("to") == "undo" and s and any(src.get("release") == data.get("id") for x in s.get("covered", {}).values() for src in x["sources"]):
+            raise ValueError(f"Job {s['order']['job']['no']} uses this release. Undo it on the One job tab.")
+        sp.step(p, data.get("id"), data.get("to"))
+    elif what == "offer":
+        sp.set_offer(p, data)
+    else:
+        raise ValueError("Not something the plan can do.")
+
+
 def _handle(method, path, data, person):
     ok = lambda obj: ("json", 200, obj)
     if method == "GET" and path == "/state":
@@ -667,6 +753,11 @@ def _handle(method, path, data, person):
         return ok(page(load()))
     with LOCK:
         s = load()
+        if method == "POST" and path.startswith("/plan/"):
+            p = load_plan()
+            change_plan(s, p, path[6:], data, person)
+            save_plan(p)
+            return ok(page(s))
         if method == "POST" and path == "/load":
             if data.get("sample") is True:
                 s = sample_day("buy")
@@ -677,6 +768,8 @@ def _handle(method, path, data, person):
                 if not order:
                     raise ValueError("The planner hasn't handed over a steel list yet.")
                 s = sample_day("buy", order.get("setup") or "shop") if order.get("sample") else fresh(order, [], False)
+            if s["sample"]:
+                fresh_sample_plan()
             shutil.rmtree(_file("mail"), ignore_errors=True)
             save(s)
             return ok(page(s))
@@ -705,7 +798,12 @@ def _handle(method, path, data, person):
         elif method == "POST" and path == "/day":
             if not s["sample"]:
                 raise ValueError("Only the sample job can jump ahead.")
+            fresh_sample_plan()
             s = sample_day(str(data.get("day") or s["day"]), str(data.get("setup") or s["setup"]))
+        elif method == "POST" and path == "/cover":
+            p = load_plan()
+            cover(s, p, data.get("on"), person)
+            save_plan(p)
         elif method == "POST" and path == "/approve":
             order_now(s, str(data.get("supplier")), person, planner.to_num(data.get("total")))
         elif method == "POST" and path == "/unapprove":
@@ -730,20 +828,24 @@ def _handle(method, path, data, person):
 
 
 # ---------- chat (chat_server's plugin contract) ----------
-BRIEF = ("You are the steel buyer. You know each supplier's quote, the cheapest mix that lands in time, which steel is late, and where every part is. "
+BRIEF = ("You are the steel buyer. You know the steel plan for the next two quarters, the supplier agreements, each supplier's quote, the cheapest mix that lands in time, which steel is late, and where every part is. "
          "Use your tools for every number, date and count; never guess or do the arithmetic yourself. You can't buy, approve or send anything from chat: "
          "a person does that on the steel buyer page. If the job is sample data, say so.")
 TOOLS = [
+    {"name": "steel_plan", "description": "The next two quarters: steel needed, in stock, on agreements and short, the last day to order, what each supplier agreement has left, releases, and the cost of locking more or waiting.", "input_schema": {"type": "object", "properties": {}}},
     {"name": "steel_prices", "description": "Every supplier's price for each size of steel, who was left out and why, and the draft orders.", "input_schema": {"type": "object", "properties": {}}},
     {"name": "steel_orders", "description": "Orders approved or sent, when each lands, and which are late.", "input_schema": {"type": "object", "properties": {}}},
     {"name": "price_trend", "description": "Each supplier's past prices per pound for this steel, the government's monthly steel price indexes, recent tariff notices, and what needs doing today.", "input_schema": {"type": "object", "properties": {}}},
     {"name": "where_are_parts", "description": "How many of each part are made, in the shop, at an outside vendor, on a truck, shipped to the customer, or missing, and every truck.", "input_schema": {"type": "object", "properties": {}}},
 ]
-STATUS = {"price_trend": "Checking the price trend…", "steel_prices": "Comparing prices…", "steel_orders": "Checking the steel…", "where_are_parts": "Counting parts…"}
+STATUS = {"steel_plan": "Checking the steel plan…", "price_trend": "Checking the price trend…", "steel_prices": "Comparing prices…", "steel_orders": "Checking the steel…", "where_are_parts": "Counting parts…"}
 
 
 def run(name_, args):
     s = load()
+    if name_ == "steel_plan":
+        plan = page(s)["plan"]
+        return json.dumps(plan) if plan else "No steel plan is entered yet. It is entered on the steel buyer page."
     if not s:
         return "No steel list is loaded yet. It is loaded on the steel buyer page."
     full = page(s)
