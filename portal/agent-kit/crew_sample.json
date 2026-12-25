@@ -1,0 +1,738 @@
+{
+ "job": {
+  "no": "NT-70450",
+  "name": "Chiller base frame",
+  "customer": "Northline Thermal (made up)",
+  "units": 12,
+  "won": "2027-01-25",
+  "ship": "2027-03-08",
+  "shop_days": 28,
+  "parts": [
+   {
+    "no": "NT-70451",
+    "desc": "Side rail",
+    "per": 2,
+    "grade": "A572 GR 50",
+    "gauge": "1/4 in",
+    "thick": 0.25,
+    "w": 13.02,
+    "l": 168,
+    "steps": [
+     "laser",
+     "brake"
+    ]
+   },
+   {
+    "no": "NT-70452",
+    "desc": "End member",
+    "per": 2,
+    "grade": "A572 GR 50",
+    "gauge": "1/4 in",
+    "thick": 0.25,
+    "w": 12.52,
+    "l": 87.44,
+    "steps": [
+     "laser",
+     "brake"
+    ]
+   },
+   {
+    "no": "NT-70453",
+    "desc": "Crossmember",
+    "per": 4,
+    "grade": "A1011 SS GR 50",
+    "gauge": "10 ga",
+    "thick": 0.135,
+    "w": 11.98,
+    "l": 87.44,
+    "steps": [
+     "laser",
+     "brake"
+    ]
+   },
+   {
+    "no": "NT-70454",
+    "desc": "Compressor mount plate",
+    "per": 2,
+    "grade": "A36",
+    "gauge": "1/2 in",
+    "thick": 0.5,
+    "w": 20,
+    "l": 24,
+    "steps": [
+     "laser"
+    ]
+   },
+   {
+    "no": "NT-70455",
+    "desc": "Lift point doubler",
+    "per": 4,
+    "grade": "A36",
+    "gauge": "3/4 in",
+    "thick": 0.75,
+    "w": 6,
+    "l": 6,
+    "steps": [
+     "laser"
+    ]
+   },
+   {
+    "no": "NT-70456",
+    "desc": "Isolator plate",
+    "per": 6,
+    "grade": "A36",
+    "gauge": "3/8 in",
+    "thick": 0.375,
+    "w": 2.25,
+    "l": 6,
+    "steps": [
+     "laser"
+    ]
+   },
+   {
+    "no": "NT-70457",
+    "desc": "Control panel bracket",
+    "per": 2,
+    "steps": [],
+    "hold": "Waiting on the customer's drawing"
+   }
+  ],
+  "frame": {
+   "no": "NT-70450",
+   "desc": "Finished frame",
+   "steps": [
+    "weld",
+    "powder coat"
+   ]
+  }
+ },
+ "stock": [
+  [
+   48,
+   48
+  ],
+  [
+   48,
+   96
+  ],
+  [
+   48,
+   120
+  ],
+  [
+   60,
+   96
+  ],
+  [
+   60,
+   120
+  ],
+  [
+   72,
+   120
+  ],
+  [
+   96,
+   120
+  ],
+  [
+   96,
+   240
+  ],
+  [
+   96,
+   288
+  ]
+ ],
+ "quotes": [
+  {
+   "supplier": "Bluestem Plate",
+   "email": "quotes@bluestemplate.example",
+   "freight": 180,
+   "lead": 9,
+   "valid": "2027-01-29",
+   "prices": {
+    "1-4-IN-A572-GR-50": 0.7,
+    "10-GA-A1011-SS-GR-50": 0.74,
+    "1-2-IN-A36": 0.66,
+    "3-4-IN-A36": 0.72,
+    "3-8-IN-A36": 0.72
+   }
+  },
+  {
+   "supplier": "Harrow Steel Supply",
+   "email": "sales@harrowsteel.example",
+   "freight": 260,
+   "lead": 8,
+   "valid": "2027-01-28",
+   "prices": {
+    "1-4-IN-A572-GR-50": 0.66,
+    "1-2-IN-A36": 0.64,
+    "3-4-IN-A36": 0.7,
+    "3-8-IN-A36": 0.71
+   }
+  },
+  {
+   "supplier": "Kettle River Metals",
+   "email": "desk@kettlerivermetals.example",
+   "freight": 240,
+   "lead": 31,
+   "valid": "2027-02-05",
+   "prices": {
+    "1-4-IN-A572-GR-50": 0.61,
+    "10-GA-A1011-SS-GR-50": 0.66,
+    "1-2-IN-A36": 0.6,
+    "3-4-IN-A36": 0.66,
+    "3-8-IN-A36": 0.66
+   }
+  },
+  {
+   "supplier": "Tallgrass Steel",
+   "email": "inside@tallgrasssteel.example",
+   "freight": 150,
+   "lead": 10,
+   "valid": "2027-01-29",
+   "prices": {
+    "1-4-IN-A572-GR-50": 0.73,
+    "10-GA-A1011-SS-GR-50": 0.68,
+    "1-2-IN-A36": 0.67,
+    "3-4-IN-A36": 0.74,
+    "3-8-IN-A36": 0.74
+   }
+  }
+ ],
+ "setups": {
+  "shop": {
+   "label": "One shop",
+   "places": [
+    {
+     "name": "Our shop",
+     "kind": "shop",
+     "machines": {
+      "laser": {
+       "width": 96,
+       "length": 288,
+       "thick": 1
+      },
+      "brake": {
+       "length": 120,
+       "thick": 0.5
+      },
+      "weld": {}
+     }
+    },
+    {
+     "name": "Outside bending",
+     "kind": "outside",
+     "machines": {
+      "brake": {
+       "length": 192,
+       "thick": 0.75
+      }
+     }
+    },
+    {
+     "name": "Outside powder coat",
+     "kind": "outside",
+     "machines": {
+      "powder coat": {}
+     }
+    }
+   ],
+   "days": {
+    "buy": {
+     "as_of": "2027-01-26"
+    },
+    "chase": {
+     "as_of": "2027-02-04",
+     "ordered": "2027-01-26",
+     "orders": {
+      "Harrow Steel Supply": {
+       "arrived": "2027-02-03"
+      },
+      "Tallgrass Steel": {
+       "promised": "2027-02-11"
+      }
+     }
+    },
+    "count": {
+     "ordered": "2027-01-26",
+     "orders": {
+      "Harrow Steel Supply": {
+       "arrived": "2027-02-03"
+      },
+      "Tallgrass Steel": {
+       "promised": "2027-02-08",
+       "arrived": "2027-02-08"
+      }
+     },
+     "as_of": "2027-02-17",
+     "made": {
+      "NT-70451": 24,
+      "NT-70452": 24,
+      "NT-70453": 48,
+      "NT-70454": 24,
+      "NT-70455": 48,
+      "NT-70456": 72
+     },
+     "trucks": [
+      {
+       "slip": "PS-1041",
+       "from": "Our shop",
+       "to": "Outside bending",
+       "left": "2027-02-10",
+       "due": "2027-02-11",
+       "got_on": "2027-02-10",
+       "lines": [
+        [
+         "NT-70451",
+         24,
+         24
+        ]
+       ]
+      },
+      {
+       "slip": "OB-3307",
+       "from": "Outside bending",
+       "to": "Our shop",
+       "left": "2027-02-15",
+       "due": "2027-02-16",
+       "got_on": "2027-02-16",
+       "lines": [
+        [
+         "NT-70451",
+         24,
+         22
+        ]
+       ]
+      }
+     ]
+    },
+    "ship": {
+     "ordered": "2027-01-26",
+     "orders": {
+      "Harrow Steel Supply": {
+       "arrived": "2027-02-03"
+      },
+      "Tallgrass Steel": {
+       "promised": "2027-02-08",
+       "arrived": "2027-02-08"
+      }
+     },
+     "as_of": "2027-03-03",
+     "made": {
+      "NT-70451": 26,
+      "NT-70452": 24,
+      "NT-70453": 48,
+      "NT-70454": 24,
+      "NT-70455": 48,
+      "NT-70456": 72,
+      "NT-70457": 24
+     },
+     "built": 12,
+     "cleared": [
+      "NT-70457"
+     ],
+     "trucks": [
+      {
+       "slip": "PS-1041",
+       "from": "Our shop",
+       "to": "Outside bending",
+       "left": "2027-02-10",
+       "due": "2027-02-11",
+       "got_on": "2027-02-10",
+       "lines": [
+        [
+         "NT-70451",
+         24,
+         24
+        ]
+       ]
+      },
+      {
+       "slip": "OB-3307",
+       "from": "Outside bending",
+       "to": "Our shop",
+       "left": "2027-02-15",
+       "due": "2027-02-16",
+       "got_on": "2027-02-16",
+       "lines": [
+        [
+         "NT-70451",
+         24,
+         22
+        ]
+       ]
+      },
+      {
+       "slip": "PS-1066",
+       "from": "Our shop",
+       "to": "Outside powder coat",
+       "left": "2027-02-25",
+       "due": "2027-02-25",
+       "got_on": "2027-02-25",
+       "lines": [
+        [
+         "NT-70450",
+         12,
+         12
+        ]
+       ]
+      },
+      {
+       "slip": "PC-0912",
+       "from": "Outside powder coat",
+       "to": "Our shop",
+       "left": "2027-03-01",
+       "due": "2027-03-01",
+       "got_on": "2027-03-01",
+       "lines": [
+        [
+         "NT-70450",
+         12,
+         12
+        ]
+       ]
+      },
+      {
+       "slip": "PS-1071",
+       "from": "Our shop",
+       "to": "Customer",
+       "left": "2027-03-02",
+       "due": "2027-03-04",
+       "got_on": "",
+       "lines": [
+        [
+         "NT-70450",
+         6,
+         null
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "plants": {
+   "label": "Several plants",
+   "places": [
+    {
+     "name": "Plant 1",
+     "machines": {
+      "laser": {
+       "width": 96,
+       "length": 288,
+       "thick": 1
+      },
+      "brake": {
+       "length": 120,
+       "thick": 0.5
+      }
+     },
+     "kind": "plant"
+    },
+    {
+     "name": "Plant 2",
+     "machines": {
+      "brake": {
+       "length": 192,
+       "thick": 0.75
+      }
+     },
+     "kind": "plant"
+    },
+    {
+     "name": "Plant 3",
+     "kind": "plant",
+     "machines": {
+      "weld": {},
+      "powder coat": {}
+     }
+    }
+   ],
+   "days": {
+    "buy": {
+     "as_of": "2027-01-26"
+    },
+    "chase": {
+     "as_of": "2027-02-04",
+     "ordered": "2027-01-26",
+     "orders": {
+      "Harrow Steel Supply": {
+       "arrived": "2027-02-03"
+      },
+      "Tallgrass Steel": {
+       "promised": "2027-02-11"
+      }
+     }
+    },
+    "count": {
+     "as_of": "2027-02-17",
+     "ordered": "2027-01-26",
+     "orders": {
+      "Harrow Steel Supply": {
+       "arrived": "2027-02-03"
+      },
+      "Tallgrass Steel": {
+       "promised": "2027-02-08",
+       "arrived": "2027-02-08"
+      }
+     },
+     "made": {
+      "NT-70451": 24,
+      "NT-70452": 24,
+      "NT-70453": 48,
+      "NT-70454": 24,
+      "NT-70455": 48,
+      "NT-70456": 72
+     },
+     "trucks": [
+      {
+       "slip": "PS-1041",
+       "from": "Plant 1",
+       "to": "Plant 2",
+       "left": "2027-02-10",
+       "due": "2027-02-11",
+       "got_on": "2027-02-11",
+       "lines": [
+        [
+         "NT-70451",
+         24,
+         24
+        ]
+       ]
+      },
+      {
+       "slip": "PS-1044",
+       "from": "Plant 1",
+       "to": "Plant 3",
+       "left": "2027-02-12",
+       "due": "2027-02-15",
+       "got_on": "2027-02-15",
+       "lines": [
+        [
+         "NT-70452",
+         24,
+         24
+        ],
+        [
+         "NT-70454",
+         24,
+         24
+        ],
+        [
+         "NT-70455",
+         48,
+         48
+        ],
+        [
+         "NT-70456",
+         72,
+         72
+        ]
+       ]
+      },
+      {
+       "slip": "PS-2017",
+       "from": "Plant 2",
+       "to": "Plant 3",
+       "left": "2027-02-15",
+       "due": "2027-02-16",
+       "got_on": "2027-02-16",
+       "lines": [
+        [
+         "NT-70451",
+         24,
+         22
+        ]
+       ]
+      },
+      {
+       "slip": "PS-1049",
+       "from": "Plant 1",
+       "to": "Plant 3",
+       "left": "2027-02-16",
+       "due": "2027-02-18",
+       "got_on": "",
+       "lines": [
+        [
+         "NT-70453",
+         32,
+         null
+        ]
+       ]
+      }
+     ]
+    },
+    "ship": {
+     "ordered": "2027-01-26",
+     "orders": {
+      "Harrow Steel Supply": {
+       "arrived": "2027-02-03"
+      },
+      "Tallgrass Steel": {
+       "promised": "2027-02-08",
+       "arrived": "2027-02-08"
+      }
+     },
+     "as_of": "2027-03-03",
+     "made": {
+      "NT-70451": 26,
+      "NT-70452": 24,
+      "NT-70453": 48,
+      "NT-70454": 24,
+      "NT-70455": 48,
+      "NT-70456": 72,
+      "NT-70457": 24
+     },
+     "built": 12,
+     "cleared": [
+      "NT-70457"
+     ],
+     "trucks": [
+      {
+       "slip": "PS-1041",
+       "from": "Plant 1",
+       "to": "Plant 2",
+       "left": "2027-02-10",
+       "due": "2027-02-11",
+       "got_on": "2027-02-11",
+       "lines": [
+        [
+         "NT-70451",
+         24,
+         24
+        ]
+       ]
+      },
+      {
+       "slip": "PS-1044",
+       "from": "Plant 1",
+       "to": "Plant 3",
+       "left": "2027-02-12",
+       "due": "2027-02-15",
+       "got_on": "2027-02-15",
+       "lines": [
+        [
+         "NT-70452",
+         24,
+         24
+        ],
+        [
+         "NT-70454",
+         24,
+         24
+        ],
+        [
+         "NT-70455",
+         48,
+         48
+        ],
+        [
+         "NT-70456",
+         72,
+         72
+        ]
+       ]
+      },
+      {
+       "slip": "PS-2017",
+       "from": "Plant 2",
+       "to": "Plant 3",
+       "left": "2027-02-15",
+       "due": "2027-02-16",
+       "got_on": "2027-02-16",
+       "lines": [
+        [
+         "NT-70451",
+         24,
+         22
+        ]
+       ]
+      },
+      {
+       "slip": "PS-1049",
+       "from": "Plant 1",
+       "to": "Plant 3",
+       "left": "2027-02-16",
+       "due": "2027-02-18",
+       "got_on": "2027-02-18",
+       "lines": [
+        [
+         "NT-70453",
+         32,
+         32
+        ]
+       ]
+      },
+      {
+       "slip": "PS-1052",
+       "from": "Plant 1",
+       "to": "Plant 3",
+       "left": "2027-02-19",
+       "due": "2027-02-19",
+       "got_on": "2027-02-19",
+       "lines": [
+        [
+         "NT-70453",
+         16,
+         16
+        ],
+        [
+         "NT-70457",
+         24,
+         24
+        ]
+       ]
+      },
+      {
+       "slip": "PS-1055",
+       "from": "Plant 1",
+       "to": "Plant 2",
+       "left": "2027-02-18",
+       "due": "2027-02-18",
+       "got_on": "2027-02-18",
+       "lines": [
+        [
+         "NT-70451",
+         2,
+         2
+        ]
+       ]
+      },
+      {
+       "slip": "PS-2021",
+       "from": "Plant 2",
+       "to": "Plant 3",
+       "left": "2027-02-19",
+       "due": "2027-02-19",
+       "got_on": "2027-02-19",
+       "lines": [
+        [
+         "NT-70451",
+         2,
+         2
+        ]
+       ]
+      },
+      {
+       "slip": "PS-3008",
+       "from": "Plant 3",
+       "to": "Customer",
+       "left": "2027-03-02",
+       "due": "2027-03-04",
+       "got_on": "",
+       "lines": [
+        [
+         "NT-70450",
+         6,
+         null
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  }
+ }
+}
