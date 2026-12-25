@@ -13,6 +13,7 @@ import fcntl
 import json
 import os
 import secrets
+import shutil
 import time
 from contextlib import contextmanager
 
@@ -57,6 +58,20 @@ def _append(name, obj):
 
 def _id():
     return secrets.token_hex(6)
+
+
+# ---------- trash ----------
+def trash(path):
+    """Instead of erasing: move a file or folder to trash/, where it stays 30 days. To put it back, move it back."""
+    root = _path("trash")
+    os.makedirs(root, mode=0o700, exist_ok=True)
+    for n in os.listdir(root):
+        if n[:10].isdigit() and int(n[:10]) < time.time() - 30 * 86400:
+            shutil.rmtree(os.path.join(root, n), ignore_errors=True)
+    if os.path.exists(path):
+        box = os.path.join(root, f"{int(time.time())}-{_id()}")
+        os.mkdir(box, 0o700)
+        shutil.move(path, os.path.join(box, os.path.basename(path)))
 
 
 # ---------- What I did ----------

@@ -62,6 +62,10 @@ installs its own reader and planner, which anyone outside Calstead needs.
    The sign-in page gives every email the same answer. Don't set `shouldCreateUser: false`: a person added to a team has no login until
    their first code, so it would lock them out. The hook in step 3 is what refuses strangers.
 
+## Backups and undo
+
+See `ops/README.md`. Delete nothing by hand without reading it: `private.undo(tx)` puts back what one step deleted.
+
 ## Stripe (when the first paying client signs)
 
 1. Open a Stripe account for Calstead Studios LLC (needs the business bank account and EIN).

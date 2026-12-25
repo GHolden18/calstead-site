@@ -51,7 +51,8 @@ window.PortalOutreach = { make({ api, root, drawNav }) {
         catch (err) { await sb.storage.from("outreach").remove([path]); throw err; }
       },
       async fileUrl(f, download) { return f.link || ok(await sb.storage.from("outreach").createSignedUrl(f.path, 3600, download ? { download: f.name } : undefined)).signedUrl; },
-      async removeFile(f) { if (f.path) ok(await sb.storage.from("outreach").remove([f.path])); ok(await sb.from("crm_files").delete().eq("id", f.id)); },
+      // The stored file stays, so a deleted entry can be put back (supabase/migrations/0010_undo.sql).
+      async removeFile(f) { ok(await sb.from("crm_files").delete().eq("id", f.id)); },
       async loadScripts(f, tell) {
         const rows = ok(await sb.from("crm_companies").select("id, slug, demo_part").not("slug", "is", null)), by = new Map(rows.map((c) => [c.slug, c])), missed = [];
         for (const { id, name, ...script } of f.companies) {
