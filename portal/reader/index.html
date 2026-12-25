@@ -256,6 +256,7 @@ body.as-wyoming .asname{display:flex}
 <script src="/portal/vendor/supabase.js"></script>
 <script src="/portal/reader/report.js"></script>
 <script src="/portal/config.js"></script>
+<script src="/portal/demo-mode.js"></script>
 <script>
 (() => {
   "use strict";
@@ -282,13 +283,15 @@ body.as-wyoming .asname{display:flex}
 
   // ---------- talking to the reader on the agent computer ----------
   let sb = null;
-  const tokKey = () => "portal.chat." + (agentId || "test");
+  let hostId = agentId;   // the agent whose computer answers; a demo portal can borrow one of Calstead's
+  let demo = null;        // the demo portal's own agent row, or null
+  const tokKey = () => "portal.chat." + (hostId || "test");
   async function session(force) {
     let tok = null; try { tok = sessionStorage.getItem(tokKey()); } catch (_) {}
     if (tok && !force) return tok;
     let ticket = "cct_test";
     if (!testAgent) {
-      const { data, error } = await sb.rpc("new_chat_ticket", { p_agent: agentId });
+      const { data, error } = await sb.rpc("new_chat_ticket", { p_agent: hostId });
       if (error) throw new Error("Couldn't sign in to the drawing reader.");
       ticket = data;
     }
@@ -313,7 +316,26 @@ body.as-wyoming .asname{display:flex}
     try { r = await raw(path, opt); } catch (e) { throw new Error(e.message && !/fetch/i.test(e.message) ? e.message : "The drawing reader's computer isn't answering. It may be restarting; try again in a minute."); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || "Something went wrong.");
+    return demo ? ownReads(j) : j;
+  }
+  // A demo portal borrows Calstead's reader, so it shows only the sample drawings and what was read from this portal.
+  const SAMPLES = [["chiller-base-frame-NT-70450.pdf", "Chiller base frame", "5 sheets"], ["drill-fixture-FX-22087.pdf", "Drill fixture", "2 sheets"]];
+  const mine = () => demo.settings.reads || [];
+  const isMine = (r) => mine().includes(r.id) || SAMPLES.some(([f]) => r.name === f);
+  function ownReads(j) {
+    if (j.reads) j.reads = j.reads.filter(isMine);
+    if (j.history) j.history = j.history.filter(isMine);
     return j;
+  }
+  async function keepRead(id) {
+    const settings = { ...demo.settings, reads: [id, ...mine()].slice(0, 200) };
+    demo.settings = settings;
+    const { error } = await sb.from("agents").update({ settings }).eq("id", demo.id);
+    if (error) console.error("The read wasn't added to this demo's history:", error.message);
+  }
+  function ownStats(st, reads) {
+    const now = reads.filter((r) => String(r.at).startsWith(st.month)), done = now.filter((r) => r.status === "done");
+    return { ...st, read: done.length, questions: done.reduce((n, r) => n + (r.questions || 0), 0), itar: now.filter((r) => r.status === "itar").length, minutes_saved: done.length * st.minutes_per };
   }
   const post = (path, body) => call(path, { method: "POST", body: JSON.stringify(body) });
   function shrink(url, max) {
@@ -381,6 +403,7 @@ body.as-wyoming .asname{display:flex}
       <div class="crumb"><b>Read drawing</b><span>Drawings stay on your reader computer. Calstead only sees counts.</span></div>
       <div class="wrap">
         <div id="err"></div>
+        ${demo ? `<div class="pn" style="margin-bottom:20px"><div class="ph">Sample drawings<span>Made up, safe to use</span></div><table>${SAMPLES.map(([f, t, n]) => `<tr><td><b>${t}</b></td><td class="mu">${n}</td><td style="text-align:right"><a class="btn sm" href="/portal/demo/reader/${f}" target="_blank" rel="noopener">View</a> <button class="btn sm" type="button" data-sample="${f}">Read it</button></td></tr>`).join("")}</table></div>` : ""}
         <div class="grid2">
           <div>
             <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a drawing to read">
@@ -425,8 +448,18 @@ body.as-wyoming .asname{display:flex}
     $("#ctxadd").onclick = () => cf.click();
     cf.onchange = () => { ctxFiles.push(...cf.files); cf.value = ""; drawCtx(); };
     drawCtx();
+    main.querySelectorAll("[data-sample]").forEach((b) => (b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const r = await fetch("/portal/demo/reader/" + b.dataset.sample);
+        if (!r.ok) throw new Error("The sample drawing didn't load.");
+        ok.checked = true;
+        await upload([new File([await r.blob()], b.dataset.sample, { type: "application/pdf" })]);
+      } catch (e) { b.disabled = false; toast(e.message); }
+    }));
     try {
-      const [st, rs] = await Promise.all([call("/stats"), call("/reads")]);
+      const [all, rs] = await Promise.all([call("/stats"), call("/reads")]);
+      const st = demo ? ownStats(all, rs.reads) : all;
       $("#mon").textContent = new Date().toLocaleDateString([], { month: "long" });
       $("#stats").innerHTML = [["Drawings read", st.read], ["Open questions found", st.questions], ["Time saved / quote", st.minutes_per + " min"], ["Hours saved", (st.minutes_saved / 60).toFixed(1)], ["Export-controlled stopped", st.itar]]
         .map(([k, v]) => `<div class="statrow"><span>${k}</span><b class="mono">${esc(v)}</b></div>`).join("");
@@ -451,6 +484,7 @@ body.as-wyoming .asname{display:flex}
       for (const f of ctxFiles) files.push({ name: f.name, type: f.type, data: await b64(f), context: true });
       const notes = ($("#ctxnotes") && $("#ctxnotes").value || "").trim();
       const j = await post("/read", { files, commercial: true, context: notes });
+      if (demo) await keepRead(j.read.id);
       ctxFiles = []; try { sessionStorage.removeItem("reader.ctx"); } catch (_) {}
       openRead(j.read.id, j.read);
     } catch (e) { home().then(() => show(e.message)); }
@@ -900,11 +934,16 @@ body.as-wyoming .asname{display:flex}
       who = s.user.email || "";
       try { const { data: m } = await sb.from("members").select("name").eq("user_id", s.user.id).not("name", "is", null).limit(1); whoName = (m && m[0] && m[0].name) || ""; } catch (_) {}
       if (!agentId) return fail("Open the drawing reader from your portal.");
-      const { data: a, error } = await sb.from("agents").select("id,name,chat_url,clients(name)").eq("id", agentId).maybeSingle();
+      const { data: a, error } = await sb.from("agents").select("id,name,chat_url,settings,clients(name)").eq("id", agentId).maybeSingle();
       if (error || !a) return fail("You don't have access to this drawing reader.");
-      if (!a.chat_url) return fail("The drawing reader's computer is starting up. Try again in a few minutes.");
-      base = a.chat_url.replace(/\/$/, ""); company = (a.clients && a.clients.name) || "";
+      const h = await window.DemoPortal.host(sb, a);
+      if (!h) return fail("This demo only opens for Calstead.");
+      hostId = h.id;
+      if (window.DemoPortal.is(a.clients)) { demo = a; window.DemoPortal.dress(a); }
+      if (!h.chat_url) return fail("The drawing reader's computer is starting up. Try again in a few minutes.");
+      base = h.chat_url.replace(/\/$/, ""); company = (a.clients && a.clients.name) || "";
     }
+    if (demo) asProfile = "";
     const ownCompany = company;
     if (asProfile) {
       company = PROFILES[asProfile];
@@ -912,7 +951,7 @@ body.as-wyoming .asname{display:flex}
       $("#asco").textContent = company;
     }
     const av = $("#asview");
-    if (asProfile || /@calsteadstudios\.com$/i.test(who)) {   // the switch is for Calstead's own demos
+    if (!demo && (asProfile || /@calsteadstudios\.com$/i.test(who))) {   // the switch is for Calstead's own demos
       av.hidden = false;
       av.textContent = asProfile ? "Back to " + (ownCompany || "Calstead") + " view" : "View as Wyoming Machine";
       av.onclick = (e) => {

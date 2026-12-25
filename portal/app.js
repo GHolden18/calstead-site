@@ -4,6 +4,13 @@
   const api = P.make(new URLSearchParams(location.search).get("demo") === "admin" ? "admin" : "client");
   const ADMIN = "calstead-admin";   // the switcher's value for Calstead's own view
   const $ = (id) => document.getElementById(id);
+  const isDemo = (c) => window.DemoPortal.is(c);
+  // /portal/?view=<client id> opens straight into that client's portal, after sign-in if needed.
+  const wanted = new URLSearchParams(location.search).get("view");
+  if (wanted) {
+    try { sessionStorage.setItem("portal.client", wanted); } catch (_) {}
+    history.replaceState(null, "", location.pathname + location.hash);
+  }
   let user = null, admin = false, clients = [], clientId = null, data = null;
 
   if (api.demo) {
@@ -153,6 +160,7 @@
     $("acctco").textContent = data.client.name;
     $("acctco").hidden = !admin;
     $("viewing").innerHTML = `You're looking at <b>${esc(data.client.name)}</b>'s portal. <button type="button" class="linkbtn" id="backadmin">Back to admin</button>`;
+    if (isDemo(data.client)) $("viewing").innerHTML = `<b>${esc(data.client.name)}</b>. This company hasn't signed up, and the numbers are made up. <button type="button" class="linkbtn" id="backadmin">Back to admin</button>`;
     if (admin) $("backadmin").onclick = () => switchTo(ADMIN);
     $("acct").open = false;
     applyTheme(data.client.theme);
@@ -183,6 +191,7 @@
     const live = data.agents.filter(online).length;
     const last = data.agents.map((a) => a.last_seen_at).filter(Boolean).sort().pop();
     $("statusline").innerHTML = `<span><i></i>${live} of ${data.agents.length} AI employees checked in</span><span class="hidesm">Last check-in ${last ? new Date(last).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }) : "—"}</span><span class="r">Your data stays on your computers · Calstead stores counts only</span>`;
+    if (isDemo(data.client)) $("statusline").innerHTML = `<span>Demo with made-up numbers</span>`;
     const w = data.agents.reduce((n, a) => n + (a.chat_url ? a.waiting_count || 0 : 0), 0);
     $("navcount").hidden = !w; $("navcount").textContent = w;
   }
@@ -268,7 +277,7 @@
     const tabs = TABS.filter(([k]) => live || k === "overview" || k === "settings");
     if (!tabs.some(([k]) => k === tab)) tab = live && a.waiting_count ? "needs" : "overview";
     $("v-agent").innerHTML = `<div class="crumb"><a href="#overview">Home</a><i class="slash">/</i><b>${esc(a.name)}</b>${pill(a.status)}
-        <span class="sp noprint">${live && a.settings && PAGES[a.settings.app] ? `<a class="btn" href="/portal/${PAGES[a.settings.app][0]}/?a=${encodeURIComponent(a.id)}">${PAGES[a.settings.app][1]}</a>` : ""}<button class="ghost" type="button" id="askbtn">Ask for a change</button></span></div>
+        <span class="sp noprint">${(live || (a.settings && a.settings.on)) && a.settings && PAGES[a.settings.app] ? `<a class="btn" href="/portal/${PAGES[a.settings.app][0]}/?a=${encodeURIComponent(a.id)}">${PAGES[a.settings.app][1]}</a>` : ""}<button class="ghost" type="button" id="askbtn">Ask for a change</button></span></div>
       <p class="sub">${esc(a.job)} <span>${esc(a.runs_on)}</span></p>
       <nav class="atabs noprint" role="tablist" aria-label="${esc(a.name)}">${tabs.map(([k, t]) => `<button type="button" role="tab" data-atab="${k}" aria-selected="${k === tab}">${t}${k === "needs" ? `<em id="tabneed"${a.waiting_count ? "" : " hidden"}>${P.fmt(a.waiting_count || 0)}</em>` : ""}</button>`).join("")}</nav>
       ${live ? `<section class="atab" data-tab="needs">${needsPanel(a)}</section>` : ""}
@@ -963,7 +972,7 @@
   }
 
   // ---------- the team: company admins manage their own people ----------
-  const canTeam = () => admin || data.members.some((m) => m.user_id === user.id && m.role === "admin");
+  const canTeam = () => !isDemo(data.client) && (admin || data.members.some((m) => m.user_id === user.id && m.role === "admin"));
   const roleName = (m) => (m.role === "admin" ? "Admin" : "Member");
   // One person per line: an email, or "Name, email", or "Name <email>".
   function parsePeople(text) {
@@ -989,7 +998,7 @@
       </tbody></table></div>
       ${mine ? `<form id="teamadd" class="teamadd"><label for="people">Add people</label>
         <textarea id="people" rows="3" placeholder="One per line, for example:&#10;Marco Felt, marco@yourshop.com&#10;dana@yourshop.com" required></textarea>
-        <div class="acts" style="margin-top:10px"><select id="peoplerole" aria-label="Role for the people you add"><option value="member">As members</option><option value="admin">As admins</option></select><button type="submit">Add to the team</button><button type="button" class="ghost" id="copyinvite">Copy invite message</button></div></form>` : `<p class="note" style="margin-top:12px">To add or remove someone, ask one of your admins.</p>`}
+        <div class="acts" style="margin-top:10px"><select id="peoplerole" aria-label="Role for the people you add"><option value="member">As members</option><option value="admin">As admins</option></select><button type="submit">Add to the team</button><button type="button" class="ghost" id="copyinvite">Copy invite message</button></div></form>` : `<p class="note" style="margin-top:12px">${isDemo(data.client) ? "Adding people is off in a demo." : "To add or remove someone, ask one of your admins."}</p>`}
       <p class="${bad ? "err" : "ok"}" id="teammsg" role="status"${msg ? "" : " hidden"}>${esc(msg || "")}</p>`;
     if (!mine) return;
     const again = async (work, done) => {
