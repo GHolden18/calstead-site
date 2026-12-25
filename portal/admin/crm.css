@@ -1,0 +1,59 @@
+/* Outreach pages in the admin view. Loaded with crm.js, after industrial.css. */
+#v-admin .pad>.err{margin:0}
+.crmbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.crmbar input{max-width:320px}
+.ccols{display:grid;grid-template-columns:repeat(7,minmax(166px,1fr));gap:10px;overflow-x:auto;align-items:start;padding-bottom:6px}
+.ccol{background:var(--line2);border-radius:var(--r);padding:10px;border:1px solid transparent}
+.ccol.over{border-color:var(--brand);background:var(--brand-soft)}
+.ccol h2{font-size:13px;display:flex;justify-content:space-between;margin:2px 4px 10px}
+.ccol h2 span{font-weight:500;color:var(--lilac)}
+.ccol ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ccol>button{margin-top:8px;width:100%;justify-content:center}
+.cnone{padding:0 4px 4px}
+.ccard{display:flex;flex-direction:column;gap:3px;background:#fff;border:1px solid var(--line);border-left:3px solid var(--line);border-radius:6px;padding:10px 12px;text-decoration:none;color:var(--lav);box-shadow:var(--shadow);overflow-wrap:anywhere}
+.ccard.top{border-left-color:var(--brand)}
+.ccard:hover{border-color:var(--brand)}
+.ccard b{font-size:14px;font-weight:600;line-height:1.3}
+.cpitch{font-size:12px;color:var(--soft)}
+.cfoot{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;margin-top:4px}
+.crmmore{padding:10px 14px;border-top:1px solid var(--line2);display:flex;gap:10px;align-items:center;justify-content:center}
+.crmtwo{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;align-items:start}
+.crmtwo>div{display:grid;gap:16px}
+.crmtwo .panel{margin:0}
+.crmtwo label,#detform label{margin:12px 0 5px}
+.crmtwo textarea{min-height:0;line-height:1.5}
+.crmgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+#writer>.note{margin-top:10px}
+.crmwatch{background:#fff6e5;border:1px solid #f0d49a;border-radius:6px;padding:8px 12px;font-size:13px}
+.stop{border-color:var(--err)}
+.crmdl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:14px 0 0;font-size:13px}
+.crmdl dt{color:var(--lilac)}.crmdl dd{margin:0;overflow-wrap:anywhere}
+.crmedit{margin-top:14px;border-top:1px solid var(--line2);padding-top:12px}
+.crmedit summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--glow)}
+.crmperson{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2);font-size:13px;overflow-wrap:anywhere}
+.crmperson b{flex:1 0 100%;font-size:14px;font-weight:600}
+.crmperson .linkbtn:first-of-type{margin-left:auto}
+.crmtwo .linkbtn{font-size:12px;font-weight:500}
+.crmlog{list-style:none;margin:0;padding:0}
+.crmlog li{padding:12px 0;border-bottom:1px solid var(--line2)}
+.crmlog li:last-child{border:0;padding-bottom:0}
+.crmlog .lh{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center}
+.crmlog .lh .sp{margin-left:auto;display:flex;gap:4px;align-items:center;font-size:12px}
+.crmlog .k-reply .lh b{color:var(--ok)}
+.crmlog pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:13px;color:var(--soft);margin:4px 0 0}
+.crmlog summary{cursor:pointer;font-size:13px;color:var(--soft);margin-top:4px}
+.crmfind{display:grid;grid-template-columns:2fr 1.4fr 1fr 1fr auto;gap:10px 14px;align-items:end;margin:0!important}
+.crmfind label{margin:0 0 5px}
+.crmfind .check{grid-column:1/-1;display:flex;gap:8px;align-items:center;font-weight:400;margin:0}
+.crmfind .check input{width:16px;min-height:16px}
+.crumb select{min-height:34px;padding:4px 10px;width:auto;font-weight:600}
+@media (max-width:1000px){.crmtwo{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:700px){
+ .ccols{grid-template-columns:minmax(0,1fr);overflow:visible}
+ .crmbar input{max-width:none}.crmbar .note{display:none}
+ .crmfind{grid-template-columns:1fr 1fr}.crmfind .wide{grid-column:1/-1}
+ .crmdue td:not(:first-child):not(.btns){flex:0 1 auto}
+ .crumb select{min-height:40px}
+}
+#writer{scroll-margin-top:84px}
+.crmperson:has(+.crmedit){border-bottom:0}

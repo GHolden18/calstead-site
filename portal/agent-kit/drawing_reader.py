@@ -31,6 +31,7 @@ parts list needs a detail sheet, and missing annual usage is always the first qu
 Files it can't read (DWG, native CAD, meshes, .msg, 7z/rar, links) are listed with what to ask for.
 
 Settings (environment): ANTHROPIC_API_KEY, READER_MODEL (default claude-opus-5-6),
+READER_EFFORT (how much the model thinks: low, medium or high; default high),
 AGENT_DATA_DIR, and the portal settings used by report_counts.
 Needs pdftoppm (poppler-utils) for PDFs and Pillow; openpyxl for Excel export.
 """
@@ -405,7 +406,7 @@ def call_claude(png, w, h):
     payload = {
         "model": os.environ.get("READER_MODEL", "claude-opus-5-6"),
         "max_tokens": 16000,
-        "output_config": {"effort": "high", "format": {"type": "json_schema", "schema": SCHEMA}},
+        "output_config": {"effort": os.environ.get("READER_EFFORT", "high"), "format": {"type": "json_schema", "schema": SCHEMA}},
         "fallbacks": "default",
         "messages": [{"role": "user", "content": [
             {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": b64}},
@@ -1048,7 +1049,7 @@ def _api(content, schema, max_tokens=16000):
     payload = {
         "model": os.environ.get("READER_MODEL", "claude-opus-5-6"),
         "max_tokens": max_tokens,
-        "output_config": {"effort": "high", "format": {"type": "json_schema", "schema": schema}},
+        "output_config": {"effort": os.environ.get("READER_EFFORT", "high"), "format": {"type": "json_schema", "schema": schema}},
         "fallbacks": "default",
         "messages": [{"role": "user", "content": content}],
     }
