@@ -23,7 +23,8 @@ export AGENT_TOOLS=/root/reader/drawing_reader.py
 export AGENT_ACTIONS=
 export CHAT_CONTEXT_FILE=
 export CHAT_PORT=8789
-export READER_MODEL=claude-opus-5-6
+export READER_MODEL=claude-sonnet-5-6
+export READER_EFFORT=medium
 ENV
 fi
 cat > /root/start_reader_chat.sh <<'SH'
