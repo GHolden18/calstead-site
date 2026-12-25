@@ -20,7 +20,7 @@ catches, and catch labels from each agent's fixed list). The database rejects an
 | `supabase/migrations/` | Tables, privacy rules (row-level security) and the `report_counts` endpoint |
 | `supabase/functions/` | `stripe-webhook` (Stripe to portal invoices) and `billing-portal` (opens Stripe's page to change how a client pays) |
 | `planner/` | The production planner's page. Its agent is `agent-kit/planner.py` (tests: `agent-kit/test_planner.py`); made-up vendor emails are in `demo/planner/` |
-| `buyer/` | The steel buyer's page. Its agent is `agent-kit/buyer.py`; `agent-kit/won_order.py` works out each plant's steps and the steel list, which the planner hands to it (tests: `agent-kit/test_buyer.py`) |
+| `buyer/` | The steel buyer's page. Its agent is `agent-kit/buyer.py`; `agent-kit/won_order.py` works out where each step is done (our shop, another plant or an outside vendor) and the steel list, which the planner hands to it (tests: `agent-kit/test_buyer.py`) |
 | `agent-kit/report_counts.py` | Drop-in script an agent runs to send its daily counts |
 
 `guard.js` runs first on every portal page: it moves http visitors to https and hides the page inside another site's frame. Each page

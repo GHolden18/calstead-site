@@ -31,7 +31,7 @@ class WonOrder(unittest.TestCase):
         self.x, self.d = x, w.draft(x["job"], x["setups"]["shop"]["places"], x["stock"])
 
     def test_order_email_never_rounds_a_price(self):
-        self.assertEqual([buyer.per_lb(p) for p in (.66, .645, .7, 1, .6125)], ["0.66", "0.645", "0.70", "1.00", "0.6125"])
+        self.assertEqual([b.per_lb(p) for p in (.66, .645, .7, 1, .6125)], ["0.66", "0.645", "0.70", "1.00", "0.6125"])
 
     def test_weights_by_hand(self):
         s = {x["id"]: x for x in self.d["steel"]}
