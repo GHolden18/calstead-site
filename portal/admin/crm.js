@@ -77,10 +77,16 @@ window.PortalOutreach = { make({ api, root, drawNav }) {
           ok(await sb.from("crm_market").upsert(m.rows.slice(i, i + 1000).map((r) => Object.fromEntries(m.columns.map((c, k) => [c, r[k]])))));
           tell(`${P.fmt(Math.min(i + 1000, m.rows.length))} of ${P.fmt(m.rows.length)} manufacturers`);
         }
-        const have = new Map(ok(await sb.from("crm_companies").select("id, name, market_id")).map((c) => [c.name, c]));
+        const have = new Map(ok(await sb.from("crm_companies").select("id, name, market_id, slug, logo, makes, demo_part, batch, itar, checks")).map((c) => [c.name, c]));
         for (const { contacts, log, follow, ...c } of f.companies) {
           const old = have.get(c.name);
-          if (old) { if (c.market_id && !old.market_id) ok(await sb.from("crm_companies").update({ market_id: c.market_id }).eq("id", old.id)); continue; }
+          if (old) {   // already here: only fill what's blank
+            const add = {}; for (const k of ["market_id", "slug", "logo", "makes", "demo_part", "batch"]) if (c[k] && !old[k]) add[k] = c[k];
+            if (c.itar && c.itar !== "unclear" && old.itar === "unclear") add.itar = c.itar;
+            if (c.checks && Object.keys(c.checks).some((k) => !old.checks[k])) add.checks = { ...c.checks, ...old.checks };
+            if (Object.keys(add).length) ok(await sb.from("crm_companies").update(add).eq("id", old.id));
+            continue;
+          }
           const { id } = ok(await sb.from("crm_companies").insert(c).select("id").single());
           try {
             for (const x of contacts) ok(await sb.from("crm_contacts").insert({ ...x, company_id: id }));
