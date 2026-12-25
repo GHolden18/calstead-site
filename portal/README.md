@@ -56,7 +56,9 @@ Set on its agents' `settings`: `app` (reader or planner), `on` (the id of the Ca
 4. Put the project URL and publishable key in `config.js`.
 5. Sign in at `/portal/` with founder@calsteadstudios.com, open the Calstead admin view and add the client, its people
    and its AI employees. "Make key" gives the three lines for the agent's environment file.
-6. Add a "Client sign in" link to the site once real clients use it.
+6. The site header's "Log in" button opens `/portal/`. Nobody can make their own account: only emails on a client's team get a login.
+   The sign-in page gives every email the same answer. Don't set `shouldCreateUser: false`: a person added to a team has no login until
+   their first code, so it would lock them out. The hook in step 3 is what refuses strangers.
 
 ## Stripe (when the first paying client signs)
 

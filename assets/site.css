@@ -42,13 +42,19 @@ p { margin: 0; max-width: var(--measure); }
 
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 var(--gutter); }
 
-/* Top bar: the lockup and three links. */
+/* Top bar: the lockup in the left corner, three links and the client log in in the right one.
+   --edge is the gap from the screen edge to the visible mark and to the button. The logo file has blank space around it,
+   which the negative margin takes back. */
 .bar { position: absolute; top: 0; left: 0; right: 0; z-index: 2; }
-.bar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 10px; padding-bottom: 10px; }
-.bar .logo img { height: 72px; width: auto; margin-left: -18px; }
+.bar { --edge: 40px; }
+.bar .wrap { max-width: none; display: flex; align-items: center; gap: 16px clamp(16px, 3vw, 32px); padding: 14px var(--edge) 10px; }
+.bar .logo { flex: none; margin-right: auto; }
+.bar .logo img { height: 72px; width: auto; max-width: none; margin-left: -15px; }
 .bar nav { display: flex; gap: clamp(16px, 3vw, 32px); }
 .bar nav a { text-decoration: none; font-weight: 500; font-size: 1rem; padding: 8px 0; white-space: nowrap; }
 .bar nav a:hover { text-decoration: underline; text-decoration-color: var(--glow); }
+.bar .login { flex: none; padding: 9px 20px; border-radius: 999px; background: var(--lavender); color: var(--dusk); font-weight: 500; font-size: 1rem; line-height: 1.5; text-decoration: none; white-space: nowrap; }
+.bar .login:hover { background: #fff; }
 
 /* The opening: the brand's waves, full width, with the words on the dark band between them. */
 .open { position: relative; min-height: min(100svh, 860px); display: flex; align-items: center; overflow: hidden; background: var(--dusk); }
@@ -136,10 +142,13 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
   .pair { max-width: 360px; }
   .app, .two { grid-template-columns: minmax(0, 1fr); }
   .app .shot { max-width: 260px; }
-  .bar .logo img { height: 60px; margin-left: -14px; }
-  .bar nav a { font-size: 0.9375rem; }
-  .bar nav { gap: 14px; }
-  .bar .logo img { height: 52px; margin-left: -12px; }
+  /* Logo and Log in share the first row, the links get their own. */
+  .bar { --edge: 20px; }
+  .bar .wrap { flex-wrap: wrap; gap: 0 16px; padding-top: 8px; }
+  .bar .logo img { height: 60px; margin-left: -13px; }
+  .bar .login { padding: 8px 18px; }
+  .bar nav { order: 1; width: 100%; gap: 24px; }
+  .lead { padding-top: 140px; }
   .open .wrap { padding-bottom: 120px; }
 }
 @media (prefers-reduced-motion: reduce) {

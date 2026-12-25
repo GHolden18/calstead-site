@@ -34,6 +34,20 @@
   const sendError = (m) => wait(m) ? `Please wait ${wait(m)} seconds, then ask for a new code.`
     : /rate/i.test(m) ? "Too many sign-in emails just now. Try again in a few minutes." : m;
   const codeError = (m) => /expired|invalid|not found/i.test(m) ? "That code didn't work. Check it, or send a new one. Only the newest code works." : /rate/i.test(m) ? "Too many tries just now. Wait a few minutes, then try again." : m;
+  // Only people on a team can get a login (the only_invited hook in the database refuses everyone else).
+  // The page answers the same way for every email, so it doesn't tell a stranger who our clients are.
+  // That covers the "wait N seconds" reply too, which only an email that is set up can get.
+  const notSetUp = (m) => /isn't on a client account|signups not allowed/i.test(m);
+  const askedAt = {};
+  async function requestCode(email) {
+    const key = email.toLowerCase(), left = 60 - Math.floor((Date.now() - (askedAt[key] || -1e9)) / 1000);
+    if (left > 0) throw new Error(`Ask again after ${left} seconds`);
+    let r = { instant: false };
+    try { r = await api.signIn(email); }
+    catch (err) { if (!notSetUp(err.message) && !wait(err.message)) throw err; }
+    askedAt[key] = Date.now();
+    return r;
+  }
   function askForCode(email) {
     codeEmail = email; $("codeto").textContent = email; $("code").value = ""; say("codeerr"); say("codeok");
     signinStep("codeform"); $("code").focus();
@@ -43,7 +57,7 @@
     say("loginerr"); $("sendlink").disabled = true;
     const email = $("email").value.trim();
     try {
-      const r = await api.signIn(email);
+      const r = await requestCode(email);
       if (r.instant) return await start();
       askForCode(email);
     } catch (err) { say("loginerr", sendError(err.message)); } finally { $("sendlink").disabled = false; }
@@ -61,7 +75,7 @@
   });
   $("newcode").addEventListener("click", async () => {
     say("codeerr"); say("codeok"); $("newcode").disabled = true;
-    try { await api.signIn(codeEmail); $("code").value = ""; say("codeok", "New code sent. The old one no longer works."); $("code").focus(); }
+    try { await requestCode(codeEmail); $("code").value = ""; say("codeok", "If this email is set up, a new code is on its way. Only the newest code works."); $("code").focus(); }
     catch (err) { say("codeerr", sendError(err.message)); } finally { $("newcode").disabled = false; }
   });
   $("otheremail").addEventListener("click", () => { signinStep("signin"); $("email").focus(); $("email").select(); });
