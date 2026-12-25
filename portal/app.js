@@ -142,12 +142,12 @@
       data = null; applyTheme(null);
       $("whoname").textContent = "Calstead admin"; $("whoemail").textContent = user.email || ""; $("whoclient").textContent = "All clients";
       $("whoinit").textContent = "CS"; $("acctco").textContent = "Calstead admin"; $("acctco").hidden = false; $("acct").open = false;
-      document.querySelectorAll(".acctmenu a[href='#account']").forEach((l) => (l.hidden = true));
+      document.querySelectorAll(".acctmenu a.mine").forEach((l) => (l.hidden = true));
       try { await loadAdmin(); } catch (err) { $("loading").textContent = "Couldn't load the admin view: " + err.message; return; }
       $("loading").hidden = true;
       route(); return;
     }
-    document.querySelectorAll(".acctmenu a[href='#account']").forEach((l) => (l.hidden = false));
+    document.querySelectorAll(".acctmenu a.mine").forEach((l) => (l.hidden = false));
     try { data = await api.load(clientId); }
     catch (err) { $("loading").textContent = "Couldn't load your account: " + err.message; return; }
     $("loading").hidden = true;
@@ -179,18 +179,8 @@
   const privacy = (title, text) => `<div class="privacy"><b>●</b><p><b>${title}</b> ${text}</p></div>`;
 
   // ---------- views ----------
-  const agoISO = (iso) => {
-    if (!iso) return "—";
-    const min = Math.round((Date.now() - new Date(iso)) / 60000);
-    if (min < 1) return "just now"; if (min < 60) return min + " min ago";
-    if (min < 60 * 24) return Math.round(min / 60) + " h ago";
-    return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  };
-  const online = (a) => a.last_seen_at && Date.now() - new Date(a.last_seen_at) < 30 * 60000;
   function statusLine() {
-    const live = data.agents.filter(online).length;
-    const last = data.agents.map((a) => a.last_seen_at).filter(Boolean).sort().pop();
-    $("statusline").innerHTML = `<span><i></i>${live} of ${data.agents.length} AI employees checked in</span><span class="hidesm">Last check-in ${last ? new Date(last).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }) : "—"}</span><span class="r">Your data stays on your computers · Calstead stores counts only</span>`;
+    $("statusline").innerHTML = `<span>Calstead's records hold counts only. Your files are kept on your AI employee's computer, which sends Claude what it needs to do the work.</span>`;
     if (isDemo(data.client)) $("statusline").innerHTML = `<span>Demo with made-up numbers</span>`;
     const w = data.agents.reduce((n, a) => n + (a.chat_url ? a.waiting_count || 0 : 0), 0);
     $("navcount").hidden = !w; $("navcount").textContent = w;
@@ -207,41 +197,112 @@
     } else ["--brand", "--brand-ink", "--brand-soft"].forEach((k) => r.removeProperty(k));
   }
 
+  // ---------- Home: what needs a person, a place to start a quote, one line on how it's going ----------
+  const firstName = () => { const me = data.members.find((m) => m.user_id === user.id); return me && me.name ? me.name.trim().split(/\s+/)[0] : ""; };
+  const plural = (n, one, many) => `${P.fmt(n)} ${n === 1 ? one : many || one + "s"}`;
+  const pageOf = (a) => (a.settings && PAGES[a.settings.app]) || null;
+  const toolURL = (a, more) => api.demoChat ? `#agent-${a.id}` : `/portal/${pageOf(a)[0]}/?a=${encodeURIComponent(a.id)}${more || ""}`;
+  const reach = (a) => !!(a.chat_url || (a.settings && a.settings.on) || (api.demoChat && pageOf(a)));
+  // An admin looking into a client's portal sees how many items wait, not what they are, and can't start work there.
+  const insider = () => isDemo(data.client) || data.members.some((m) => m.user_id === user.id);
   function overview() {
-    const m = thisMonth(), last = D.addMonths(m, -1);
-    const t = tot(m), l = tot(last);
-    const training = data.agents.filter((a) => a.status === "training").length;
-    const waiting = data.agents.filter((a) => a.chat_url && a.waiting_count > 0);
-    const nWait = waiting.reduce((n, a) => n + a.waiting_count, 0);
-    const latest = data.reports.find((r) => r.published);
-    const mon = P.monthName(m, { month: "long" });
-    const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
-    const cell = (k, v, sub) => `<div><span class="k">${k}</span><b>${v}</b><small>${sub}</small></div>`;
-    const rows = data.agents.map((a) => {
-      const x = tot(m, a.id);
-      return `<tr class="go" data-go="#agent-${esc(a.id)}"><td><b>${esc(a.name)}</b><span class="sub">${esc(a.job.length > 70 ? a.job.slice(0, 68) + "…" : a.job)}</span></td>
-        <td>${pill(a.status)}</td><td class="mono" style="color:var(--lilac)">${esc(agoISO(a.last_seen_at))}</td>
-        <td class="num">${P.fmt(x.done)}</td><td class="num"${a.chat_url && a.waiting_count ? ' style="color:var(--warn);font-weight:600"' : ""}>${a.chat_url ? P.fmt(a.waiting_count || 0) : "—"}</td>
-        <td class="num">${P.fmt(x.hours)}</td><td class="r"><a class="btn ghost small" href="#agent-${esc(a.id)}">Open</a></td></tr>`;
-    }).join("");
+    const m = thisMonth(), t = tot(m), hour = new Date().getHours(), name = firstName();
+    const hello = `Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}${name ? ", " + name : ""}.`;
+    const latest = data.reports.find((r) => r.published), mon = P.monthName(m, { month: "long" });
+    const by = (s) => data.agents.filter((a) => a.status === s).length, n = data.agents.length;
+    const crew = !n ? "" : by("working") === n ? (n === 1 ? "Your AI employee is working." : `All ${n} of your AI employees are working.`)
+      : [by("working") && `${by("working")} working`, by("training") && `${by("training")} in training`, by("paused") && `${by("paused")} paused`].filter(Boolean).join(", ") + ".";
+    const saved = Math.round(t.hours) > 0 ? ` In ${esc(mon)} ${n === 1 ? "it's" : "they've"} saved you about ${plural(Math.round(t.hours), "hour")}, worth $${P.fmt(t.value)} at $${P.fmt(data.client.hourly_value)} an hour.` : "";
+    const reader = insider() && data.agents.find((a) => a.settings && a.settings.app === "reader" && a.status === "working" && reach(a));
     $("v-overview").innerHTML = `
-      <div class="crumb"><b>Home</b><span>${esc(today)}</span><span class="sp">${latest ? `<a class="btn ghost" href="#report-${latest.month.slice(0, 7)}">${P.monthName(latest.month, { month: "long" })} report</a>` : ""}</span></div>
-      <div class="pad">
-        <div class="strip">
-          ${cell("Hours saved", P.fmt(t.hours), mon + " · last month " + P.fmt(l.hours))}
-          ${cell("Items handled", P.fmt(t.done), mon)}
-          ${cell("Needs you", P.fmt(nWait), nWait ? "waiting now" : "nothing waiting")}
-          ${cell("Flagged for you", P.fmt(t.caught), mon)}
-          ${cell("Est. labor value", "$" + P.fmt(t.value), "at $" + P.fmt(data.client.hourly_value) + " an hour")}
-        </div>
-        <div class="pn"><div class="ph">AI employees<span>${data.agents.length} on your account${training ? " · " + training + " in training" : ""}</span></div>
-          ${data.agents.length ? `<table class="agtable"><tr><th>AI employee</th><th>Status</th><th>Last check-in</th><th class="r">Done in ${esc(P.monthName(m, { month: "short" }))}</th><th class="r">Needs you</th><th class="r">Hours saved</th><th></th></tr>${rows}</table>`
-            : `<p class="empty">Your first AI employee will show up here once its build starts.</p>`}</div>
-        <div class="pn"><div class="ph">Needs you<span>${nWait ? nWait + " waiting" : "All clear"}</span></div>
-          ${waiting.length ? `<table class="needtable">${waiting.map((a) => `<tr class="go" data-go="#agent-${esc(a.id)}/needs"><td><b>${esc(a.name)}</b></td><td>${P.fmt(a.waiting_count)} ${a.waiting_count === 1 ? "item is" : "items are"} waiting for your OK</td><td class="mono" style="color:var(--lilac)">${esc(agoISO(a.last_seen_at))}</td><td class="r"><a class="btn small" href="#agent-${esc(a.id)}/needs">Review</a></td></tr>`).join("")}</table>`
-            : `<p class="empty">Nothing is waiting on you.</p>`}</div>
+      <div class="home">
+        <h1 id="hello" aria-live="polite">${esc(hello)}</h1>
+        <div class="pn" id="todo">${n ? `<p class="empty">Checking what needs you…</p>` : `<p class="empty">Your first AI employee will show up here once Gabe has built it. There's nothing you need to do yet.</p>`}</div>
+        ${reader ? `<div class="quotebox" id="quotebox"></div>` : ""}
+        <p class="homeline">${n ? `<a href="#employees">${esc(crew)}</a>${saved}` : ""}${latest ? ` <a href="#report-${latest.month.slice(0, 7)}">See the ${P.monthName(latest.month, { month: "long" })} report</a>` : ""}</p>
       </div>`;
-    $("v-overview").querySelectorAll("tr[data-go]").forEach((tr) => tr.addEventListener("click", (e) => { if (!e.target.closest("a")) location.hash = tr.dataset.go; }));
+    if (reader) quoteBox(reader);
+    if (n) loadTodo(hello);
+  }
+
+  // Each AI employee keeps its own list of what's waiting. The browser asks them directly, so Calstead's database still holds counts only.
+  const recentDay = (iso) => Date.now() - new Date(iso) < 30 * 864e5;
+  async function waitingFor(a) {
+    const app = a.settings && a.settings.app, call = await toolLink(a);
+    if (app === "reader" || app === "steel") {
+      let reads = ((await call("/x/reads")).reads || []).filter((r) => r.status === "done" && r.questions && recentDay(r.at));
+      if (isDemo(data.client)) reads = reads.filter((r) => (a.settings.reads || []).includes(r.id));
+      const full = await Promise.all(reads.slice(0, 8).map((r) => call("/x/reads/" + r.id).then((j) => ({ r, res: (j.read || j).result || {} }))));
+      return full.map(({ r, res }) => ({ r, open: (res.questions || []).filter((q) => !q.answer).length })).filter((o) => o.open)
+        .map(({ r, open }) => ({ title: `${r.description || r.part_no || r.project || r.name}: ${plural(open, "question")} before you can ${app === "steel" ? "bid" : "quote"}`, sub: [r.customer || r.gc, r.description && r.part_no].filter(Boolean).join(", "), btn: "Answer questions", href: toolURL(a, "&r=" + r.id) }));
+    }
+    if (app === "planner") {
+      const p = (await call("/x/plan")).plan;
+      return p && p.waiting && (!p.sample || isDemo(data.client)) ? [{ title: `${plural(p.waiting, "vendor change")} to check`, sub: "The plan stays as it is until you accept.", btn: "See the changes", href: toolURL(a, "&tab=updates") }] : [];
+    }
+    if (app === "buyer") {
+      const s = (await call("/x/state")).state;
+      if (!s || (s.sample && !isDemo(data.client))) return [];
+      const act = { buy: ["Compare the supplier prices.", "Open buying"], late: ["Late, short, or missing a delivery date.", "See the order"], count: ["Check the count against the truck.", "See the count"], mail: ["Nothing is used until you accept it.", "Read messages"] };
+      return [...(s.waiting ? [{ tab: "mail", text: `${plural(s.waiting, "supplier message")} to check` }] : []), ...(s.todo || [])].map((i) => ({ title: i.text.replace(/\.$/, ""), sub: (act[i.tab] || act.buy)[0], btn: (act[i.tab] || act.buy)[1], href: toolURL(a, "&tab=" + i.tab) }));
+    }
+    return ((await call("/needs")).items || []).map((i) => ({ title: i.title, sub: i.kind === "draft_reply" ? "A reply is written. It won't go out until you send it from Gmail." : "Waiting for your OK.", btn: i.kind === "draft_reply" ? "Read the reply" : "Review", href: `#agent-${a.id}/needs` }));
+  }
+  let todoRun = 0;
+  async function loadTodo(hello) {
+    const run = ++todoRun, asked = data.agents.filter((a) => a.status !== "paused" && reach(a));
+    const member = insider();
+    const countOnly = (a) => (a.chat_url && a.waiting_count ? [{ title: `${a.name} has ${plural(a.waiting_count, "item")} waiting`, sub: "", btn: "Review", href: `#agent-${a.id}/needs`, n: a.waiting_count }] : []);
+    const slow = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("no answer")), 12000))]);
+    const got = await Promise.all(asked.map((a) => (member ? slow(waitingFor(a)).then((items) => ({ a, items }), () => ({ a, items: countOnly(a), lost: true })) : { a, items: countOnly(a) })));
+    if (run !== todoRun || !$("todo")) return;   // they moved on
+    const items = got.flatMap((g) => g.items), lost = got.filter((g) => g.lost).map((g) => g.a.name), count = items.reduce((n, i) => n + (i.n || 1), 0);
+    $("hello").textContent = `${hello} ${count ? `${plural(count, "thing")} ${count === 1 ? "needs" : "need"} you.` : lost.length || !member ? "" : "Nothing needs you right now."}`.trim();
+    $("todo").innerHTML = items.map((i) => `<div class="todo"><div><b>${esc(i.title)}</b>${i.sub ? `<p>${esc(i.sub)}</p>` : ""}</div><a class="btn" href="${esc(i.href)}">${esc(i.btn)}</a></div>`).join("")
+      + (lost.length ? `<p class="todonote">Couldn't reach ${lost.length === 1 ? esc(lost[0].replace(/^The /, "the ")) : `${lost.length} of your AI employees`} just now, so something may be missing here. Try again in a few minutes.</p>` : "")
+      + (!items.length && !lost.length ? `<p class="empty">${member ? "You're all caught up. Anything that needs an answer will show up here." : "Only this client's own people can see what's waiting for them here."}</p>` : "");
+    $("navcount").hidden = !count; $("navcount").textContent = count;
+  }
+
+  // Start a quote from Home: the file goes straight to the drawing reader's computer, then its page opens.
+  function quoteBox(a, held) {
+    const box = $("quotebox"), draw = (t) => { box.innerHTML = t; };
+    const msg = (t) => { $("qerr").textContent = t; $("qerr").hidden = !t; };
+    draw(`<div class="qtop"><div><h2>Start a quote</h2><p>Drop a drawing or the whole RFQ here.</p></div><button type="button" class="ghost" id="qpick">Choose files</button></div>
+      <label class="qok"><input type="checkbox" id="qok"> This is commercial work, not ITAR or export-controlled.</label>
+      <p class="note" id="qheld" hidden></p><p class="err" id="qerr" role="alert" hidden></p><input type="file" id="qfile" multiple hidden>`);
+    const take = async (list) => {
+      if (!list.length) return;
+      held = list; msg("");
+      const label = list.length === 1 ? list[0].name : list.length + " files";
+      if (!$("qok").checked) { $("qheld").textContent = `${label} added. Tick the box above to start.`; $("qheld").hidden = false; $("qok").focus(); return; }
+      if (list.length > 60) return msg("Up to 60 files at a time. Zip them, or send smaller groups.");
+      if (list.reduce((n, f) => n + f.size, 0) > 50e6) return msg("Files can add up to 50 MB. Send them in smaller groups.");
+      box.querySelectorAll("button,input").forEach((b) => (b.disabled = true));
+      $("qheld").textContent = `Sending ${label}…`; $("qheld").hidden = false;
+      try {
+        const files = await Promise.all(list.map((f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ name: f.name, type: f.type, data: String(r.result).split(",")[1] || "" }); r.onerror = () => no(new Error("That file couldn't be opened.")); r.readAsDataURL(f); })));
+        const id = (await (await toolLink(a))("/x/read", { method: "POST", body: JSON.stringify({ files, commercial: true, context: "" }) })).read.id;
+        if (isDemo(data.client) && api.sb) await api.sb.from("agents").update({ settings: { ...a.settings, reads: [id, ...(a.settings.reads || [])].slice(0, 200) } }).eq("id", a.id);
+        location.href = toolURL(a, "&r=" + id);
+      } catch (err) { quoteBox(a); $("qerr").textContent = /fetch/i.test(err.message) ? "The drawing reader's computer isn't answering. Try again in a minute." : err.message; $("qerr").hidden = false; }
+    };
+    $("qpick").onclick = () => $("qfile").click();
+    $("qfile").onchange = () => take([...$("qfile").files]);
+    $("qok").onchange = () => { if ($("qok").checked && held) take(held); };
+    box.ondragover = (e) => { e.preventDefault(); box.classList.add("over"); };
+    box.ondragleave = () => box.classList.remove("over");
+    box.ondrop = (e) => { e.preventDefault(); box.classList.remove("over"); take([...e.dataTransfer.files]); };
+  }
+
+  function employees() {
+    const m = thisMonth(), mon = esc(P.monthName(m, { month: "short" }));
+    $("v-employees").innerHTML = `<div class="crumb"><b>AI employees</b></div>
+      <div class="pad"><div class="pn">${data.agents.length ? `<table class="emptable"><tr><th>Name</th><th>Status</th><th class="r">Done in ${mon}</th><th class="r">Hours saved</th><th></th></tr>${data.agents.map((a) => {
+        const x = tot(m, a.id);
+        return `<tr class="go" data-go="#agent-${esc(a.id)}"><td><b>${esc(a.name)}</b><span class="sub">${esc(a.job)}</span></td><td>${pill(a.status)}</td><td class="num">${P.fmt(x.done)} ${esc(a.unit)}</td><td class="num">${P.fmt(x.hours)}</td><td class="r"><a class="btn ghost" href="#agent-${esc(a.id)}">Open</a></td></tr>`;
+      }).join("")}</table>` : `<p class="empty">Your first AI employee will show up here once Gabe has built it.</p>`}</div></div>`;
+    $("v-employees").querySelectorAll("tr[data-go]").forEach((tr) => tr.addEventListener("click", (e) => { if (!e.target.closest("a")) location.hash = tr.dataset.go; }));
   }
 
   function weeks(agentId, n) {
@@ -260,46 +321,43 @@
 
   // Agents with their own page: settings.app -> folder and button label.
   const PAGES = { reader: ["reader", "Open drawing reader"], steel: ["steel", "Open bid reader"], planner: ["planner", "Open planner"], buyer: ["buyer", "Open steel buyer"] };
-  const TABS = [["needs", "Needs you"], ["overview", "Overview"], ["chat", "Chat"], ["did", "What it did"], ["knows", "What it knows"], ["settings", "Settings"]];
+  const TABS = [["needs", "Needs you"], ["overview", "Overview"], ["chat", "Chat"], ["did", "What it did"], ["knows", "Its rules"], ["settings", "Settings"]];
   function agentView(a, tab) {
     const m = thisMonth(), x = tot(m, a.id);
-    const recent = data.summaries.filter((r) => r.agent_id === a.id && r.day >= D.addDays(D.today(), -30));
-    const up = recent.filter((r) => r.uptime_pct != null);
-    const uptime = up.length ? (up.reduce((s, r) => s + Number(r.uptime_pct), 0) / up.length).toFixed(1) + "%" : "–";
     const wk = weeks(a.id, 8), mx = Math.max(1, ...wk.map((w) => w.done));
     const types = Object.entries(x.byType).sort((p, q) => q[1] - p[1]);
     const acts = [
-      ...data.summaries.filter((r) => r.agent_id === a.id).slice(-60).map((r) => ({ day: r.day, k: 0, text: `${P.fmt(r.done)} ${a.unit}${r.caught ? ` · ${P.fmt(r.caught)} flagged for you` : " · nothing needed you"}` })),
+      ...data.summaries.filter((r) => r.agent_id === a.id).slice(-60).map((r) => ({ day: r.day, k: 0, text: `${P.fmt(r.done)} ${a.unit}${r.caught ? ` · ${P.fmt(r.caught)} ${r.caught === 1 ? "problem" : "problems"} caught` : ""}` })),
       ...data.notes.filter((n) => n.agent_id === a.id).map((n) => ({ day: n.day, k: 1, text: n.note })),
     ].sort((p, q) => (q.day > p.day ? 1 : q.day < p.day ? -1 : q.k - p.k)).slice(0, 10);
     const training = a.status === "training";
     const live = !!a.chat_url;
     const tabs = TABS.filter(([k]) => live || k === "overview" || k === "settings");
     if (!tabs.some(([k]) => k === tab)) tab = live && a.waiting_count ? "needs" : "overview";
-    $("v-agent").innerHTML = `<div class="crumb"><a href="#overview">Home</a><i class="slash">/</i><b>${esc(a.name)}</b>${pill(a.status)}
+    $("v-agent").innerHTML = `<div class="crumb"><a href="#employees">AI employees</a><i class="slash">/</i><b>${esc(a.name)}</b>${pill(a.status)}
         <span class="sp noprint">${(live || (a.settings && a.settings.on)) && a.settings && PAGES[a.settings.app] ? `<a class="btn" href="/portal/${PAGES[a.settings.app][0]}/?a=${encodeURIComponent(a.id)}">${PAGES[a.settings.app][1]}</a>` : ""}<button class="ghost" type="button" id="askbtn">Ask for a change</button></span></div>
       <p class="sub">${esc(a.job)} <span>${esc(a.runs_on)}</span></p>
       <nav class="atabs noprint" role="tablist" aria-label="${esc(a.name)}">${tabs.map(([k, t]) => `<button type="button" role="tab" data-atab="${k}" aria-selected="${k === tab}">${t}${k === "needs" ? `<em id="tabneed"${a.waiting_count ? "" : " hidden"}>${P.fmt(a.waiting_count || 0)}</em>` : ""}</button>`).join("")}</nav>
       ${live ? `<section class="atab" data-tab="needs">${needsPanel(a)}</section>` : ""}
       <section class="atab" data-tab="overview">
       ${live ? `<div class="panel livepanel" id="livepanel" hidden></div>` : ""}
-      <div class="kpis" id="countkpis">
+      <div class="kpis${training ? "" : " three"}" id="countkpis">
         ${kpi(P.fmt(x.hours), "hours saved", "this month")}
-        ${kpi(P.fmt(x.caught), "flagged for you", "this month, things that needed a person")}
+        ${kpi(P.fmt(x.caught), "problems it caught", "this month")}
         ${kpi(P.fmt(x.done), esc(a.unit), "this month")}
-        ${training ? kpi(D.parse(a.started_on).toLocaleString("en-US", { month: "short", day: "numeric" }), "in training since", "") : kpi(uptime, "uptime", "last 30 days")}
+        ${training ? kpi(D.parse(a.started_on).toLocaleString("en-US", { month: "short", day: "numeric" }), "in training since", "") : ""}
       </div>
       <div class="grid2">
         <div class="panel" style="margin-top:0"><h2>Work by week</h2>
           <div class="bars">${wk.map((w) => `<div class="bar"><span>${esc(w.label)}</span><div><i style="width:${(w.done / mx) * 100}%"></i></div><b>${P.fmt(w.done)}</b></div>`).join("")}</div>
-          <h2 style="margin-top:26px">What it flagged this month</h2>
-          ${types.length ? `<ul class="list">${types.map(([k, v]) => `<li><span>${esc(k)}</span><b>${P.fmt(v)}</b></li>`).join("")}</ul>` : `<p class="empty">${training ? "Nothing yet. It is still in training." : "Nothing flagged this month."}</p>`}
+          <h2 style="margin-top:26px">Problems it caught this month</h2>
+          ${types.length ? `<ul class="list">${types.map(([k, v]) => `<li><span>${esc(k)}</span><b>${P.fmt(v)}</b></li>`).join("")}</ul>` : `<p class="empty">${training ? "Nothing yet. It is still in training." : "No problems caught this month."}</p>`}
         </div>
         <div class="panel" style="margin-top:0"><h2>Recent activity</h2>
           ${acts.length ? `<ul class="list log">${acts.map((l) => `<li><time>${P.dayName(l.day)}${l.k ? " · Gabe" : ""}</time>${esc(l.text)}</li>`).join("")}</ul>` : `<p class="empty">No activity yet.</p>`}
         </div>
       </div>
-      ${privacy("Counts only.", `Your AI employee sends Calstead a short summary each day, like "41 ${esc(a.unit)}, 27 flagged". The work itself never leaves your accounts.`)}
+      ${privacy("Counts only.", `Your AI employee sends Calstead a short summary each day, like "41 ${esc(a.unit)}, 3 problems caught". Your files and messages aren't stored in Calstead's records.`)}
       </section>
       ${live ? `<section class="atab" data-tab="chat">${chatPanel(a)}</section><section class="atab" data-tab="did">${didPanel(a)}</section><section class="atab" data-tab="knows">${knowsPanel(a)}</section>` : ""}
       <section class="atab" data-tab="settings">${controls(a)}</section>`;
@@ -397,8 +455,8 @@
         ],
       },
       needs: [
-        { id: "n1", at: now() - 1500, kind: "draft_reply", title: "Reply to Tom Becker: Quote for 40 brackets?", body: "Hi Tom,\n\nThanks for sending the drawing. We can quote the 40 brackets this week. Could you confirm the finish you need, powder coat or bare?\n\nGabe", context: "Hi, can you quote 40 of the attached brackets in A36? We need them by the end of January. Thanks, Tom", status: "waiting" },
-        { id: "n2", at: now() - 5400, kind: "draft_reply", title: "Reply to Sara Lin: Invoice 1182 question", body: "Hi Sara,\n\nGood catch. I'll check invoice 1182 against the PO and get back to you by tomorrow.\n\nGabe", context: "The total on invoice 1182 doesn't match our PO. Can you take a look?", status: "waiting" },
+        { id: "n1", at: now() - 1500, kind: "draft_reply", title: "Reply to Tom Becker: Quote for 40 brackets?", body: "Hi Tom,\n\nThanks for sending the drawing. We can quote the 40 brackets this week. Could you confirm the finish you need, powder coat or bare?\n\nDana", context: "Hi, can you quote 40 of the attached brackets in A36? We need them by the end of January. Thanks, Tom", status: "waiting" },
+        { id: "n2", at: now() - 5400, kind: "draft_reply", title: "Reply to Sara Lin: Invoice 1182 question", body: "Hi Sara,\n\nGood catch. I'll check invoice 1182 against the PO and get back to you by tomorrow.\n\nDana", context: "The total on invoice 1182 doesn't match our PO. Can you take a look?", status: "waiting" },
       ],
       activity: [
         { id: "e1", at: now() - 900, kind: "labelled", text: "Labelled “Quote for 40 brackets?” from Tom Becker as Needs reply", can_undo: true },
@@ -416,6 +474,12 @@
     const fake = async (path, opt = {}) => {
       const body = opt.body ? JSON.parse(opt.body) : {};
       let m;
+      const app = a.settings && a.settings.app, READ = { id: "de0000000001", at: new Date().toISOString(), status: "done", description: "Mounting bracket", part_no: "MB-2210", customer: "Prairie Ag", questions: 3 };
+      if (app && path === "/needs") return { items: [] };
+      if (path === "/x/reads") return { reads: [READ] };
+      if (path === "/x/reads/" + READ.id) return { read: { ...READ, result: { questions: [{ answer: "" }, { answer: "" }, { answer: "Zinc" }] } } };
+      if (path === "/x/read") { await sleep(700); return { read: { id: READ.id } }; }
+      if (path === "/x/plan") return { plan: { waiting: 1 } };
       if (path === "/convos" && !opt.method) return { convos: [...d.convos].sort((p, q) => q.updated - p.updated) };
       if (path === "/convos") { const c = { id: id(), title: "", updated: now() }; d.convos.push(c); d.msgs[c.id] = []; return { convo: c }; }
       if ((m = path.match(/^\/convos\/(\w+)$/))) return { convo: d.convos.find((c) => c.id === m[1]), messages: [...(d.msgs[m[1]] || [])] };
@@ -474,6 +538,12 @@
       return new Response(JSON.stringify(await fake(path, opt)), { headers: { "Content-Type": "application/json" } });
     };
     return fake;
+  }
+  async function toolLink(a) {
+    if (api.demoChat) return agentLink(a);
+    const host = api.sb ? await window.DemoPortal.host(api.sb, a) : a;
+    if (!host || !host.chat_url) throw new Error("Its computer is starting up. Try again in a few minutes.");
+    return agentLink(host);
   }
   function agentLink(a) {
     // ?demo&agent=http://localhost:PORT on localhost tests the page against a real agent helper.
@@ -538,13 +608,13 @@
   const ownNote = (a) => `Kept on ${esc(a.name)}'s own computer and shared with your team. Calstead doesn't store it.`;
   function needsPanel(a) {
     return `<div class="panel noprint needs" id="needs"><div class="chathead"><h2>Needs you</h2><span class="tag due" id="needcount" hidden></span></div>
-      <div id="needlist"><p class="empty">Checking…</p></div><p class="note" style="margin-top:10px">Nothing here happens until you approve it. ${ownNote(a)}</p></div>`;
+      <div id="needlist"><p class="empty">Checking…</p></div><p class="note" style="margin-top:10px">Nothing here happens until you say so. ${ownNote(a)}</p></div>`;
   }
   function chatPanel(a) {
     return `<div class="panel noprint chat2" id="chat">
       <div class="chathead"><h2>Chat with ${esc(a.name)}</h2><span class="pill" id="chatstate"><i></i>Connecting…</span></div>
       <div class="chatgrid">
-        <aside class="convos" aria-label="Conversations"><button type="button" class="ghost small" id="newconvo">+ New conversation</button><ul id="convolist"></ul></aside>
+        <div class="convos" role="navigation" aria-label="Conversations"><button type="button" class="ghost small" id="newconvo">+ New conversation</button><ul id="convolist"></ul></div>
         <div class="chatmain">
           <div class="convobar"><select id="convosel" aria-label="Conversation"></select><button type="button" class="ghost small" id="newconvo2">+ New</button></div>
           <div class="chatlog" id="chatlog" aria-live="polite"><p class="empty">Loading the conversation…</p></div>
@@ -576,7 +646,7 @@
     return `<div class="panel noprint" id="did"><h2>What it did</h2><ul class="list log" id="didlist"><li><span>Loading…</span></li></ul><p class="note" style="margin-top:10px">Last 7 days. Undo puts a label back the way it was.</p></div>`;
   }
   function knowsPanel(a) {
-    return `<div class="panel noprint" id="knows"><h2>What it knows</h2><ul class="list rules" id="rulelist"><li><span>Loading…</span></li></ul>
+    return `<div class="panel noprint" id="knows"><h2>Its rules</h2><ul class="list rules" id="rulelist"><li><span>Loading…</span></li></ul>
         <form class="chatform" id="ruleform"><input id="rulein" maxlength="500" placeholder="Teach it a rule, like “Always flag emails from the bank”"><button class="ghost">Add</button></form>
         <p class="note" style="margin-top:10px">It follows these on every run. Every change is kept, so a rule can be put back.</p></div>`;
   }
@@ -595,22 +665,23 @@
       if ($("tabneed")) { $("tabneed").hidden = !items.length; $("tabneed").textContent = items.length; }
       box.innerHTML = items.length ? items.map((i) => `<div class="need" data-need="${esc(i.id)}">
           <div class="needtop"><b>${esc(i.title)}</b><time>${esc(when(i.at))}</time></div>
-          ${i.context ? `<details><summary>Their email</summary><p>${esc(i.context)}</p></details>` : ""}
-          <label class="note" for="nb-${esc(i.id)}">Draft reply (edit before approving if you like)</label>
+          ${i.context ? `<details open><summary>Their email</summary><p>${esc(i.context)}</p></details>` : ""}
+          <label class="note" for="nb-${esc(i.id)}">The reply (you can change it)</label>
           <textarea id="nb-${esc(i.id)}" rows="5">${esc(i.body)}</textarea>
-          <div class="needbtns"><button type="button" data-approve>Approve</button><button type="button" class="ghost" data-skip>Skip</button><span class="note" data-msg></span></div></div>`).join("")
+          <div class="needbtns"><button type="button" data-approve>${i.kind === "draft_reply" ? "Save to my Gmail Drafts" : "Approve"}</button><button type="button" class="ghost" data-skip>Skip</button>${i.kind === "draft_reply" ? `<span class="note">You still need to send it from Gmail.</span>` : ""}<span class="note" data-msg></span></div></div>`).join("")
         : `<p class="empty">Nothing waiting. It will ask here before doing anything that needs a person.</p>`;
       box.querySelectorAll(".need").forEach((el) => {
-        const id = el.dataset.need, msg = el.querySelector("[data-msg]");
+        const id = el.dataset.need, kind = (items.find((i) => i.id === id) || {}).kind, msg = el.querySelector("[data-msg]");
         const act = async (action) => {
           el.querySelectorAll("button").forEach((b) => (b.disabled = true));
           try {
             const r = await call("/needs/" + id, { method: "POST", body: JSON.stringify({ action, body: el.querySelector("textarea").value }) });
-            el.classList.add("done"); el.innerHTML = `<p class="ok" style="margin:0">${esc(r.note || "Done.")}</p>`;
+            el.classList.add("done"); el.innerHTML = `<p class="ok" style="margin:0">${esc(r.note || "Done.")}${action === "approve" && kind === "draft_reply" ? ` <b>It hasn't been sent yet.</b> <a href="https://mail.google.com/mail/#drafts" target="_blank" rel="noopener">Open Gmail Drafts</a>` : ""}</p>`;
             loadDid();
             const left = box.querySelectorAll(".need:not(.done)").length;
             $("needcount").hidden = !left; $("needcount").textContent = left + " waiting";
             if ($("tabneed")) { $("tabneed").hidden = !left; $("tabneed").textContent = left; }
+            const all = Math.max(0, (Number($("navcount").textContent) || 0) - 1); $("navcount").hidden = !all; $("navcount").textContent = all;
           } catch (err) { msg.textContent = err.message; msg.className = "err"; el.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
         };
         el.querySelector("[data-approve]").onclick = () => act("approve");
@@ -713,7 +784,7 @@
       if (!rule) { o.hidden = true; return; }
       o.hidden = false;
       o.innerHTML = `<p><b>Save this as a rule?</b> ${esc(rule)}</p><div class="needbtns"><button type="button" id="rulesave">Save rule</button><button type="button" class="ghost" id="ruleno">No thanks</button></div>`;
-      $("rulesave").onclick = async () => { try { await call("/rules", { method: "POST", body: JSON.stringify({ text: rule }) }); o.innerHTML = `<p class="ok" style="margin:0">Saved. It's in What it knows.</p>`; } catch (err) { o.innerHTML = `<p class="err">${esc(err.message)}</p>`; } };
+      $("rulesave").onclick = async () => { try { await call("/rules", { method: "POST", body: JSON.stringify({ text: rule }) }); o.innerHTML = `<p class="ok" style="margin:0">Saved. It's under Its rules.</p>`; } catch (err) { o.innerHTML = `<p class="err">${esc(err.message)}</p>`; } };
       $("ruleno").onclick = () => (o.hidden = true);
     };
     const drawConvos = () => {
@@ -908,8 +979,8 @@
     $("v-report").innerHTML = `<div class="crumb noprint"><a href="#reports">Reports</a><i class="slash">/</i><b>${P.monthName(month)}</b><span class="sp"><button class="ghost" type="button" onclick="window.print()">Save as PDF</button></span></div>
       <div class="head rep"><div><h1>${P.monthName(month)} report for ${esc(data.client.name)}</h1><p>${esc(r.headline)}</p></div></div>
       <div class="kpis">
-        ${kpi(P.fmt(t.hours), "hours saved", "")}${kpi(P.fmt(t.caught), "flagged for you", "")}
-        ${kpi("$" + P.fmt(t.value), "est. labor value", "")}${kpi(P.fmt(t.done), "tasks done", "")}
+        ${kpi(P.fmt(t.hours), "hours saved", "")}${kpi(P.fmt(t.caught), "problems caught", "")}
+        ${kpi("$" + P.fmt(t.value), "value of the time saved", "")}${kpi(P.fmt(t.done), "tasks done", "")}
       </div>
       <div class="panel rep" style="margin-top:0"><h2 style="margin-top:0">By AI employee</h2>
         <table class="stack"><thead><tr><th>AI employee</th><th>Done</th><th>Caught</th><th>Hours saved</th></tr></thead><tbody>
@@ -928,7 +999,7 @@
     const dueLbl = (d) => (d ? D.parse(d).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
     const tag = (i) => i.status === "paid" ? '<span class="tag">Paid</span>' : i.status === "open" ? `<span class="tag due">Due ${esc(dueLbl(i.due_date))}</span>` : `<span class="tag due">${esc(i.status)}</span>`;
     const act = (i) => i.status === "open" && i.hosted_url ? `<button data-pay="${esc(i.hosted_url)}">Pay</button>` : i.pdf_url ? `<a class="btn ghost" href="${esc(i.pdf_url)}" data-receipt target="_blank" rel="noopener" style="padding:8px 16px;min-height:40px">Receipt</a>` : "";
-    $("v-billing").innerHTML = `<div class="crumb"><b>Billing</b><span>Calstead fee only. AI and computer usage is billed by each vendor.</span></div>
+    $("v-billing").innerHTML = `<div class="crumb"><b>Billing</b><span>Your plan includes a monthly allowance for AI use.</span></div>
       ${due ? `<div class="due-card"><div><span>Due ${esc(dueLbl(due.due_date))}</span><b>${P.money(due.amount_cents)}</b><span class="note" style="color:inherit">Invoice ${esc(due.number)} · ${esc(due.description)}${due.period ? ", " + esc(due.period) : ""}</span></div>
         ${due.hosted_url ? `<button data-pay="${esc(due.hosted_url)}">Pay invoice</button>` : `<span class="note" style="color:inherit">Payment details are on the emailed invoice.</span>`}</div>`
         : `<div class="due-card"><div><span>Nothing due</span><b>$0.00</b><span class="note" style="color:inherit">You're all paid up.</span></div></div>`}
@@ -1031,7 +1102,7 @@
       });
     };
     $("copyinvite").onclick = async () => {
-      const t = `You've been added to ${data.client.name}'s Calstead portal.\n\nSign in at ${location.origin}/portal/ with this email address. There's no password: it emails you a link. Open the link in the same browser you signed in from.`;
+      const t = `You've been added to ${data.client.name}'s Calstead portal.\n\nSign in at ${location.origin}/portal/ with this email address. There's no password. We email you a code, and you type it in.`;
       try { await navigator.clipboard.writeText(t); $("copyinvite").textContent = "Copied"; } catch (_) { $("teammsg").textContent = t; $("teammsg").hidden = false; }
     };
   }
@@ -1050,10 +1121,10 @@
     const agent = ah.startsWith("agent-") && data.agents.find((a) => "agent-" + a.id === ah);
     if (agent) { v = "agent"; agentView(agent, atab); }
     else if (/^report-\d{4}-\d{2}$/.test(h)) { v = "report"; report(h.slice(7)); }
-    else if (["reports", "billing", "account"].includes(h)) { v = h; ({ reports, billing, account })[h](); }
+    else if (["employees", "reports", "billing", "account"].includes(h)) { v = h; ({ employees, reports, billing, account })[h](); }
     else overview();
     document.querySelectorAll(".view").forEach((s) => s.classList.toggle("on", s.id === "v-" + v));
-    const nav = v === "agent" ? "overview" : v === "report" ? "reports" : v;
+    const nav = v === "agent" ? "employees" : v === "report" ? "reports" : v;
     document.querySelectorAll("aside a[data-v]").forEach((l) => l.classList.toggle("cur", l.dataset.v === nav));
     window.scrollTo(0, 0);
   }

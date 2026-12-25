@@ -59,18 +59,19 @@
 
 <div id="app">
   <aside id="sidenav">
-    <div class="brandrow"><a class="brandhome" href="#overview" title="Back to Overview"><img src="/assets/calstead-portal.svg" alt="Calstead Studios, back to Overview"></a><button type="button" class="navtoggle" id="navtoggle" aria-label="Collapse sidebar" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></button></div>
-    <a href="#overview" data-v="overview" title="Overview"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="lbl">Home</span><span class="navcount" id="navcount" hidden></span></a>
-    <a href="#reports" data-v="reports" title="Reports"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l5 5v13H6zM14 3v6h6M9 13h8M9 17h6"/></svg><span class="lbl">Reports</span></a>
-    <a href="#billing" data-v="billing" title="Billing"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 10h18M7 15h4"/></svg><span class="lbl">Billing</span></a>
-    <a href="#account" data-v="account" title="Account"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span class="lbl">Account</span></a>
+    <div class="brandrow"><a class="brandhome" href="#overview" title="Back to Home"><img src="/assets/calstead-portal.svg" alt="Calstead Studios, back to Home"></a><button type="button" class="navtoggle" id="navtoggle" aria-label="Collapse sidebar" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></button></div>
+    <a href="#overview" data-v="overview" title="Home"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="lbl">Home</span><span class="navcount" id="navcount" hidden></span></a>
+    <a href="#employees" data-v="employees" title="AI employees"><span class="lbl">AI employees</span></a>
+    <a href="#reports" data-v="reports" title="Reports"><span class="lbl">Reports</span></a>
     <span class="admnav" id="admnav" hidden></span>
     <details class="acct" id="acct">
       <summary><span class="vh">Account menu</span><span class="acctco" id="acctco" hidden></span><span class="av" id="whoinit" aria-hidden="true"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
       <div class="acctmenu">
         <div class="accthead"><b id="whoname"></b><span id="whoemail"></span><span id="whoclient"></span></div>
         <div class="switch" id="switchwrap" hidden><label for="switch">View</label><select id="switch"></select></div>
-        <a href="#account" class="acctitem">Account</a>
+        <a href="#reports" class="acctitem mine onphone">Reports</a>
+        <a href="#billing" class="acctitem mine">Billing</a>
+        <a href="#account" class="acctitem mine">Account and team</a>
         <a href="#" data-signout class="acctitem">Sign out</a>
       </div>
     </details>
@@ -79,6 +80,7 @@
   <main>
     <p class="loading" id="loading">Loading…</p>
     <section class="view" id="v-overview"></section>
+    <section class="view" id="v-employees"></section>
     <section class="view" id="v-agent"></section>
     <section class="view" id="v-reports"></section>
     <section class="view" id="v-report"></section>
