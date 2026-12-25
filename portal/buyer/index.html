@@ -148,6 +148,25 @@ td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg 
 @media (max-width:700px){td.z{display:none!important}.po{grid-template-columns:1fr}table.grid td.q[data-l]{display:flex;justify-content:space-between}}
 .cb{display:flex;gap:2px;height:10px;margin:7px 0 5px;max-width:420px}.cb i,.lg i{display:block;border-radius:2px}.a{background:#1a1f36}.b{background:var(--brand)}.d{background:#8a93a3}.c{background:repeating-linear-gradient(135deg,#df1b41 0 3px,#fbd5dc 3px 6px)}
 .lg{display:flex;gap:6px 18px;flex-wrap:wrap;color:var(--mute);font-size:13px}.lg i{display:inline-block;width:12px;height:10px;margin-right:7px}.qq{width:28%}td small.er,td small .er,td small.wa{font-weight:600}td small.wa{color:var(--wa)}td small.er{color:var(--er)}
+/* block diagrams */
+.bg{background:radial-gradient(#e3e8ee 1px,transparent 1px) 0 0/20px 20px;padding:22px 24px}
+.bo,.bw{position:relative;display:grid;align-items:center}.bo{grid-template-columns:22fr 23fr 25fr 24fr;gap:16px 78px}.bw{grid-template-columns:28fr 34fr 24fr;gap:14px 118px;align-items:stretch}
+.bo svg,.bw svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:1}
+.bo>.bcol,.bo>.key{grid-row:1/-1}.bo>.cov{grid-column:3}.bo>.do{grid-column:4}.bo>.bcol{align-self:stretch}
+.bcol{display:flex;flex-direction:column;justify-content:space-around;gap:14px;min-width:0}.bw .bcol{padding-top:30px;position:relative}.bcol h3{position:absolute;top:0;left:0;font-size:14px;font-weight:600;margin:0}
+.bk{overflow-wrap:anywhere;display:block;width:100%;min-width:0;text-align:left;font:inherit;color:var(--ink);background:#fff;border:1px solid #d5dbe3;border-radius:10px;padding:10px 14px 11px;box-shadow:0 1px 2px rgba(26,31,54,.05),0 5px 14px rgba(60,66,87,.07)}
+.bk>span{display:block}button.bk{cursor:pointer}button.bk:hover{border-color:var(--brand)}.bk:focus-visible{outline:2px solid var(--brand);outline-offset:3px}.bk[aria-pressed=true]{box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 32%,#fff)}
+.bk.bad{border:1.5px solid var(--er)}.bk.warn{border:1.5px solid var(--wa)}.bk.gap{border:1.5px dashed var(--er);background:#fff7f8;box-shadow:none}.bk.key{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.bk .bh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;font-weight:600;line-height:1.3}.bk .bn{font-size:26px;font-weight:600;letter-spacing:-.02em;line-height:1.25}.bk .bs{font-size:13px;color:var(--mute);line-height:1.4}.bk.key .bs{color:inherit;opacity:.88}
+.bk .er{color:var(--er)}.bk .wa{color:var(--wa)}.bk .ok{color:var(--ok)}
+.dt{width:9px;height:9px;border-radius:50%;flex:none}.dt.ok{background:var(--ok)}.dt.er{background:var(--er);border-radius:2px;transform:rotate(45deg)}.dt.wa{background:var(--wa);border-radius:2px}
+.bk .bf{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px;color:var(--mute);margin-top:7px}.bf b{white-space:nowrap;font-weight:600;color:var(--ink);text-align:right}.bk .bf .thin{display:none}.bk .cb{display:flex;max-width:none;height:8px;margin:7px 0 0}
+.bk.off{border-color:var(--line);box-shadow:none}.bk.off>*{opacity:.38}
+.bg path{fill:none}.bg rect{fill:#fff;stroke-width:1.8px}.w-p{stroke:var(--brand)}.w-g{stroke:#a3acba}.w-er{stroke:var(--er)}.w-wa{stroke:var(--wa)}path.w-er{stroke-dasharray:6 5}.bg svg .off{opacity:.16}
+.bl{position:absolute;transform:translate(-100%,-50%);z-index:2;background:#fff;border:1px solid var(--line);border-radius:20px;padding:0 8px;font-size:12px;line-height:20px;font-weight:600;white-space:nowrap;pointer-events:none}.bl.off{opacity:.25}
+@media (max-width:1180px) and (min-width:901px){.bo{column-gap:44px}.bw{column-gap:112px}.bg{padding:18px 16px}.bk{padding:9px 11px}}
+@media (max-width:900px){.bg{padding:14px 12px}.bo,.bw{display:flex;flex-direction:column;align-items:stretch;gap:12px}.bcol{gap:12px}.bw .bcol{padding-top:0}.bcol h3{position:static;margin-top:6px}.bk .bf .thin{display:block}.bw .cv0{display:none}
+  .bo>.key,.bo>.cov{margin-top:10px}.bo>.do{margin-top:0;position:relative}.bo>.do:before{content:"";position:absolute;left:24px;top:-13px;height:12px;border-left:2px solid #a3acba}.bo>.do.bad:before{border-color:var(--er);border-left-style:dashed}}
 .use{height:8px;border-radius:4px;background:#e3e8ee;overflow:hidden;margin:6px 0 4px;min-width:120px;max-width:320px}.use i{display:block;height:100%;background:var(--brand)}
 .gw{overflow:auto;padding:12px 16px}.ed th{white-space:normal!important;min-width:92px;vertical-align:bottom}.ed td{padding:4px!important}.ed td:first-child{min-width:180px!important}.ed input{width:100%}
 .lab{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute)}.po a{color:var(--brand)}
@@ -322,6 +341,115 @@ td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg 
   function wirePlan() { if ($("#pclear")) $("#pclear").onclick = () => act("/plan/clear", {}, "Cleared."); }
   function panel(html) { $("#cin").innerHTML = `<div class="pn">${html}</div>`; $("#cin").scrollIntoView({ block: "nearest", behavior: "smooth" }); const f = $("#cin input,#cin select"); if (f) f.focus({ preventScroll: true }); }
 
+  // ---------- block diagrams: the whole situation, and the connected view behind it ----------
+  let open = null, dsel = null, rewire = () => {};      // the block that's open on Steel plan, the one picked on Agreements
+  const tot = (k, L = P.steel) => L.reduce((t, x) => t + x.quarters.reduce((a, c) => a + c[k], 0), 0);
+  const big = (t, n, s, c = "", dot = "") => `<span class="bh">${t}${dot && `<i class="dt ${dot}"></i>`}</span><span class="bn ${c}">${num(n)}</span><span class="bs">${s}</span>`;
+  const facts = (list) => `<span class="bf">${list.filter(Boolean).map(([a, b, c, k]) => `<span class="${k || ""}">${a}</span><b class="${c || ""} ${k || ""}">${b}</b>`).join("")}</span>`;
+  const blk = (id, cls, html, go, on) => go ? `<button type="button" class="bk ${cls}" data-b="${esc(id)}"${on == null ? "" : ` aria-pressed="${on}"`}>${html}</button>` : `<div class="bk ${cls}" data-b="${esc(id)}">${html}</div>`;
+
+  // Lines are drawn from where the blocks landed, so they follow any width. Narrow screens stack the blocks and skip the lines.
+  function lines(box, edges, lit) {
+    const svg = $("svg", box), at = {};
+    box.querySelectorAll(".bl").forEach((x) => x.remove());
+    if (matchMedia("(max-width:900px)").matches) return void (svg.innerHTML = "");
+    const o = box.getBoundingClientRect();
+    box.querySelectorAll("[data-b]").forEach((e) => { const r = e.getBoundingClientRect(); at[e.dataset.b] = { l: r.left - o.left, r: r.right - o.left, m: r.top - o.top + r.height / 2, h: r.height, out: [], in: [] }; });
+    const E = edges.filter((e) => at[e.f] && at[e.t]);
+    E.forEach((e) => { at[e.f].out.push(e); at[e.t].in.push(e); });
+    for (const n of Object.values(at)) for (const [side, end, far] of [["out", "y1", "t"], ["in", "y2", "f"]]) {
+      const g = n[side].sort((a, b) => at[a[far]].m - at[b[far]].m), step = Math.min(24, (n.h - 16) / g.length);
+      g.forEach((e, i) => e[end] = n.m + (i - (g.length - 1) / 2) * step);
+    }
+    // a lone line that's nearly level is drawn level
+    E.forEach((e) => { const a = at[e.f], b = at[e.t]; if (a.out.length === 1 && Math.abs(e.y2 - a.m) < a.h / 2 - 12) e.y1 = e.y2; else if (b.in.length === 1 && Math.abs(e.y1 - b.m) < b.h / 2 - 12) e.y2 = e.y1; });
+    const froms = [...new Set(E.map((e) => e.f))];
+    let paths = "", ports = "";
+    E.forEach((e) => {
+      const x1 = at[e.f].r, x2 = at[e.t].l, off = lit && !(lit.has(e.f) && lit.has(e.t)) ? " off" : "", d = e.y2 - e.y1;
+      const mx = e.l ? x1 + 16 + (froms.indexOf(e.f) % 4) * 7 : x1 + (x2 - x1) * (e.m || .5), r = Math.min(10, Math.abs(d) / 2), s = Math.sign(d);
+      paths += `<path class="w-${e.c}${off}" style="stroke-width:${e.w || 2}px" d="${e.curve ? `M${x1} ${e.y1}C${(x1 + x2) / 2} ${e.y1} ${(x1 + x2) / 2} ${e.y2} ${x2} ${e.y2}` : Math.abs(d) < 2 ? `M${x1} ${e.y1}H${x2}` : `M${x1} ${e.y1}H${mx - r}Q${mx} ${e.y1} ${mx} ${e.y1 + s * r}V${e.y2 - s * r}Q${mx} ${e.y2} ${mx + r} ${e.y2}H${x2}`}"/>`;
+      ports += [[x1, e.y1], [x2, e.y2]].map(([x, y]) => `<rect class="w-${e.c}${off}" x="${x - 4.5}" y="${y - 4.5}" width="9" height="9" rx="2.5"/>`).join("");
+      if (e.l) box.insertAdjacentHTML("beforeend", `<span class="bl ${e.c}${off}" style="left:${x2 - 12}px;top:${e.y2}px">${e.l}</span>`);
+    });
+    svg.innerHTML = paths + ports;
+  }
+  function join(box, edges, lit) { rewire = () => box.isConnected && lines(box, edges, lit); rewire(); if (document.fonts) document.fonts.ready.then(() => rewire()); }
+
+  function overview(el) {
+    const need = tot("need"), end = esc(day(P.quarters[1].end)), stock = tot("stock"), way = tot("coming"), agreed = tot("agreed"), first = P.order_by && P.steel.find((x) => x.order_by === P.order_by), late = P.order_by && P.order_by < P.as_of;
+    const rows = [
+      ["stock", big("In stock", stock, stock ? "lb, ready to cut" : "lb of what you need", "", stock ? "ok" : ""), "", stock, "Cut it", "No order needed"],
+      way && ["coming", big("On its way", way, "lb, on releases you approved", "", "ok"), "", way, "Watch for it", "See when each release is due", "deals"],
+      ["agreed", big("Supplier agreements", agreed, agreed ? "lb, price already agreed" : "lb, nothing agreed yet", "", agreed ? "ok" : ""), "", agreed, agreed ? "Release it" : "Add an agreement", agreed ? "Tell the supplier when to ship" : "Lock a price ahead of time", "deals"],
+      ["short", big("Not covered", P.short, P.short ? "lb, nobody is lined up for this" : "lb, nothing is short", P.short ? "er" : "", P.short ? "er" : "ok"), P.short ? "bad" : "", P.short, P.short ? "Lock more or buy by the job" : "Nothing to order", first ? `${late ? "The first deadline was" : "First deadline is"} ${esc(day(P.order_by))}, for ${esc(first.name)}` : P.short ? "Enter lead times to see the deadlines" : "You're covered", P.short ? "lock" : ""],
+    ].filter(Boolean);
+    el.innerHTML = `<div class="ph">Your steel through ${end}<span class="mu">Tap a block for the details</span></div><div class="bg"><div class="bo" style="grid-template-rows:repeat(${rows.length},auto)"><svg aria-hidden="true"></svg>
+      <div class="bcol">${blk("booked", "", big("Booked jobs", tot("booked"), `lb of steel, through ${end}`), 1)}${blk("expected", "", big("Work you usually get", tot("expected"), "lb more, from past quarters"), 1)}</div>
+      ${blk("need", "key", big("Steel you need", need, P.covered == null ? "lb" : `lb, ${P.covered}% covered`), 1)}
+      ${rows.map(([id, html, cls, , t, s, go]) => blk(id, "cov " + cls, html, 1) + blk("do-" + id, "do " + cls, `<span class="bh">${t}</span><span class="bs">${s}</span>`, go)).join("")}</div></div>`;
+    const wide = (n) => need ? 2 + 9 * n / need : 2;
+    join($(".bo", el), [{ f: "booked", t: "need", c: "g", curve: 1 }, { f: "expected", t: "need", c: "g", curve: 1 }, ...rows.flatMap(([id, , cls, n]) => [{ f: "need", t: id, c: cls ? "er" : n ? "p" : "g", w: cls ? 2.5 : wide(n), curve: 1 }, { f: id, t: "do-" + id, c: cls ? "er" : "g" }])]);
+    el.onclick = (e) => {
+      const b = e.target.closest("button[data-b]"), id = b && b.dataset.b;
+      if (!id) return;
+      if (id === "do-short") return $("#lock").scrollIntoView({ block: "center", behavior: "smooth" });
+      if (id.startsWith("do-")) { tab = "deals"; draw(); return scrollTo(0, 0); }
+      open = id; connected(el); $("#bback").focus({ preventScroll: true }); el.scrollIntoView({ block: "nearest" });
+    };
+  }
+
+  // Suppliers, steel and work (or, on Agreements, what becomes of the steel), joined by who supplies what.
+  function web(L, deals, last) {
+    const gives = (x, d) => (x.from.find((f) => f.deal === d.id) || { lb: 0 }).lb, has = (d, x) => d.lines.some((n) => n.steel === x.id), who = (x) => { const i = deals.findIndex((d) => has(d, x)); return i < 0 ? 99 : i; };
+    const steel = [...L].sort((a, b) => who(a) - who(b)), D = deals.filter((d) => steel.some((x) => has(d, x))), bare = steel.filter((x) => who(x) === 99 && x.short);
+    const edges = D.flatMap((d) => steel.filter((x) => has(d, x)).map((x) => ({ f: "d:" + d.id, t: "x:" + x.id, c: gives(x, d) ? "p" : "g", l: gives(x, d) ? num(gives(x, d)) : "" }))).concat(bare.map((x) => ({ f: "none", t: "x:" + x.id, c: "er" })), last.edges);
+    return { edges, cols: [
+      ["Suppliers", D.map((d) => ["d:" + d.id, d.spare ? "warn" : "", `<span class="bh">${esc(d.supplier)}<i class="dt ${d.spare ? "wa" : "ok"}"></i></span>` + facts([[d.kind === "fixed" ? "Fixed price" : "Follows an index", d.lines.length < 4 ? d.lines.map((n) => perLb(n.price)).join(", ") : `${d.lines.length} prices`], ["Left to take", lbs(d.left)], d.spare ? ["Won't be used", lbs(d.spare), "wa"] : [d.state === "ended" ? "Ended" : "Ends", esc(day(d.end))]])]).concat(bare.length ? [["none", "gap", `<span class="bh er">No agreement</span><span class="bs">Nobody is lined up for ${bare.length === 1 ? esc(bare[0].name) : `${bare.length} kinds of steel`}</span>`]] : [])],
+      ["Your steel", steel.map((x) => { const n = tot("need", [x]) || 1, w = (k) => 100 * tot(k, [x]) / n; return ["x:" + x.id, x.short ? "bad" : "", `<span class="bh">${esc(x.name)}<i class="dt ${x.short ? "er" : "ok"}"></i></span><span class="cb">${[["stock", "a"], ["coming", "d"], ["agreed", "b"], ["short", "c"]].map(([k, c]) => w(k) ? `<i class="${c}" style="width:${w(k)}%"></i>` : "").join("")}</span>` + facts([[`Need ${lbs(tot("need", [x]))}`, x.short ? `${lbs(x.short)} short` : "Covered", x.short ? "er" : "ok"], [`In stock ${num(x.stock)}`, x.order_by ? `Order by ${esc(day(x.order_by))}` : "", x.order_by && x.order_by < P.as_of ? "er" : ""], ...D.filter((d) => gives(x, d)).map((d) => [esc(d.supplier), lbs(gives(x, d)), "", "thin"])])]; })],
+      last.col] };
+  }
+  function near(edges, id) { return new Set([id, ...edges.flatMap((e) => e.f === id ? [e.t] : e.t === id ? [e.f] : [])]); }
+  function webHtml(W, lit, sel) { return `<div class="bg"><div class="bw"><svg aria-hidden="true"></svg>${W.cols.map(([t, items]) => `<div class="bcol"><h3>${t}</h3>${items.map(([id, cls, html]) => blk(id, cls + (lit && !lit.has(id) ? " off" : ""), html, 1, id === sel)).join("")}</div>`).join("")}</div></div>`; }
+
+  function connected(el, all) {
+    const any = (k) => P.steel.filter((x) => tot(k, [x])), group = { need: P.steel, booked: any("booked"), expected: any("expected"), stock: any("stock"), coming: any("coming"), agreed: any("agreed"), short: any("short") }[open];
+    // a long list opens on just the steel behind the block that was tapped
+    const long = P.steel.length > 8, L = long && !all && group && group.length ? group : P.steel;
+    const work = [["booked", "Booked jobs", `lb through ${esc(day(P.quarters[1].end))}`], ["expected", "Work you usually get", "lb more, from past quarters"]];
+    const W = web(L, P.deals, { col: ["Work", work.map(([k, t, s]) => ["w:" + k, "", big(t, tot(k, L), s)])], edges: work.flatMap(([k], i) => L.filter((x) => tot(k, [x])).map((x) => ({ f: "x:" + x.id, t: "w:" + k, c: "g", m: i ? .62 : .38 }))) });
+    let lit = null;
+    if (!group) lit = near(W.edges, open);
+    else if (open !== "need") {
+      lit = new Set(group.map((x) => "x:" + x.id));
+      if (open === "booked" || open === "expected") lit.add("w:" + open);
+      if (open === "agreed" || open === "short") W.edges.forEach((e) => { if (lit.has(e.t) && (e.c === "p" || e.c === "er")) lit.add(e.f); });
+    }
+    el.innerHTML = `<div class="ph">${{ need: "Where every pound comes from", booked: "Steel for booked jobs", expected: "Steel for work you usually get", stock: "Steel you have in stock", coming: "Steel on its way", agreed: "Steel your agreements cover", short: "Steel nobody is lined up for" }[open] || "What this block touches"}<span class="seg">${L.length < P.steel.length ? `<button class="btn sm" id="ball">Show all ${P.steel.length} kinds</button>` : ""}<button class="btn sm" id="bback">Back to the simple view</button></span></div>${webHtml(W, lit, open)}`;
+    join($(".bw", el), W.edges, lit);
+    el.onclick = (e) => {
+      if (e.target.closest("#bback")) { const was = open; open = null; overview(el); const b = el.querySelector(`[data-b="${CSS.escape(was)}"]`); return void (b && b.focus({ preventScroll: true })); }
+      if (e.target.closest("#ball")) return connected(el, true);
+      const b = e.target.closest("button[data-b]");
+      if (!b) return;
+      open = open === b.dataset.b ? "need" : b.dataset.b;
+      const id = b.dataset.b; connected(el, L === P.steel); const n = el.querySelector(`[data-b="${CSS.escape(id)}"]`); if (n) n.focus({ preventScroll: true });
+    };
+  }
+
+  function dealMap(el) {
+    const D = P.deals.filter((d) => d.state !== "ended"), L = P.steel.filter((x) => D.some((d) => d.lines.some((n) => n.steel === x.id)));
+    if (!L.length) return el.remove();
+    const spare = (x) => D.reduce((t, d) => t + d.lines.reduce((a, n) => a + (n.steel === x.id ? n.spare : 0), 0), 0), used = tot("agreed", L), extra = L.reduce((t, x) => t + spare(x), 0), short = L.reduce((t, x) => t + x.short, 0);
+    const out = [used && ["o:used", "", big("Gets used", used, `lb, by ${esc(day(P.quarters[1].end))}`, "", "ok")], extra && ["o:extra", "warn", big("Won't be used", extra, "lb, at this pace", "wa", "wa")], short && ["o:short", "bad", big("Still short", short, "lb these don't cover", "er", "er")]].filter(Boolean);
+    const W = web(L, D, { col: ["What happens to it", out], edges: L.flatMap((x) => [tot("agreed", [x]) && ["o:used", "g", .3], spare(x) && ["o:extra", "wa", .5], x.short && ["o:short", "er", .7]].filter(Boolean).map(([t, c, m]) => ({ f: "x:" + x.id, t, c, m }))) });
+    const lit = dsel && W.cols.some(([, it]) => it.some(([id]) => id === dsel)) ? near(W.edges, dsel) : null;
+    if (lit && dsel.startsWith("d:")) W.edges.forEach((e) => { if (e.t.startsWith("o:") && lit.has(e.f)) lit.add(e.t); });
+    el.innerHTML = `<div class="ph">Which supplier covers which steel<span class="mu">Tap a block to see what it touches</span></div>${webHtml(W, lit, dsel)}`;
+    join($(".bw", el), W.edges, lit);
+    el.onclick = (e) => { const b = e.target.closest("button[data-b]"); if (!b) return; const id = b.dataset.b; dsel = dsel === id ? null : id; dealMap(el); const n = el.querySelector(`[data-b="${CSS.escape(id)}"]`); if (n) n.focus({ preventScroll: true }); };
+  }
+
   function planTab() {
     if (!P) {
       main.innerHTML = planTop("Steel plan", "") + `<div class="pn"><div class="empty">Enter the steel you buy, and this shows what the next two quarters need, what's covered and what's short.
@@ -334,14 +462,13 @@ td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg 
     const top = Math.max(1, ...P.steel.flatMap((x) => x.quarters.map((c) => c.need)));
     const cell = (c, i) => `<td class="qq" data-l="${i ? qn(z.q) : `Rest of ${qn(a.q)}`}"><b>${lbs(c.need)}</b><small>${num(c.booked)} booked, ${num(c.expected)} expected${c.own ? " (your number)" : ""}</small>${bar(c, top)}<small>${c.short ? `<span class="er">${lbs(c.short)} short</span>` : c.need ? "Covered" : "Nothing needed"}</small></td>`;
     main.innerHTML = planTop("Steel for the next two quarters", `As of ${esc(wday(P.as_of))}`, `<button class="btn" id="pu">Update the numbers</button>${P.request ? `<button class="btn p" id="pr">Copy a request to lock more</button>` : ""}`) + `
+      <div class="pn" id="bd"></div>
       ${todoBox(P.todo)}
-      <div class="pn kpis"><div><b>${lbs(P.need)}</b>needed through ${esc(day(z.end))}</div><div><b>${P.covered == null ? "–" : P.covered + "%"}</b>covered by stock and agreements</div>
-        <div><b class="${P.short ? "er" : ""}">${lbs(P.short)}</b>short</div><div><b class="${P.order_by && P.order_by < P.as_of ? "er" : ""}">${P.order_by ? esc(wday(P.order_by)) : "–"}</b>${P.order_by ? (P.order_by < P.as_of ? "order deadline, already passed" : "next order deadline") : "no order dates yet"}</div></div>
-            <div class="pn"><div class="ph">What you need, and what covers it<span class="lg"><span><i class="a"></i>In stock</span>${P.steel.some((x) => x.coming) ? `<span><i class="d"></i>On its way</span>` : ""}<span><i class="b"></i>Agreement</span><span><i class="c"></i>Short</span></span></div>
+      <div class="pn"><div class="ph">What you need, and what covers it<span class="lg"><span><i class="a"></i>In stock</span>${P.steel.some((x) => x.coming) ? `<span><i class="d"></i>On its way</span>` : ""}<span><i class="b"></i>Agreement</span><span><i class="c"></i>Short</span></span></div>
         <table><tr><th>Steel</th><th class="num">In stock, lb</th><th>Rest of ${qn(a.q)}</th><th>${qn(z.q)}</th><th>Order by</th></tr>
         ${P.steel.map((x) => `<tr><td><b>${esc(x.name)}</b><small>${esc(x.suppliers.join(", ") || "No agreement")}</small></td><td class="num" data-l="In stock">${num(x.stock)}${x.coming ? `<small>${num(x.coming)} on its way</small>` : ""}</td>${x.quarters.map(cell).join("")}
           <td data-l="Order by">${x.short ? (x.order_by ? `<b class="${x.order_by < P.as_of ? "er" : ""}">${esc(wday(x.order_by))}</b><small>runs out around ${esc(day(x.runs_out))}, ${x.lead} week${x.lead === 1 ? "" : "s"} to get</small>` : `<span class="wa">Enter a lead time</span>`) : `<span class="mu">Nothing to order</span>`}</td></tr>`).join("")}</table></div>
-      <div class="pn"><div class="ph">Lock more, or wait?${C && C.lines.length ? `<span class="mu">${lbs(C.lb)}</span>` : ""}</div>${C && C.lines.length ? `<div class="pad" ><p><b>Lock with ${esc(C.supplier)}: ${money(C.lock)}.</b> ${C.valid ? `<span class="${C.gone ? "er" : "mu"}">${C.gone ? "Their offer ran out" : "Offer holds until"} ${esc(day(C.valid))}.</span>` : ""}</p><p><b>Wait and buy by the job: ${money(C.wait)}</b> at today's price.</p>
+      <div class="pn" id="lock"><div class="ph">Lock more, or wait?${C && C.lines.length ? `<span class="mu">${lbs(C.lb)}</span>` : ""}</div>${C && C.lines.length ? `<div class="pad" ><p><b>Lock with ${esc(C.supplier)}: ${money(C.lock)}.</b> ${C.valid ? `<span class="${C.gone ? "er" : "mu"}">${C.gone ? "Their offer ran out" : "Offer holds until"} ${esc(day(C.valid))}.</span>` : ""}</p><p><b>Wait and buy by the job: ${money(C.wait)}</b> at today's price.</p>
           <p class="mu">${C.even < 0 ? `Waiting only costs less if prices fall more than ${Math.abs(C.even)}%.` : C.even > 0 ? `Locking only costs less if prices rise more than ${C.even}%.` : "Both cost the same today."} It doesn't predict prices. A person decides.</p>
           <button class="btn sm" id="of" style="margin-top:10px">Change the offer</button></div>` : `<div class="empty">${P.short ? `Got an offer from a supplier? Enter it to see what locking costs against waiting.<div style="margin-top:14px"><button class="btn" id="of">Enter an offer</button></div>` : "Nothing is short, so there's nothing to lock."}</div>`}</div>
       <div id="cin"></div></div></div>`;
@@ -349,6 +476,8 @@ td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg 
     if ($("#pr")) $("#pr").onclick = () => copy(P.request);
     if ($("#of")) $("#of").onclick = offerForm;
     wirePlan();
+    if (open && /^[dx]:/.test(open) && ![...P.deals.map((d) => "d:" + d.id), ...P.steel.map((x) => "x:" + x.id)].includes(open)) open = null;      // it was removed
+    (open ? connected : overview)($("#bd"));
   }
 
   // Every number behind the plan in one grid. A block copied from a spreadsheet can be pasted into any cell.
@@ -394,6 +523,7 @@ td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg 
     const D = P.deals, sum = (k) => D.reduce((t, d) => t + d[k], 0);
     main.innerHTML = planTop("Steel you've agreed to buy", `As of ${esc(wday(P.as_of))}`, `<button class="btn p" id="da">Add an agreement</button>`) + `
       ${D.length ? `<div class="pn kpis"><div><b>${lbs(sum("lb"))}</b>agreed</div><div><b>${lbs(sum("taken"))}</b>taken so far</div><div><b>${lbs(sum("left"))}</b>left to take</div><div><b class="${sum("spare") ? "wa" : ""}">${lbs(sum("spare"))}</b>won't be used at this pace</div></div>` : `<div class="pn"><div class="empty">No agreements yet. Add one to track its price, pounds and end date.</div></div>`}
+      ${D.length ? `<div class="pn" id="dm"></div>` : ""}
       ${D.map((d, i) => `<div class="pn"><div class="ph">${esc(d.supplier)}<span class="s ${DS[d.state][0]}">${DS[d.state][1]}</span></div>
         <div class="pad mu">${d.kind === "fixed" ? "Fixed price" : "Price moves with an index"}. ${d.take ? "You have to take all of it" : "You don't have to take all of it"}. ${esc(day(d.start))} to ${esc(day(d.end))}${d.days_left >= 0 ? `, ${nday(d.days_left)} left` : ""}.${d.index_change != null ? ` The market index is ${d.index_change === 0 ? "unchanged" : `${d.index_change > 0 ? "up" : "down"} ${Math.abs(d.index_change)}%`} since it started.` : ""}</div>
         <table><tr><th>Steel</th><th class="num">Price a pound</th><th>Taken</th><th class="num">Left, lb</th><th></th></tr>${d.lines.map((n) => `<tr><td><b>${esc(n.name)}</b>${n.spare ? `<small class="wa">${lbs(n.spare)} won't be used${d.take ? `, ${money(n.spare_cost)}` : ""}</small>` : n.short ? `<small class="wa">Doesn't cover what you need</small>` : ""}</td><td class="num" data-l="Price">${perLb(n.price)}</td>
@@ -403,6 +533,7 @@ td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg 
         ${P.releases.map((r, i) => `<tr><td><b>${esc(r.name)}</b>${r.job ? `<small>Job ${esc(r.job)}</small>` : ""}</td><td>${esc(r.supplier)}</td><td class="num" data-l="Pounds">${num(r.lb)}</td><td data-l="Needed by">${esc(wday(r.by))}</td><td><span class="s ${r.late ? "er" : RS[r.status][0]}">${r.late ? "Late" : RS[r.status][1]}</span></td>
           <td class="act">${r.status === "approved" ? `<button class="btn sm" data-rc="${i}">Copy the email</button> <button class="btn sm p" data-rs="${r.id}" data-to="sent">I sent it</button> <button class="btn sm" data-rs="${r.id}" data-to="undo">Undo</button>` : r.status === "sent" ? `<button class="btn sm" data-rs="${r.id}" data-to="in">It arrived</button>` : ""}</td></tr>`).join("")}</table></div>` : ""}
       <div id="cin"></div></div></div>`;
+    if ($("#dm")) dealMap($("#dm"));
     $("#da").onclick = () => dealForm();
     main.querySelectorAll("[data-ed]").forEach((b) => b.onclick = () => dealForm(D[+b.dataset.ed]));
     main.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => { if (b.dataset.sure) return act("/plan/deal/remove", { id: D[+b.dataset.rm].id }, "Removed."); b.dataset.sure = "1"; b.textContent = "Sure? Remove it"; });
@@ -518,7 +649,7 @@ td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg 
     $("#chk").onclick = async () => { $("#chk").disabled = true; $("#chk").textContent = "Checking…"; if (!await act("/watch", {}) && $("#chk")) trendTab(); };
     wire();
   }
-  addEventListener("resize", () => { if (tab === "trend" && S && $("#ch")) { clearTimeout(trendTab.t); trendTab.t = setTimeout(() => tab === "trend" && trendTab(), 150); } });
+  addEventListener("resize", () => { rewire(); if (tab === "trend" && S && $("#ch")) { clearTimeout(trendTab.t); trendTab.t = setTimeout(() => tab === "trend" && trendTab(), 150); } });
 
   // ---------- late steel ----------
   const OS = { approved: ["ru", "Approved, not sent"], ask: ["wa", "Date not confirmed"], ok: ["ok", "On time"], late: ["er", "Late"], past: ["er", "Past due"], in: ["ok", "Arrived"], short: ["er", "Came in short"] };

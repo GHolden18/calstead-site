@@ -122,7 +122,7 @@ def cover(p):
             cells.append({"q": t["q"], "need": need, "booked": booked, "expected": need - booked, "own": own is not None, "stock": stock, "coming": way, "agreed": agreed, "short": rest})
         rows.append({**x, "usual": tidy(avg) if avg is not None else None, "coming": coming(p, x["id"]), "quarters": cells, "short": sum(c["short"] for c in cells), "runs_out": out_on,
                      "order_by": out_on - dt.timedelta(7 * x["lead"]) if out_on and x["lead"] else None,
-                     "suppliers": [d["supplier"] for d in p["deals"] if d["id"] in room]})
+                     "suppliers": [d["supplier"] for d in p["deals"] if d["id"] in room], "from": [{"deal": d["id"], "lb": use[d["id"], x["id"]]} for d in p["deals"] if use.get((d["id"], x["id"]))]})
     return rows, use, byq
 
 

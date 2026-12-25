@@ -394,6 +394,13 @@ class SteelPlan(unittest.TestCase):
         t = sp.periods(self.plan(as_of="2026-12-31"))
         self.assertEqual([(x["q"], x["days"]) for x in t], [("2026Q4", 1), ("2027Q1", 90)])
 
+    def test_from_adds_up(self):
+        for x in sp.view(sp.sample())["steel"]:
+            self.assertEqual(sum(f["lb"] for f in x["from"]), sum(c["agreed"] for c in x["quarters"]), x["name"])
+        two = self.plan(deals=[self.deal(lines=[{"steel": "a", "lb": 500, "used": 0, "price": .66}]), self.deal(id="e", supplier="Tallgrass")])
+        two["steel"][0]["booked"] = {"2027Q1": 3000}
+        self.assertEqual({f["deal"]: f["lb"] for f in sp.view(two)["steel"][0]["from"]}, {"d": 500, "e": 1500})      # 3,000 less 1,000 in stock
+
     def test_sample_by_hand(self):
         v = {x["name"]: x for x in sp.view(sp.sample())["steel"]}
         a, z = v["1/4 in A572 GR 50"]["quarters"]
