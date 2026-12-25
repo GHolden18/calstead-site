@@ -150,6 +150,7 @@ ul.plain{margin:0;padding:12px 16px 14px 34px;font-size:13px}ul.plain li{margin:
     <button data-tab="plan" class="on">Plan</button>
     <button data-tab="updates">Vendor updates<span class="count hidden" id="wait"></span></button>
     <button data-tab="parts">Parts</button>
+    <button data-tab="won">Won order</button>
     <button data-tab="data">Data</button>
   </nav>
   <details class="acct" id="acct">
@@ -400,6 +401,35 @@ ul.plain{margin:0;padding:12px 16px 14px 34px;font-size:13px}ul.plain li{margin:
     draw();
   }
 
+  // ---------- a won order: where each step is done and the steel to buy ----------
+  async function wonTab() {
+    const step = { laser: "Laser", brake: "Brake", weld: "Weld", "powder coat": "Powder coat" };
+    const SETUPS = [["shop", "One shop"], ["plants", "Several plants"]];
+    const act = async (path, body) => { try { draw((await post(path, body)).won); } catch (e) { showErr(e.message); } };
+    const draw = (w) => {
+      if (tab !== "won") return;
+      if (!w) {
+        main.innerHTML = `<div class="crumb"><b>Won order</b></div><div class="wrap"><div id="err"></div><div class="pn"><div class="empty">When an order is won, its parts land here as a draft plan: which steps you do, which go out, and the steel to buy.<div style="margin-top:14px"><button class="btn p" id="ws1">Load the sample order</button></div></div></div></div>`;
+        $("#ws1").onclick = () => act("/won", { sample: true });
+        return;
+      }
+      const lb = w.steel.reduce((n, x) => n + x.lb, 0);
+      main.innerHTML = `<div class="crumb"><b>${esc(w.job.no)} ${esc(w.job.name)}</b><span>${w.job.units} to build, ship by ${esc(wday(w.job.ship))}</span></div>
+        <div class="wrap"><div id="err"></div><div class="banner"><span class="tag">Sample</span><span>A made-up order. This is a draft for your engineer to check.</span><span class="sp">${SETUPS.map(([k, v]) => `<button class="btn sm ${w.setup === k ? "p" : ""}" data-setup="${k}" aria-pressed="${w.setup === k}">${v}</button>`).join("")}</span></div><div class="stack">
+          <div class="pn"><div class="ph">Where each step is done</div><table><tr><th>Part</th><th>Pieces</th>${w.steps.map((k) => `<th>${esc(step[k] || k)}</th>`).join("")}<th>Note</th></tr>
+            ${w.routing.map((r) => `<tr><td><b>${esc(r.desc)}</b><small>${esc(r.no)}</small></td><td data-l="Pieces">${r.qty}</td>${w.steps.map((k) => { const x = r.steps.find((y) => y.step === k); return `<td data-l="${esc(step[k] || k)}" class="${x && (x.out || !x.at) ? "wa" : ""}">${x ? esc(x.at || "No one can do this") + (x.tons ? `<small>about ${x.tons} tons${x.on ? ", " + esc(x.on) : ""}</small>` : "") : ""}</td>`; }).join("")}<td class="${r.hold ? "wa" : "mu"}">${esc(r.hold || (r.why))}</td></tr>`).join("")}</table></div>
+          <div class="pn"><div class="ph">Steel to buy<span class="mu">${lb.toLocaleString()} lb, needed by ${esc(wday(w.need))}</span></div><table><tr><th>Steel</th><th>Sheets</th><th>Size</th><th>Weight</th><th>Used in parts</th></tr>
+            ${w.steel.map((x) => `<tr><td><b>${esc(x.gauge)}</b> ${esc(x.grade)}</td><td data-l="Sheets">${x.sheets}</td><td data-l="Size">${esc(x.size)}</td><td data-l="Weight">${x.lb.toLocaleString()} lb</td><td data-l="Used in parts">${x.used}%</td></tr>`).join("")}</table>
+            <div class="pad form">${w.handed ? `<span class="s ok">Sent to the steel buyer</span>` : `<button class="btn p" id="wh">Hand the steel list to the buyer</button>`}<button class="btn" id="wc">Remove this order</button></div></div>
+        </div></div>`;
+      if ($("#wh")) $("#wh").onclick = () => act("/won/handoff", {});
+      $("#wc").onclick = () => act("/won/clear", {});
+      main.querySelectorAll("[data-setup]").forEach((b) => b.onclick = () => act("/won", { sample: true, setup: b.dataset.setup }));
+    };
+    main.innerHTML = `<div class="wrap"><div class="empty">Loading…</div></div>`;
+    try { draw((await call("/won")).won); } catch (e) { fail(e.message); }
+  }
+
   // ---------- data ----------
   const NEED = [["Builds", "Build, product, units, planned start"], ["Parts and stock", "Part, description, vendor, lead time, on hand"], ["Parts per product", "Product, part, quantity per unit"], ["Open orders", "PO, line, vendor, part, quantity still due, due date, date the vendor promised"]];
   function dataTab() {
@@ -432,10 +462,10 @@ ul.plain{margin:0;padding:12px 16px 14px 34px;font-size:13px}ul.plain li{margin:
   }
 
   function go(t) {
-    if (!P && t !== "data") { toast("Load a plan first."); t = "data"; }
+    if (!P && t !== "data" && t !== "won") { toast("Load a plan first."); t = "data"; }
     tab = t; clearTimeout(poll);
     document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-    ({ plan: planTab, updates: updatesTab, parts: partsTab, data: dataTab })[t]();
+    ({ plan: planTab, updates: updatesTab, parts: partsTab, data: dataTab, won: wonTab })[t]();
   }
 
   document.querySelectorAll("#nav button").forEach((b) => b.onclick = () => go(b.dataset.tab));

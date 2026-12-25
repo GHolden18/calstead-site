@@ -12,7 +12,8 @@ It never sends anything and never places an order.
 
 Pages (signed-in portal session), under /x/:
   GET /plan, POST /load {files}|{sample:true}, POST /clear, POST /whatif {vendor,days,moves}, POST /build {id,start},
-  POST /settings, GET /updates, POST /updates {files,text}, POST /updates/<id>/change {change,action}, GET /xlsx
+  POST /settings, GET /updates, POST /updates {files,text}, POST /updates/<id>/change {change,action}, GET /xlsx,
+  GET /won, POST /won {sample:true, setup:"shop"|"plants"}, POST /won/handoff, POST /won/clear (a won order: where each step is done and the steel to buy)
 
 Command line, for testing without the portal:  python3 planner.py --plan FILE.xlsx   (or --sample)
 """
@@ -31,6 +32,7 @@ import urllib.error
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import drawing_reader as dr  # noqa: E402
+import won_order  # noqa: E402
 
 DIR = os.path.join(os.path.dirname(dr.DIR), "planner")
 SAMPLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "planner_sample.json")
@@ -822,6 +824,31 @@ def whatif(plan, data):
              "was_start": was[b["id"]]["start"], "changed": (b["days"], b["status"]) != (was[b["id"]]["days"], was[b["id"]]["status"])} for b in now["builds"]]
 
 
+# ---------- a won order ----------
+def won(method, path, data, ok):
+    """Draft where each step is done and the steel list, then hand the steel list to the steel buyer."""
+    with LOCK:
+        w = dr._load(_file("won.json"), None)
+        if method == "POST" and path == "/won":
+            if data.get("sample") is not True:          # reading a real order out of the drawing reader isn't built yet
+                raise ValueError("Only the sample order can be loaded for now.")
+            x = won_order.sample()
+            setup = data.get("setup") if data.get("setup") in x["setups"] else "shop"
+            w = {"sample": True, "setup": setup, "handed": False, **won_order.draft(x["job"], x["setups"][setup]["places"], x["stock"])}
+        elif method == "POST" and path == "/won/handoff":
+            if not w:
+                raise ValueError("Load a won order first.")
+            won_order.hand_off({k: w[k] for k in ("sample", "setup", "job", "places", "steps", "weld", "routing", "steel", "need")})
+            w["handed"] = True
+        elif method == "POST" and path == "/won/clear":
+            w = None
+        elif not (method == "GET" and path == "/won"):
+            return "json", 404, {"error": "not found"}
+        if method == "POST":
+            dr._save(_file("won.json"), w)
+        return ok({"won": w})
+
+
 # ---------- pages ----------
 def handle(method, path, data, person):
     path = path.partition("?")[0]
@@ -866,6 +893,8 @@ def _handle(method, path, data, person):
         with LOCK:
             shutil.rmtree(DIR, ignore_errors=True)
         return ok(page(None))
+    if path.startswith("/won"):
+        return won(method, path, data, ok)
     plan = load_plan()
     if not plan:
         return "json", 404, {"error": "Load a plan first."}

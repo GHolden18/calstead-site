@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' data: blob: https: wss://zlndifxflsisksppjnso.supabase.co http://localhost:*; form-action 'self'; base-uri 'none'">
+<script src="/portal/guard.js"></script>
+<meta name="robots" content="noindex">
+<title>Steel buyer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{/* same look as the client portal (industrial.css): only --brand changes per client */
+  --brand:#635bff;--brand-ink:#fff;--brand-soft:#efeeff;
+  --bg:#f6f8fa;--panel:#fff;--line:#e3e8ee;--line2:#ebeef1;--ink:#1a1f36;--mute:#626c7f;--head:var(--brand);--sub:#fafbfc;--hover:#f6f8fa;
+  --ok:#0a7350;--wa:#c2410c;--er:#df1b41;--ru:var(--brand);--r:8px;--shadow:0 1px 1px rgba(0,0,0,.04),0 2px 6px rgba(60,66,87,.08)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:14px/1.5 Inter,system-ui,sans-serif;font-feature-settings:'tnum';background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+a{color:inherit}
+.mono{font-family:Inter,system-ui,sans-serif}
+.bar{height:60px;background:#fff;display:flex;align-items:center;padding:0 20px;gap:8px;color:var(--ink);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;white-space:nowrap;text-decoration:none;margin-right:20px;color:var(--mute);font-size:12px}
+.brand img{height:40px;display:block;filter:invert(1) hue-rotate(180deg) brightness(.3)}
+.brand small{margin-left:14px;padding-left:14px;border-left:1px solid var(--line);line-height:18px;font-size:12px}
+.nav{display:flex;height:100%}
+.nav button{display:flex;align-items:center;padding:0 14px;color:var(--mute);font-size:14px;font-weight:500;border:0;background:none;border-bottom:2px solid transparent;cursor:pointer}
+.nav button:hover{color:var(--ink)}
+.nav button.on{color:var(--ink);border-bottom-color:var(--brand)}
+.user{margin-left:auto;font-size:12px;color:var(--mute);white-space:nowrap}
+.user b{color:var(--ink);font-weight:600;margin-right:6px}
+.user a{color:var(--mute);margin-left:14px}
+.user a:hover{color:var(--brand)}
+.crumb{min-height:52px;display:flex;align-items:center;gap:10px;padding:10px 20px 0;font-size:13px;color:var(--mute);flex-wrap:wrap}
+.crumb b{color:var(--ink);font-weight:600;font-size:17px}
+.crumb .sp{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border:1px solid var(--line);background:var(--panel);border-radius:6px;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;box-shadow:var(--shadow)}
+.btn:hover{background:var(--hover)}
+.btn.p{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.btn.p:hover{background:var(--brand);filter:brightness(1.08)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sm{height:28px;padding:0 10px;font-size:12px}
+.pn{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);min-width:0;overflow:hidden}
+.ph{min-height:44px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);font-size:14px;font-weight:600;color:var(--ink)}
+.ph span{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12px;font-weight:500;color:var(--mute);padding:8px 12px;border-bottom:1px solid var(--line);background:var(--sub)}
+td{padding:9px 12px;border-bottom:1px solid var(--line2);font-size:13px;vertical-align:middle}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--hover)}
+tr.sel td{background:var(--brand-soft)}
+.s{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;white-space:nowrap}
+.s:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.ok{color:var(--ok)}.wa{color:var(--wa)}.er{color:var(--er)}.ru{color:var(--ru)}.mu{color:var(--mute)}
+.k{font-size:12px;color:var(--mute);font-weight:500}
+.wrap{padding:8px 20px 20px;max-width:1500px;margin:0 auto}
+.drop{height:280px;display:grid;place-items:center;border:2px dashed #c9d1db;background:#fff;border-radius:var(--r);cursor:pointer;text-align:center;color:var(--mute);transition:background .12s,border-color .12s}
+.drop:hover,.drop.over{background:var(--brand-soft);border-color:var(--brand)}
+.drop h2{font-size:20px;font-weight:600;color:var(--ink);margin-top:10px}
+.empty{padding:28px 14px;text-align:center;color:var(--mute)}
+.err{background:#fbeaea;border:1px solid #efc4c4;color:var(--er);padding:10px 14px;border-radius:6px;font-weight:500;margin-bottom:14px}
+.note{color:var(--mute);font-size:12px}
+.banner{background:#fff6e5;border:1px solid #f0d49a;padding:10px 14px;border-radius:6px;margin-bottom:16px;display:flex;gap:10px;align-items:center}
+.x{border:0;background:none;color:var(--mute);cursor:pointer;font-size:16px;padding:0 6px}
+.x:hover{color:var(--er)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:6px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.hidden{display:none!important}
+
+/* Long text never runs off the screen: wrap everywhere, break long part numbers and words. */
+td,th,li,.ph,.ph span,.crumb,.crumb b{overflow-wrap:anywhere;word-break:normal}
+.ph{flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+.ph span{min-width:0;text-align:right}
+.btn.sm{height:auto;min-height:28px;padding:5px 10px;white-space:normal;text-align:left;line-height:1.3;max-width:100%}
+.pn table{table-layout:auto}
+
+/* account menu, same as the portal's top bar */
+.acct{margin-left:auto;position:relative;flex:none;align-self:center}
+.acct summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;padding:4px 6px 4px 4px;border-radius:999px;border:1px solid transparent}
+.acct summary::-webkit-details-marker{display:none}
+.acct summary:hover,.acct[open] summary{border-color:var(--line);background:var(--hover)}
+.acct .acctco{font-size:13px;font-weight:600;color:var(--ink);padding-left:8px;white-space:nowrap}
+.acct .av{width:32px;height:32px;border-radius:50%;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center;font:600 12px Inter,system-ui,sans-serif;letter-spacing:.02em}
+.acct .chev{width:14px;height:14px;fill:none;stroke:var(--mute);stroke-width:2}
+.acctmenu{position:fixed;width:260px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(60,66,87,.16);padding:6px;z-index:30}
+.accthead{padding:10px 10px 12px;border-bottom:1px solid var(--line2);margin-bottom:6px;display:flex;flex-direction:column;gap:2px}
+.accthead b{font-size:14px;color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.accthead span{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acctmenu a.acctitem{display:flex;align-items:center;height:34px;padding:0 10px;border-radius:6px;font-size:13px;color:var(--ink);text-decoration:none}
+.acctmenu a.acctitem:hover{background:var(--hover)}
+@media (max-width:900px){.acct .acctco{display:none}.acct .chev{display:none}.acct summary{padding:2px}}
+/* table cells wrap at spaces first; very long unbroken strings still break */
+td,th{overflow-wrap:break-word}
+.pn{overflow-x:auto}
+.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.two>*{min-width:0}
+.kpis{display:flex;flex-wrap:wrap}
+.kpis div{flex:1;min-width:140px;padding:14px 16px;border-right:1px solid var(--line);color:var(--mute);font-size:13px}
+.kpis div:last-child{border-right:0}
+.kpis b{display:block;font-size:24px;font-weight:600;line-height:1.25;color:var(--ink)}
+.kpis b.er{color:var(--er)}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:4px;background:#fff6e5;color:#8a4b00}
+.count{margin-left:6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--brand);color:var(--brand-ink);font-size:11px;font-weight:600;display:inline-grid;place-items:center}
+.nw{white-space:nowrap}.num{text-align:right}
+td small{display:block;color:var(--mute);font-size:12px}
+td.act{text-align:right;width:1%;white-space:nowrap}
+tr.chg td{background:var(--brand-soft)}
+.pad{padding:14px 16px}
+.form{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.form label{font-size:12px;color:var(--mute);font-weight:500;display:flex;flex-direction:column;gap:4px;min-width:0}
+input.f,select.f,textarea.f{border:1px solid #c9d1db;border-radius:6px;background:#fff;padding:0 10px;height:34px;color:var(--ink);font-size:13px;max-width:100%}
+textarea.f{width:100%;height:auto;min-height:110px;padding:10px;resize:vertical;line-height:1.5}
+.f:focus,.btn:focus-visible,.nav button:focus-visible,.drop:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.drop.sm{height:110px;margin-top:10px}
+.msg{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.5;background:var(--sub);border-top:1px solid var(--line2);padding:12px 16px}
+.chgrow{padding:14px 16px;border-top:1px solid var(--line2);display:grid;grid-template-columns:1fr auto;gap:6px 16px}
+.chgrow>div{min-width:0;overflow-wrap:anywhere}
+.chgrow .acts{display:flex;gap:8px;align-items:flex-start}
+.chgrow p{font-size:13px;margin:3px 0 0}
+.chgrow .flag{color:var(--wa);font-weight:500}
+details.orig summary{cursor:pointer;padding:10px 16px;border-top:1px solid var(--line2);font-size:13px;color:var(--mute)}
+.banner b{font-weight:600}.banner .sp{margin-left:auto;display:flex;gap:8px}
+.gridwrap{overflow:auto;max-height:calc(100vh - 210px)}
+.pgrid{border-collapse:separate;border-spacing:0;min-width:100%}
+.pgrid th{position:sticky;top:0;z-index:2}
+.pgrid td,.pgrid th{padding:7px 10px;font-size:12px;white-space:nowrap}
+.pgrid td:first-child,.pgrid th:first-child{position:sticky;left:0;background:var(--panel);z-index:1;border-right:1px solid var(--line);white-space:normal;min-width:230px;max-width:280px}
+.pgrid th:first-child{z-index:3;background:var(--sub)}
+.pgrid td.c{text-align:center}
+.pgrid td.late{background:#fdebee;color:#b3122f;font-weight:600}.pgrid td.uns{background:#fff6e5;color:#8a4b00}.pgrid td.stk{color:var(--mute)}
+ul.plain{margin:0;padding:12px 16px 14px 34px;font-size:13px}ul.plain li{margin:4px 0}
+@media (max-width:1000px){.two{grid-template-columns:1fr}.nav button{padding:0 10px}}
+@media (max-width:700px){
+  table:not(.pgrid),table:not(.pgrid) tbody,table:not(.pgrid) tr,table:not(.pgrid) td{display:block;width:auto!important}
+  table:not(.pgrid) tr{padding:10px 14px;border-bottom:1px solid var(--line2)}table:not(.pgrid) td{border:0;padding:2px 0;text-align:left!important}
+  table:not(.pgrid) tr:has(th){display:none}table:not(.pgrid) td[data-l]:before{content:attr(data-l) ": ";color:var(--mute)}table:not(.pgrid) td:empty{display:none}
+  tr.chg td{background:none}table:not(.pgrid) tr.chg{background:var(--brand-soft)}
+  .bar{padding:0 10px}.brand{margin-right:6px}.nav{overflow-x:auto;min-width:0;flex:1}.nav button{white-space:nowrap;padding:0 8px;font-size:13px}
+  .wrap{padding:8px 12px 20px}.crumb{padding:10px 12px 0}.crumb .sp{margin-left:0}
+  .kpis div{flex-basis:45%;border-bottom:1px solid var(--line2)}.chgrow{grid-template-columns:1fr}
+  .pgrid td:first-child,.pgrid th:first-child{min-width:150px;max-width:150px}.banner{flex-wrap:wrap}}
+.grid td.q{text-align:right}.grid th.q{text-align:right;vertical-align:bottom}.grid td.q small{white-space:nowrap}
+.grid td.pick{background:#e6f7ef;color:var(--ok);font-weight:600}.grid td.pick small{color:var(--ok)}.grid .out{color:#8a93a3}.grid th small{display:block;font-weight:500}
+.po{padding:14px 16px;border-top:1px solid var(--line2);display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:start}.po:first-of-type{border-top:0}.po .acts{display:flex;gap:8px;flex-wrap:wrap}.po p{font-size:13px;margin-top:2px}
+td.miss{background:#fdebee;color:#b3122f;font-weight:600}tr.short td:first-child{box-shadow:inset 3px 0 0 var(--er)}
+td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg .btn.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+@media (max-width:700px){td.z{display:none!important}.po{grid-template-columns:1fr}table.grid td.q[data-l]{display:flex;justify-content:space-between}}
+.lab{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute)}.po a{color:var(--brand)}
+.chart{position:relative;padding:4px 16px 0}.chart svg{display:block;touch-action:pan-y}.chart text{font-size:12px;fill:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 16px 14px;font-size:13px}.legend i,.tip i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
+.tip{position:absolute;top:8px;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(60,66,87,.16);padding:8px 10px;font-size:12px;pointer-events:none;white-space:nowrap}.tip div{display:flex;align-items:center}.tip span{margin-left:auto;padding-left:14px;font-weight:600}
+@media print{.bar,.btn,.crumb .sp,.toast,#wi{display:none!important}.pn{break-inside:avoid;box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <a class="brand" href="/portal/#overview" id="brand" title="Back to the portal home"><img src="/assets/calstead-portal.svg" alt="Calstead Studios, back to the portal home"></a>
+  <nav class="nav" id="nav">
+    <button data-tab="buy" class="on">Buying</button>
+    <button data-tab="late">Late steel<span class="count hidden" id="nlate"></span></button>
+    <button data-tab="trend">Price trend</button>
+    <button data-tab="count">Part counts<span class="count hidden" id="ncount"></span></button>
+    <button data-tab="mail">Messages<span class="count hidden" id="wait"></span></button>
+  </nav>
+  <details class="acct" id="acct">
+    <summary aria-label="Account menu"><span class="acctco" id="co"></span><span class="av" id="whoinit" aria-hidden="true"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+    <div class="acctmenu">
+      <div class="accthead"><b id="whoname"></b><span id="who"></span><span id="whoclient"></span></div>
+      <a href="/portal/#overview" class="acctitem">Portal home</a>
+      <a href="/portal/#account" class="acctitem">Account</a>
+      <a href="#" id="signout" class="acctitem">Sign out</a>
+    </div>
+  </details>
+</div>
+<main id="main"><div class="wrap"><div class="empty">Loading…</div></div></main>
+<input type="file" id="file" multiple hidden>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="/portal/vendor/supabase.js"></script>
+<script src="/portal/config.js"></script>
+<script src="/portal/demo-mode.js"></script>
+<script>
+(() => {
+  "use strict";
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const main = $("#main");
+  const qs = new URLSearchParams(location.search);
+  const agentId = qs.get("a") || "";
+  // On localhost, ?agent=http://localhost:PORT tests the page against a local steel buyer with no sign-in.
+  const testAgent = ["localhost", "127.0.0.1"].includes(location.hostname) ? qs.get("agent") : null;
+  let base = "", who = "", whoName = "", company = "";
+  let S = null, hand = null, market = null, note = "", tab = "buy", poll = null;   // S: the job as the agent computer worked it out
+
+  function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2600); }
+  function fail(msg) { main.innerHTML = `<div class="wrap"><div class="err">${esc(msg)}</div><a class="btn" href="/portal/">Back to portal</a></div>`; }
+
+  // ---------- talking to the reader on the agent computer ----------
+  let sb = null;
+  let hostId = agentId;   // the agent whose computer answers; a demo portal can borrow one of Calstead's
+  let demo = null;        // the demo portal's own agent row, or null
+  const tokKey = () => "portal.chat." + (hostId || "test");
+  async function session(force) {
+    let tok = null; try { tok = sessionStorage.getItem(tokKey()); } catch (_) {}
+    if (tok && !force) return tok;
+    let ticket = "cct_test";
+    if (!testAgent) {
+      const { data, error } = await sb.rpc("new_chat_ticket", { p_agent: hostId });
+      if (error) throw new Error("Couldn't sign in to the steel buyer.");
+      ticket = data;
+    }
+    const r = await fetch(base + "/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ticket }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Couldn't sign in to the steel buyer.");
+    try { sessionStorage.setItem(tokKey(), j.session); } catch (_) {}
+    return j.session;
+  }
+  async function raw(path, opt = {}) {
+    const go = (t) => fetch(base + "/x" + path, { ...opt, headers: { "Content-Type": "application/json", Authorization: "Bearer " + t } });
+    let r = await go(await session(false));
+    if (r.status === 401) r = await go(await session(true));
+    return r;
+  }
+  async function call(path, opt = {}) {
+    let r;
+    try { r = await raw(path, opt); } catch (e) { throw new Error(e.message && !/fetch/i.test(e.message) ? e.message : "The steel buyer's computer isn't answering. It may be restarting; try again in a minute."); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Something went wrong.");
+    return j;
+  }
+  const post = (path, body) => call(path, { method: "POST", body: JSON.stringify(body) });
+  async function download(path, fallbackName) {
+    const r = await raw(path);
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || "Couldn't make the file."); }
+    const cd = r.headers.get("Content-Disposition") || "";
+    const m = cd.match(/filename\*=UTF-8''([^;]+)/i) || cd.match(/filename="?([^";]+)"?/i);
+    const name = m ? decodeURIComponent(m[1]) : fallbackName;
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  // ---------- helpers ----------
+  const day = (iso) => { const d = new Date(iso + "T12:00"); return isNaN(d) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
+  const wday = (iso) => { const d = new Date(iso + "T12:00"); return isNaN(d) ? "" : d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }); };
+  const nday = (n) => `${n} day${n === 1 ? "" : "s"}`;
+  const b64 = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = rej; r.readAsDataURL(f); });
+  const pack = async (fs) => { const out = []; for (const f of fs) out.push({ name: f.name, type: f.type, data: await b64(f) }); return out; };
+  const showErr = (m) => { const e = $("#err"); if (e) { e.innerHTML = `<div class="err" role="alert">${esc(m)}</div>`; e.scrollIntoView({ block: "nearest" }); } else toast(m); };
+
+  function dropZone(el, input, onFiles) {
+    el.addEventListener("click", () => input.click());
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } });
+    el.addEventListener("dragover", (e) => { e.preventDefault(); el.classList.add("over"); });
+    el.addEventListener("dragleave", () => el.classList.remove("over"));
+    el.addEventListener("drop", (e) => { e.preventDefault(); el.classList.remove("over"); if (e.dataTransfer.files.length) onFiles([...e.dataTransfer.files]); });
+    input.onchange = () => { if (input.files.length) onFiles([...input.files]); input.value = ""; };
+  }
+  const money = (n) => "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  const perLb = (n) => "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  const num = (n) => Number(n).toLocaleString("en-US");
+  function mark(id, n) { const w = $(id); w.textContent = n || ""; w.classList.toggle("hidden", !n); }
+  function take(j) {
+    S = j.state; hand = j.handoff; market = j.market; note = j.note || "";
+    mark("#nlate", S ? S.placed.filter((o) => ["late", "past", "ask", "short"].includes(o.state)).length : 0);
+    mark("#ncount", S ? S.trucks.filter((t) => ["short", "late", "over"].includes(t.state)).length : 0);
+    mark("#wait", S ? S.waiting : 0);
+  }
+  const DAYS = [["buy", "Jan 26: buy steel"], ["chase", "Feb 4: chase it"], ["count", "Feb 17: count parts"], ["ship", "Mar 3: ship"]];
+  const SETUPS = [["shop", "One shop"], ["plants", "Several plants"]];
+  const sampleBar = () => S.sample ? `<div class="banner"><span class="tag">Sample</span><span>A made-up job with made-up suppliers and prices.</span><span class="sp seg">${DAYS.map(([k, v]) => `<button class="btn sm ${S.day === k ? "on" : ""}" data-day="${k}" aria-pressed="${S.day === k}">${v}</button>`).join("")}</span><span class="seg">${SETUPS.map(([k, v]) => `<button class="btn sm ${S.setup === k ? "on" : ""}" data-setup="${k}" aria-pressed="${S.setup === k}">${v}</button>`).join("")}</span></div>` : "";
+  const top = (t, sub, right = "") => `<div class="crumb"><b>${esc(t)}</b><span>${sub}</span>${right && `<span class="sp">${right}</span>`}</div><div class="wrap"><div id="err"></div>${sampleBar()}<div class="stack">`;
+  async function act(path, body, done) { try { take(await post(path, body)); if (done) toast(done); draw(); return true; } catch (e) { showErr(e.message); return false; } }
+  async function copy(text) { try { await navigator.clipboard.writeText(text); toast("Copied. Paste it into an email."); } catch (_) { toast("Couldn't copy. Select the text instead."); } }
+  function wire() {
+    main.querySelectorAll("[data-day]").forEach((b) => b.onclick = async () => { const d = b.dataset.day; if (await act("/day", { day: d })) go({ buy: "buy", chase: "late", count: "count", ship: "count" }[d]); });
+    main.querySelectorAll("[data-setup]").forEach((b) => b.onclick = () => act("/day", { setup: b.dataset.setup }));
+  }
+  // The form for typing in what was counted at the dock, for steel and for parts.
+  function countForm(title, items, save, extra = "") {
+    $("#cin").innerHTML = `<div class="pn"><div class="ph">${esc(title)}</div><div class="pad form">${extra}${items.map((x, k) => `<label for="c${k}">${esc(x.label)}<input class="f" id="c${k}" data-id="${esc(x.id)}" type="number" min="0" value="${esc(x.value ?? "")}" style="width:120px"></label>`).join("")}<button class="btn p" id="cgo">${extra ? "Count them out" : "Save the count"}</button></div></div>`;
+    if ($("#c0")) $("#c0").focus();
+    $("#cin").scrollIntoView({ block: "nearest" });
+    $("#cgo").onclick = () => { const counts = {}; $("#cin").querySelectorAll("[data-id]").forEach((i) => counts[i.dataset.id] = i.value); save(counts); };
+  }
+
+  function startTab() {
+    main.innerHTML = `<div class="crumb"><b>Start a job</b>${S ? `<span class="sp"><button class="btn" id="back">Back to ${esc(S.order.job.no)}</button></span>` : ""}</div><div class="wrap"><div id="err"></div><div class="stack">
+      <div class="pn"><div class="ph">Your steel list</div><div class="pad stack">
+        <div class="form"><label for="jn">Job number<input class="f" id="jn" maxlength="60"></label><label for="jd">What it is<input class="f" id="jd" maxlength="100" style="width:240px"></label><label for="jw">Steel needed by<input class="f" id="jw" type="date"></label></div>
+        <label class="lab" for="js">Steel to buy. Paste it from a spreadsheet, or type one line per item: steel, size, pieces, total pounds. Pounds can be left out for sheet and plate.
+          <textarea class="f" id="js" placeholder="1/4 in A36, 48 x 96, 6&#10;HSS 4x4x1/4 A500, 20 ft, 12, 2928"></textarea></label>
+        <label class="lab" for="jp">Parts to count, if you want them tracked: part number, what it is, how many.
+          <textarea class="f" id="jp" style="min-height:80px" placeholder="B-1042, Mounting bracket, 48"></textarea></label>
+        <label class="lab" for="jv">Outside vendors those parts go to, with commas between
+          <input class="f" id="jv" style="width:100%" placeholder="Outside bending, Powder coat"></label>
+        <div><button class="btn p" id="j1">Start this job</button></div></div></div>
+      <div class="pn"><div class="empty">${hand ? `The planner has a steel list ready for ${esc(hand.no)}, ${esc(hand.name)}.` : "No job handy? Try it on a made-up one."}
+        <div class="seg" style="justify-content:center;margin-top:14px">${hand ? `<button class="btn" id="h1">Use the planner's list</button>` : ""}<button class="btn" id="s1">Load the sample job</button></div></div></div>
+      ${S ? `<p class="note">Starting another job replaces ${esc(S.order.job.no)}. Prices from quotes you accepted are kept for the price trend.</p>` : ""}</div></div>`;
+    const start = async (body) => { if (await act("/load", body)) go("buy"); };
+    $("#j1").onclick = () => start({ job: { no: $("#jn").value, name: $("#jd").value, need: $("#jw").value }, steel: $("#js").value, parts: $("#jp").value, vendors: $("#jv").value });
+    $("#s1").onclick = () => start({ sample: true });
+    if ($("#h1")) $("#h1").onclick = () => start({ handoff: true });
+    if ($("#back")) $("#back").onclick = () => go("buy");
+  }
+
+  // ---------- buying ----------
+  function buyTab() {
+    const b = S.buy, j = S.order.job, sup = b.suppliers;
+    main.innerHTML = top("Best steel price", [j.no, j.name, j.units && j.units + " to build"].filter(Boolean).map(esc).join(", "), `<button class="btn" id="ask">Copy a price request</button><button class="btn" id="nj">Start another job</button>`) + `
+      ${S.todo.length ? `<div class="pn"><div class="ph">To do today</div><ul class="plain">${S.todo.map((x) => `<li>${esc(x.text)}</li>`).join("")}</ul></div>` : ""}
+      <div class="pn kpis"><div><b>${b.total ? money(b.total) : "None yet"}</b>best price in time${b.orders.some((o) => o.no_freight) ? ", but some freight isn't stated" : ", freight included"}</div>
+        <div><b>${b.single ? money(b.single.more) : "–"}</b>${b.single ? `less than buying it all from ${esc(b.single.supplier)}` : sup.length ? "no one supplier covers it all in time" : "saved by mixing suppliers"}</div>
+        <div><b>${num(b.lb)} lb</b>of steel, needed ${esc(wday(b.need))}</div>
+        <div><b>${sup.length}</b>supplier quote${sup.length === 1 ? "" : "s"} compared</div></div>
+      <div class="pn"><div class="ph">Price per pound</div>${sup.length ? `<table class="grid"><tr><th>Steel</th>${sup.map((q) => `<th class="q ${q.why ? "out" : ""}">${esc(q.supplier)}<small class="${q.why ? "er" : ""}">${esc(q.why || "Lands " + day(q.lands))}</small></th>`).join("")}</tr>
+        ${b.lines.map((x) => `<tr><td><b>${esc(x.gauge)}</b> ${esc(x.grade)}<small>${x.sheets} sheet${x.sheets === 1 ? "" : "s"}, ${esc(x.size)}, ${num(x.lb)} lb</small></td>${x.quotes.map((q, i) => `<td class="q ${q.pick ? "pick" : sup[i].why ? "out" : ""}" data-l="${esc(sup[i].supplier)}">${q.price ? `<span>${perLb(q.price)}<small>${money(q.cost)}</small></span>` : `<span class="mu">No quote</span>`}</td>`).join("")}</tr>`).join("")}
+        <tr><td class="mu">Freight</td>${sup.map((q) => `<td class="q mu" data-l="${esc(q.supplier)}">${q.no_freight ? `<span class="wa">Not stated</span>` : money(q.freight)}</td>`).join("")}</tr></table>${sup.some((q) => (q.notes || []).length) ? `<ul class="plain">${sup.filter((q) => (q.notes || []).length).map((q) => `<li><b>${esc(q.supplier)}:</b> ${esc(q.notes.join(" "))}</li>`).join("")}</ul>` : ""}` : `<div class="empty">No quotes yet. Copy a price request, send it to your suppliers, and paste what they send back on the Messages tab.</div>`}</div>
+      <div class="pn"><div class="ph">Draft orders<span class="mu">Nothing is bought until a person approves it and sends it</span></div>
+        ${b.orders.map((o, i) => `<div class="po"><div><b>${esc(o.supplier)}</b> <span class="mu">${money(o.total)}, order by ${esc(wday(o.by))}</span>${o.lines.map((x) => `<p>${esc(x.text)}</p>`).join("")}</div>
+          <div class="acts">${o.approved ? `<span class="s ok">Approved</span><button class="btn sm" data-po="${i}">Copy the order email</button>` : `<button class="btn p" data-ok="${esc(o.supplier)}" data-total="${o.total}">Approve</button>`}</div></div>`).join("") || `<div class="empty">${sup.length ? "No mix of quotes covers all the steel in time." : "Orders are drafted here once quotes are in."}</div>`}</div></div></div>`;
+    main.querySelectorAll("[data-ok]").forEach((x) => x.onclick = () => act("/approve", { supplier: x.dataset.ok, total: x.dataset.total }, "Approved. Copy the email and send it yourself."));
+    $("#ask").onclick = () => copy(S.ask);
+    $("#nj").onclick = startTab;
+    main.querySelectorAll("[data-po]").forEach((x) => x.onclick = () => copy(b.orders[+x.dataset.po].po));
+    wire();
+  }
+
+  // ---------- price trend ----------
+  let steelPick = "";
+  const HUES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+  const month = (m) => new Date(m + "-15T12:00").toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  const pct = (n) => n == null ? "–" : (n > 0 ? "+" : "") + n.toFixed(1) + "%";
+  function trendChart(el, sup, hue) {
+    const W = Math.max(300, el.clientWidth - 32), H = 260, L = 48, R = 14, T = 12, B = 28;
+    const at = (d) => +new Date(d + "T12:00"), days = [...new Set(sup.flatMap((s) => s.points.map((p) => p[0])))].sort();
+    const ps = sup.flatMap((s) => s.points.map((p) => p[1])), step = [.01, .02, .05, .1, .2, .5, 1, 2].find((k) => (Math.max(...ps) - Math.min(...ps)) / k <= 5) || 5;
+    const lo = Math.floor(Math.min(...ps) / step - .001) * step, hi = Math.ceil(Math.max(...ps) / step + .001) * step;
+    const a = at(days[0]), z = at(days[days.length - 1]), x = (d) => z === a ? (L + W - R) / 2 : L + (at(d) - a) / (z - a) * (W - L - R), y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
+    const ticks = []; for (let v = lo; v <= hi + step / 2; v += step) ticks.push(v);
+    const labels = days.filter((_, i) => i % Math.ceil(days.length / Math.max(2, Math.floor(W / 110))) === 0);
+    el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Price per pound over time, by supplier. The same numbers are in the table below.">
+      ${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e3e8ee"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">$${v.toFixed(2)}</text>`).join("")}
+      ${labels.map((d) => `<text x="${x(d)}" y="${H - 8}" text-anchor="${labels.length > 1 && d === labels[0] ? "start" : x(d) > W - R - 24 ? "end" : "middle"}">${day(d)}</text>`).join("")}
+      <line id="cross" y1="${T}" y2="${H - B}" stroke="#626c7f" visibility="hidden"/>
+      ${sup.map((s) => `<polyline fill="none" stroke="${hue(s.supplier)}" stroke-width="2" stroke-linejoin="round" points="${s.points.map((p) => x(p[0]) + "," + y(p[1])).join(" ")}"/><circle cx="${x(s.points[s.points.length - 1][0])}" cy="${y(s.points[s.points.length - 1][1])}" r="4.5" fill="${hue(s.supplier)}" stroke="#fff" stroke-width="2"/>`).join("")}</svg><div class="tip hidden"></div>`;
+    const svg = $("svg", el), tip = $(".tip", el), cross = $("#cross", el);
+    svg.onpointermove = (e) => {
+      const mx = e.clientX - svg.getBoundingClientRect().left, d = days.reduce((p, q) => Math.abs(x(q) - mx) < Math.abs(x(p) - mx) ? q : p);
+      cross.setAttribute("x1", x(d)); cross.setAttribute("x2", x(d)); cross.setAttribute("visibility", "visible");
+      tip.innerHTML = `<b>${esc(day(d))}</b>` + sup.map((s) => [s.supplier, s.points.find((p) => p[0] === d)]).filter((r) => r[1]).sort((p, q) => q[1][1] - p[1][1]).map((r) => `<div><i style="background:${hue(r[0])}"></i>${esc(r[0])}<span>${perLb(r[1][1])}</span></div>`).join("");
+      tip.classList.remove("hidden");
+      tip.style.left = Math.min(W - tip.offsetWidth, Math.max(0, x(d) + (x(d) > W / 2 ? -tip.offsetWidth - 12 : 12))) + 16 + "px";
+    };
+    svg.onpointerleave = () => { tip.classList.add("hidden"); cross.setAttribute("visibility", "hidden"); };
+  }
+  function spark(points) {
+    const v = points.slice(-24).map((p) => p[1]), lo = Math.min(...v), hi = Math.max(...v), y = (n) => 26 - (n - lo) / (hi - lo || 1) * 22;
+    return `<svg width="140" height="30" aria-hidden="true"><polyline fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" points="${v.map((n, i) => `${2 + i * 134 / Math.max(1, v.length - 1)},${y(n)}`).join(" ")}"/></svg>`;
+  }
+  function trendTab() {
+    const all = [...new Set(S.trend.flatMap((x) => x.suppliers.map((s) => s.supplier)))].sort(), hue = (n) => HUES[all.indexOf(n)] || "#8a93a3";
+    const cur = S.trend.find((x) => x.id === steelPick) || S.trend[0], sup = cur.suppliers, days = [...new Set(sup.flatMap((s) => s.points.map((p) => p[0])))].sort().reverse();
+    const M = market, checked = M && M.tried ? new Date(M.tried) : null;
+    main.innerHTML = top("Price trend", checked ? `Market checked ${esc(checked.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }))}` : "Market not checked yet", `<button class="btn" id="chk">Check the market now</button>`) + `
+      <div class="pn"><div class="ph">Your suppliers' prices per pound${S.sample ? `<span class="tag">Made up</span>` : ""}</div>
+        <div class="pad seg">${S.trend.map((x) => `<button class="btn sm ${x === cur ? "on" : ""}" data-steel="${esc(x.id)}" aria-pressed="${x === cur}">${esc(x.name)}</button>`).join("")}</div>
+        ${sup.length ? `<div class="chart" id="ch"></div><div class="legend">${sup.map((s) => `<span><i style="background:${hue(s.supplier)}"></i>${esc(s.supplier)}</span>`).join("")}</div>
+          <details class="orig"><summary>Show the numbers</summary><table><tr><th>Quoted</th>${sup.map((s) => `<th class="num">${esc(s.supplier)}</th>`).join("")}</tr>${days.map((d) => `<tr><td>${esc(day(d))}</td>${sup.map((s) => { const p = s.points.find((q) => q[0] === d); return `<td class="num" data-l="${esc(s.supplier)}">${p ? perLb(p[1]) : ""}</td>`; }).join("")}</tr>`).join("")}</table></details>`
+        : `<div class="empty">No prices for this steel yet. Each quote you accept adds a point here.</div>`}</div>
+      <div class="pn"><div class="ph">The steel market<span class="mu">A monthly government index, not a price</span></div>
+        ${M && M.index.length ? `<table><tr><th>Producer price index</th><th>Last two years</th><th class="num">Month</th><th class="num">Index</th><th class="num">From the month before</th><th class="num">From a year before</th></tr>
+          ${M.index.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td>${spark(x.points)}</td><td class="num" data-l="Month">${esc(month(x.month))}</td><td class="num" data-l="Index">${x.value.toFixed(1)}</td><td class="num" data-l="From the month before">${pct(x.month_change)}</td><td class="num" data-l="From a year before">${pct(x.year_change)}</td></tr>`).join("")}</table>
+          <p class="pad note">Source: U.S. Bureau of Labor Statistics, retrieved ${esc(day(M.index_at))}. ${esc(note)}</p>` : `<div class="empty">${M ? "The index didn't load this time. It is tried again at the next check." : "Nothing here yet. It fills in with the morning check."}</div>`}</div>
+      <div class="pn"><div class="ph">Tariff notices</div>${M && M.news.length ? M.news.map((n) => `<div class="po"><div><a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a><p class="mu">${esc(day(n.date))}, ${esc(n.kind)}</p></div></div>`).join("") + `<p class="pad note">Source: Federal Register, retrieved ${esc(day(M.news_at))}.</p>` : `<div class="empty">${M ? "No recent steel tariff notices found." : "Nothing here yet. It fills in with the morning check."}</div>`}</div>
+      ${M && M.problems.length ? `<p class="note wa">${esc(M.problems.join(" "))}</p>` : ""}</div></div>`;
+    if (sup.length) trendChart($("#ch"), sup, hue);
+    main.querySelectorAll("[data-steel]").forEach((b) => b.onclick = () => { steelPick = b.dataset.steel; trendTab(); });
+    $("#chk").onclick = async () => { $("#chk").disabled = true; $("#chk").textContent = "Checking…"; if (!await act("/watch", {}) && $("#chk")) trendTab(); };
+    wire();
+  }
+  addEventListener("resize", () => { if (tab === "trend" && S && $("#ch")) { clearTimeout(trendTab.t); trendTab.t = setTimeout(() => tab === "trend" && trendTab(), 150); } });
+
+  // ---------- late steel ----------
+  const OS = { approved: ["ru", "Approved, not sent"], ask: ["wa", "Date not confirmed"], ok: ["ok", "On time"], late: ["er", "Late"], past: ["er", "Past due"], in: ["ok", "Arrived"], short: ["er", "Came in short"] };
+  function lateTab() {
+    main.innerHTML = top("Steel on order", `Cutting starts ${esc(wday(S.order.need))}`) + (S.placed.length ? S.placed.map((o, i) => `<div class="pn"><div class="ph">${esc(o.supplier)}<span class="s ${OS[o.state][0]}">${OS[o.state][1]}${o.days ? " " + nday(o.days) : ""}</span></div>
+        <div class="po"><div>${o.lines.map((x) => `<p>${esc(x.text)}${o.arrived && x.got !== x.sheets ? ` <span class="er">(${x.got} came)</span>` : ""}</p>`).join("")}<p class="mu">${o.arrived ? "Arrived " + esc(wday(o.arrived)) : "Due " + esc(wday(o.due))}, ${money(o.total)}</p></div>
+          <div class="acts">${o.state === "approved" ? `<button class="btn sm" data-po="${i}">Copy the order email</button><button class="btn sm" data-undo="${esc(o.supplier)}">Undo</button><button class="btn sm p" data-sent="${esc(o.supplier)}">I sent it</button>` : o.status === "sent" && o.state !== "in" ? `${o.arrived ? "" : `<button class="btn sm" data-when="${i}">Enter their date</button>`}<button class="btn sm" data-steel="${i}">${o.arrived ? "Count in the rest" : "Count it in"}</button>` : ""}</div></div>
+        ${o.message ? `<div class="msg">${esc(o.message)}</div><div class="pad" style="padding-top:0;background:var(--sub)"><button class="btn sm" data-msg="${i}">Copy message</button></div>` : ""}</div>`).join("")
+      : `<div class="pn"><div class="empty">No steel on order yet. Approve a draft order on the Buying tab.</div></div>`) + `<div id="cin"></div></div></div>`;
+    main.querySelectorAll("[data-po]").forEach((x) => x.onclick = () => copy(S.placed[+x.dataset.po].po));
+    main.querySelectorAll("[data-msg]").forEach((x) => x.onclick = () => copy(S.placed[+x.dataset.msg].message));
+    main.querySelectorAll("[data-sent]").forEach((x) => x.onclick = () => act("/sent", { supplier: x.dataset.sent }, "Marked as sent."));
+    main.querySelectorAll("[data-undo]").forEach((x) => x.onclick = () => act("/unapprove", { supplier: x.dataset.undo }, "Back to a draft."));
+    main.querySelectorAll("[data-when]").forEach((x) => x.onclick = () => {
+      const o = S.placed[+x.dataset.when];
+      $("#cin").innerHTML = `<div class="pn"><div class="ph">When does ${esc(o.supplier)} say it will be here?</div><div class="pad form"><label for="wd">Arrival date<input class="f" type="date" id="wd" value="${esc(o.due)}"></label><button class="btn p" id="wgo">Save the date</button></div></div>`;
+      $("#wd").focus(); $("#cin").scrollIntoView({ block: "nearest" });
+      $("#wgo").onclick = () => act("/promise", { supplier: o.supplier, date: $("#wd").value }, "Date saved.");
+    });
+    main.querySelectorAll("[data-steel]").forEach((x) => x.onclick = () => {
+      const o = S.placed[+x.dataset.steel];
+      countForm(o.arrived ? `Count in the rest from ${o.supplier}` : `Count in steel from ${o.supplier}`, o.lines.map((l) => ({ id: l.id, label: l.text + (o.arrived ? ` (${l.got} so far)` : ""), value: o.arrived ? 0 : "" })), (counts) => act("/arrive", { supplier: o.supplier, counts }, "Counted in."));
+    });
+    wire();
+  }
+
+  // ---------- part counts ----------
+  const TS = { in: ["ok", "All here"], short: ["er", "Short"], over: ["wa", "Too many"], late: ["er", "Late"], road: ["ru", "On the road"] };
+  function countTab() {
+    const pl = [...S.order.places.map((p) => p.name), "Customer"], ps = S.parts, sum = (k) => ps.reduce((n, p) => n + p[k], 0), miss = sum("missing");
+    const units = S.order.job.units, out = units ? ps.filter((p) => p.frame) : ps, shipped = out.reduce((n, p) => n + p.shipped, 0), ordered = units || sum("need");
+    if (!ps.length) { main.innerHTML = top("Where every part is", "") + `<div class="pn"><div class="empty">This job has no parts list. Add one when you start a job to count parts out and back.</div></div></div></div>`; return wire(); }
+    const cell = (label, n, cls = "") => `<td class="num ${n ? cls : "mu z"}" data-l="${esc(label)}">${num(n)}</td>`;
+    main.innerHTML = top("Where every part is", `As of ${esc(wday(S.as_of))}`, `<button class="btn" id="mk">Enter what's made</button><button class="btn p" id="sh">Send parts out</button>`) + `
+      <div class="pn kpis"><div><b class="${miss ? "er" : ""}">${num(miss)}</b>missing</div><div><b>${num(sum("road"))}</b>on a truck now</div>${units ? `<div><b>${S.built} of ${units}</b>built</div>` : `<div><b>${num(sum("made"))} of ${num(ordered)}</b>made</div>`}<div><b>${num(shipped)} of ${num(ordered)}</b>shipped to the customer</div></div>
+      <div class="pn"><div class="ph">Parts</div><table><tr><th>Part</th><th class="num">Needed</th><th class="num">Made</th>${pl.map((p) => `<th class="num">${esc(p)}</th>`).join("")}<th class="num">Built in</th><th class="num">On a truck</th><th class="num">Missing</th></tr>
+        ${ps.map((p) => `<tr><td><b>${esc(p.desc)}</b><small>${esc(p.no)}${p.hold ? ". " + esc(p.hold) : ""}</small>${p.bad ? `<small class="er">These counts don't add up</small>` : ""}</td>${cell("Needed", p.need)}${cell("Made", p.made)}${pl.map((x) => cell(x, p.at[x] || 0)).join("")}${cell("Built in", p.used)}${cell("On a truck", p.road)}${cell("Missing", p.missing, "miss")}</tr>`).join("")}</table></div>
+      <div class="pn"><div class="ph">Trucks</div>${S.trucks.length ? `<table><tr><th>Packing slip</th><th>Trip</th><th>Left</th><th class="num">Shipped</th><th class="num">Received</th><th>Status</th><th></th></tr>
+        ${S.trucks.map((t, i) => `<tr class="${t.state === "short" ? "short" : ""}"><td><b>${esc(t.slip)}</b></td><td>${esc(t.from)} to ${esc(t.to)}</td><td data-l="Left">${esc(day(t.left))}</td><td class="num" data-l="Shipped">${t.sent}</td><td class="num" data-l="Received">${t.got_on ? t.got : "–"}</td>
+          <td><span class="s ${TS[t.state][0]}">${TS[t.state][1]}</span>${t.off.length ? `<small>${esc(t.off.join(", "))}${t.state === "short" ? " missing" : ""}</small>` : ""}</td><td class="act">${t.got_on && t.state !== "short" ? "" : `<button class="btn sm" data-in="${i}">${t.got_on ? "Found some" : t.to === "Customer" ? "Enter their count" : "Count it in"}</button>`}${t.message ? `<button class="btn sm" data-tm="${i}">Copy message</button>` : ""}</td></tr>`).join("")}</table>` : `<div class="empty">No trucks yet. Send parts out, or paste a packing slip on the Messages tab.</div>`}</div>
+      <div id="cin"></div></div></div>`;
+    $("#mk").onclick = () => countForm("How many are finished so far", ps.map((p) => ({ id: p.frame ? "built" : p.no, label: `${p.desc} (${num(p.need)} needed)`, value: p.made })), (counts) => act("/made", { counts, built: counts.built }, "Saved."));
+    $("#sh").onclick = () => {
+      const from = pl.slice(0, -1), pick = (id, label, xs) => `<label for="${id}">${label}<select class="f" id="${id}">${xs.map((x) => `<option>${esc(x)}</option>`).join("")}</select></label>`;
+      const show = (f, to) => {
+        const here = ps.filter((p) => (p.at[f] || 0) > 0);
+        countForm("Send parts out", here.map((p) => ({ id: p.no, label: `${p.desc} (${num(p.at[f])} there)` })), (counts) => act("/ship", { from: $("#sf").value, to: $("#st").value, counts }, "Counted out."), pick("sf", "From", from) + pick("st", "To", pl.filter((x) => x !== f)));
+        $("#sf").value = f; if (to && to !== f) $("#st").value = to;
+        if (!here.length) { $("#cgo").disabled = true; $("#cgo").insertAdjacentHTML("beforebegin", `<span class="note">No parts are there. Enter what's made first.</span>`); }
+        $("#sf").onchange = () => show($("#sf").value, $("#st").value);
+      };
+      show(from[0]);
+    };
+    main.querySelectorAll("[data-tm]").forEach((x) => x.onclick = () => copy(S.trucks[+x.dataset.tm].message));
+    main.querySelectorAll("[data-in]").forEach((x) => x.onclick = () => {
+      const t = S.trucks[+x.dataset.in], nm = (n) => (ps.find((p) => p.no === n) || {}).desc || n;
+      countForm(t.got_on ? `How many more turned up from ${t.slip}?` : `Count in ${t.slip}`, t.lines.map((l) => ({ id: l.part, label: `${nm(l.part)} (${t.got_on ? l.sent - l.got + " missing" : l.sent + " shipped"})`, value: t.got_on ? 0 : "" })), (counts) => act("/receive", { slip: t.slip, counts }, "Counted in."));
+    });
+    wire();
+  }
+
+  // ---------- messages ----------
+  const MS = { accepted: ["ok", "Accepted"], skipped: ["mu", "Skipped"], unusable: ["wa", "Can't be used"], reading: ["ru", "Reading"], failed: ["er", "Couldn't read it"], waiting: ["wa", "Waiting for you"] };
+  async function mailTab() {
+    main.innerHTML = top("Quotes, delivery dates and packing slips", "Nothing is used until you accept it") + `<div class="pn"><div class="ph">Read a message</div><div class="pad">
+        <textarea class="f" id="vt" aria-label="Message" placeholder="Paste a steel quote, a delivery update or a packing slip here"></textarea>
+        <div class="drop sm" id="vd" tabindex="0" role="button" aria-label="Choose files"><div>Or drop the email, PDF, Word or Excel file · or <u>browse</u></div></div>
+        <div style="margin-top:12px"><button class="btn p" id="vr">Read it</button>${S.sample ? ` <button class="btn" id="vs">Read a sample quote</button>` : ""}</div></div></div><div id="ul"></div></div></div>`;
+    const send = async (body) => { $("#vr").disabled = true; $("#err").innerHTML = ""; try { await post("/mail", body); $("#vt").value = ""; await loadMail(); } catch (e) { showErr(e.message); } if ($("#vr")) $("#vr").disabled = false; };
+    dropZone($("#vd"), $("#file"), async (fs) => { for (const f of fs) await send({ files: await pack([f]) }); });
+    $("#vr").onclick = () => { const t = $("#vt").value.trim(); t ? send({ text: t }) : showErr("Paste a message or drop a file."); };
+    if ($("#vs")) $("#vs").onclick = async () => {
+      const r = await fetch("/portal/demo/buyer/prairie-line-quote.eml");
+      r.ok ? send({ files: await pack([new File([await r.blob()], "prairie-line-quote.eml", { type: "message/rfc822" })]) }) : showErr("The sample quote didn't load.");
+    };
+    wire(); await loadMail();
+  }
+  async function loadMail() {
+    clearTimeout(poll);
+    let M; try { M = (await call("/mail")).mail; } catch (e) { return showErr(e.message); }
+    if (tab !== "mail") return;
+    mark("#wait", M.filter((m) => m.status === "waiting").length);
+    $("#ul").innerHTML = `<div class="stack">${M.map((m) => `<div class="pn"><div class="ph">${esc(m.kind === "packing slip" ? `Packing slip ${m.slip}, ${m.from} to ${m.to}` : m.kind === "delivery date" ? `Delivery date from ${m.company}` : m.kind === "quote" ? `Quote from ${m.company}` : m.company || "Message")}<span class="s ${MS[m.status][0]}">${MS[m.status][1]}</span></div>
+      ${(m.lines || []).length ? `<table>${m.lines.map((l) => `<tr><td><b>${esc(l.desc || l.item)}</b><small>“${esc(l.quote)}”</small>${l.flags.map((f) => `<small class="wa">${esc(f)}</small>`).join("")}</td><td class="num">${m.kind === "quote" ? perLb(l.price) + " / lb" : num(l.qty)}</td></tr>`).join("")}</table>` : ""}
+      ${m.kind === "delivery date" && m.arrives ? `<div class="pad"><b>Here ${esc(wday(m.arrives))}</b><p class="mu">“${esc(m.arrives_quote)}”</p></div>` : ""}
+      ${m.kind === "quote" ? `<div class="pad note">${m.lead >= 0 ? nday(m.lead) + " to deliver. " : ""}${m.freight >= 0 ? "Freight " + money(m.freight) + ". " : ""}${m.valid ? "Good until " + esc(day(m.valid)) + "." : ""}</div>` : ""}
+      ${[...(m.flags || []), ...(m.other || [])].map((f) => `<div class="pad note wa" style="padding-top:0">${esc(f)}</div>`).join("")}${m.error ? `<div class="pad note er">${esc(m.error)}</div>` : ""}
+      <details class="orig"><summary>Show the message</summary><div class="msg">${esc(m.text)}</div></details>
+      ${m.status === "waiting" ? `<div class="pad form"><button class="btn p" data-m="${m.id}" data-a="accept">Accept</button><button class="btn" data-m="${m.id}" data-a="skip">Skip</button></div>` : ""}</div>`).join("")}</div>`;
+    $("#ul").querySelectorAll("[data-m]").forEach((b) => b.onclick = async () => { try { take(await post("/mail/" + b.dataset.m, { action: b.dataset.a })); toast(b.dataset.a === "accept" ? "Added." : "Skipped."); } catch (e) { showErr(e.message); } await loadMail(); });
+    if (M.some((m) => m.status === "reading")) poll = setTimeout(loadMail, 2500);
+  }
+
+  const draw = () => S ? ({ buy: buyTab, late: lateTab, trend: trendTab, count: countTab, mail: mailTab })[tab]() : startTab();
+  function go(t) {
+    tab = t; clearTimeout(poll);
+    document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+    draw();
+  }
+
+  document.querySelectorAll("#nav button").forEach((b) => b.onclick = () => go(b.dataset.tab));
+
+  // ---------- start ----------
+  async function boot() {
+    if (testAgent) { base = testAgent.replace(/\/$/, ""); company = qs.get("co") || "Calstead Studios"; who = "founder@calsteadstudios.com"; whoName = "Gabe Holden"; }
+    else {
+      const cfg = window.PORTAL_CONFIG || {};
+      if (!cfg.supabaseUrl || !window.supabase) return fail("The portal isn't set up.");
+      sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
+      const { data: { session: s } } = await sb.auth.getSession();
+      if (!s) { location.href = "/portal/"; return; }
+      who = s.user.email || "";
+      try { const { data: m } = await sb.from("members").select("name").eq("user_id", s.user.id).not("name", "is", null).limit(1); whoName = (m && m[0] && m[0].name) || ""; } catch (_) {}
+      if (!agentId) return fail("Open the steel buyer from your portal.");
+      const { data: a, error } = await sb.from("agents").select("id,name,chat_url,settings,clients(name)").eq("id", agentId).maybeSingle();
+      if (error || !a) return fail("You don't have access to this steel buyer.");
+      const h = await window.DemoPortal.host(sb, a);
+      if (!h) return fail("This demo only opens for Calstead.");
+      hostId = h.id;
+      if (window.DemoPortal.is(a.clients)) { demo = a; window.DemoPortal.dress(a); }
+      if (!h.chat_url) return fail("The steel buyer's computer is starting up. Try again in a few minutes.");
+      base = h.chat_url.replace(/\/$/, ""); company = (a.clients && a.clients.name) || "";
+    }
+    $("#co").textContent = company || "";
+    $("#who").textContent = who;
+    $("#whoname").textContent = whoName || who;
+    $("#whoclient").textContent = company || "";
+    $("#whoinit").textContent = ((whoName || who).match(/\b[A-Za-z]/g) || ["?"]).slice(0, 2).join("").toUpperCase();
+    const acct = $("#acct");
+    acct.addEventListener("toggle", () => {
+      const r = acct.querySelector("summary").getBoundingClientRect(), m = acct.querySelector(".acctmenu");
+      m.style.top = r.bottom + 8 + "px"; m.style.right = Math.max(8, innerWidth - r.right) + "px";
+    });
+    document.addEventListener("click", (e) => { if (acct.open && !acct.contains(e.target)) acct.open = false; });
+    $("#signout").onclick = async (e) => { e.preventDefault(); try { if (sb) await sb.auth.signOut(); } catch (_) {} location.href = "/portal/"; };
+    document.title = (company ? company + " · " : "") + "Steel buyer";
+    take(await call("/state"));
+    go("buy");
+  }
+  boot().catch((e) => fail(e.message || "Something went wrong."));
+})();
+</script>
+</body>
+</html>
