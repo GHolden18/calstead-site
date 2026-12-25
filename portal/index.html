@@ -25,19 +25,20 @@
     <label for="email">Work email</label>
     <input id="email" type="email" required autocomplete="email" placeholder="you@yourbusiness.com">
     <button type="submit" id="sendlink">Email me a sign-in code</button>
-    <p class="note" id="loginnote">No password. We email you a one-time code. <a href="/privacy/#business">Privacy</a></p>
+    <p class="note" id="loginnote">No password. We email you a one-time code. Calstead sets up every account, so use the email we have for you. <a href="/privacy/#business">Privacy</a></p>
     <p class="err" id="loginerr" role="alert" hidden></p>
   </form>
   <form class="signin" id="codeform" hidden>
     <img src="/assets/calstead-portal.svg" alt="Calstead Studios">
     <h1>Check your email</h1>
-    <p>We sent a sign-in code to <b id="codeto"></b>. It can take a minute, so check spam too.</p>
+    <p>If <b id="codeto"></b> is set up with Calstead, a sign-in code is on its way. It can take a minute, so check spam too.</p>
     <label for="code">Code from the email</label>
     <input id="code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="14">
     <button type="submit" id="usecode">Sign in</button>
     <p class="err" id="codeerr" role="alert" hidden></p>
     <p class="ok" id="codeok" role="status" hidden></p>
     <p class="note"><button type="button" class="linkbtn" id="newcode">Send a new code</button> <button type="button" class="linkbtn" id="otheremail">Use a different email</button></p>
+    <p class="note">No code? Ask your company's admin or Calstead to check that your email is set up.</p>
   </form>
   <form class="signin" id="linkform" hidden>
     <img src="/assets/calstead-portal.svg" alt="Calstead Studios">
