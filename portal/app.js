@@ -135,7 +135,7 @@
     $("loading").hidden = false;
     document.querySelectorAll(".view").forEach((v) => v.classList.remove("on"));
     const adm = clientId === ADMIN;
-    document.querySelectorAll("aside > a[data-v]").forEach((l) => (l.hidden = adm));
+    document.querySelectorAll("aside > a[data-v]").forEach((l) => (l.hidden = adm || l.dataset.v === "visual"));
     $("admnav").hidden = !adm; $("statusline").hidden = adm;
     $("viewing").hidden = adm || !admin;
     if (adm) {
@@ -164,9 +164,20 @@
     if (admin) $("backadmin").onclick = () => switchTo(ADMIN);
     $("acct").open = false;
     applyTheme(data.client.theme);
+    document.querySelector("aside > a[data-v=visual]").hidden = !hasVisual();
     statusLine();
     route();
   }
+
+  // ---------- Visual Center ----------
+  // Sample data for now (visual.js), so it only shows where a shop's AI employees are: not in, say, an email-only portal.
+  const hasVisual = () => data.agents.some((a) => a.settings && ["reader", "planner", "buyer"].includes(a.settings.app));
+  const chartOf = (a) => (!hasVisual() ? "" : ({ reader: "reader", planner: "planner" }[a.settings && a.settings.app] || (/inbox sorter/i.test(a.name) ? "inbox" : "")));
+  const visualLink = (name) => {
+    const app = { "drawing reader": "reader", "parts planner": "planner", "steel buyer": "buyer" }[name];
+    const a = data.agents.find((x) => (app ? x.settings && x.settings.app === app : x.name.toLowerCase().includes(name)));
+    return a ? "#agent-" + a.id : null;
+  };
 
   // ---------- numbers ----------
   const thisMonth = () => D.monthOf(D.today());
@@ -335,7 +346,7 @@
     const tabs = TABS.filter(([k]) => live || k === "overview" || k === "settings");
     if (!tabs.some(([k]) => k === tab)) tab = live && a.waiting_count ? "needs" : "overview";
     $("v-agent").innerHTML = `<div class="crumb"><a href="#employees">AI employees</a><i class="slash">/</i><b>${esc(a.name)}</b>${pill(a.status)}
-        <span class="sp noprint">${(live || (a.settings && a.settings.on)) && a.settings && PAGES[a.settings.app] ? `<a class="btn" href="/portal/${PAGES[a.settings.app][0]}/?a=${encodeURIComponent(a.id)}">${PAGES[a.settings.app][1]}</a>` : ""}<button class="ghost" type="button" id="askbtn">Ask for a change</button></span></div>
+        <span class="sp noprint">${chartOf(a) ? `<a class="btn ghost" href="#visual/${chartOf(a)}">See its flow chart</a>` : ""}${(live || (a.settings && a.settings.on)) && a.settings && PAGES[a.settings.app] ? `<a class="btn" href="/portal/${PAGES[a.settings.app][0]}/?a=${encodeURIComponent(a.id)}">${PAGES[a.settings.app][1]}</a>` : ""}<button class="ghost" type="button" id="askbtn">Ask for a change</button></span></div>
       <p class="sub">${esc(a.job)} <span>${esc(a.runs_on)}</span></p>
       <nav class="atabs noprint" role="tablist" aria-label="${esc(a.name)}">${tabs.map(([k, t]) => `<button type="button" role="tab" data-atab="${k}" aria-selected="${k === tab}">${t}${k === "needs" ? `<em id="tabneed"${a.waiting_count ? "" : " hidden"}>${P.fmt(a.waiting_count || 0)}</em>` : ""}</button>`).join("")}</nav>
       ${live ? `<section class="atab" data-tab="needs">${needsPanel(a)}</section>` : ""}
@@ -1117,15 +1128,17 @@
     if (!data) return;
     const h = location.hash.slice(1) || "overview";
     let v = "overview";
-    const [ah, atab] = h.split("/");
+    const [ah, atab] = h.split("/"), chart = ah === "visual" && hasVisual();
     const agent = ah.startsWith("agent-") && data.agents.find((a) => "agent-" + a.id === ah);
     if (agent) { v = "agent"; agentView(agent, atab); }
+    else if (chart) v = "visual";
     else if (/^report-\d{4}-\d{2}$/.test(h)) { v = "report"; report(h.slice(7)); }
     else if (["employees", "reports", "billing", "account"].includes(h)) { v = h; ({ employees, reports, billing, account })[h](); }
     else overview();
     document.querySelectorAll(".view").forEach((s) => s.classList.toggle("on", s.id === "v-" + v));
     const nav = v === "agent" ? "employees" : v === "report" ? "reports" : v;
     document.querySelectorAll("aside a[data-v]").forEach((l) => l.classList.toggle("cur", l.dataset.v === nav));
+    if (chart) window.VisualCenter.show($("v-visual"), h.split("/").slice(1), visualLink);   // after its section is on screen, so it can measure
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);
