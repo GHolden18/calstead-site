@@ -8,7 +8,7 @@ set -euo pipefail
 REV="${1:?commit}"
 RAW="https://raw.githubusercontent.com/GHolden18/calstead-site/$REV/portal/agent-kit"
 mkdir -p /root/buyer && chmod 700 /root/buyer
-for f in chat_server.py chat_convos.py agent_store.py report_counts.py decks.py drawing_reader.py buyer.py steel_watch.py planner.py planner_sample.json won_order.py crew_sample.json; do
+for f in chat_server.py chat_convos.py agent_store.py report_counts.py decks.py drawing_reader.py buyer.py steel_plan.py steel_watch.py planner.py planner_sample.json won_order.py crew_sample.json; do
   curl -fsSL -o "/tmp/$f" "$RAW/$f"; install -m 600 "/tmp/$f" "/root/buyer/$f"
 done
 command -v pdftotext >/dev/null || (apt-get update -qq && apt-get install -y -qq poppler-utils >/dev/null)

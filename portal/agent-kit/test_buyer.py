@@ -12,6 +12,7 @@ os.environ["AGENT_DATA_DIR"] = tempfile.mkdtemp()
 os.environ["CREW_DIR"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import buyer as b  # noqa: E402
+import steel_plan as sp  # noqa: E402
 import steel_watch as sw  # noqa: E402
 import planner  # noqa: E402
 import won_order as w  # noqa: E402
@@ -371,6 +372,168 @@ class Watch(unittest.TestCase):
             self.assertEqual(len(calls), 2)                                                              # one check, not three
         finally:
             sw._get = real
+
+
+class SteelPlan(unittest.TestCase):
+    def setUp(self):
+        post("/clear")
+        post("/plan/clear")
+
+    def plan(self, **kw):
+        p = {**sp.empty(), "as_of": "2027-01-26", "counted": "2027-01-26", "steel": [
+            {"id": "a", "name": "1/4 in A36", "stock": 1000, "lead": 4, "booked": {}, "used": {}, "own": {}}], **kw}
+        return p
+
+    def deal(self, **kw):
+        return {"id": "d", "supplier": "Harrow", "kind": "fixed", "take": True, "start": "2027-01-01", "end": "2027-06-30", "lines": [{"steel": "a", "lb": 5000, "used": 0, "price": .66}], **kw}
+
+    def test_quarters(self):
+        self.assertEqual([sp.quarter(dt.date(2026, m, 1)) for m in (1, 3, 4, 9, 10, 12)], ["2026Q1", "2026Q1", "2026Q2", "2026Q3", "2026Q4", "2026Q4"])
+        self.assertEqual(sp.span("2026Q4"), (dt.date(2026, 10, 1), dt.date(2026, 12, 31)))
+        self.assertEqual((sp.shift("2026Q4", 1), sp.shift("2027Q1", -1), sp.shift("2027Q1", -4)), ("2027Q1", "2026Q4", "2026Q1"))
+        t = sp.periods(self.plan(as_of="2026-12-31"))
+        self.assertEqual([(x["q"], x["days"]) for x in t], [("2026Q4", 1), ("2027Q1", 90)])
+
+    def test_sample_by_hand(self):
+        v = {x["name"]: x for x in sp.view(sp.sample())["steel"]}
+        a, z = v["1/4 in A572 GR 50"]["quarters"]
+        # 62,000 booked beats 75,000 x 65/90 days. 6,000 in stock, so 56,000 of the 100,000 agreed, which leaves 44,000 for Q2's 75,000.
+        self.assertEqual((a["need"], a["stock"], a["agreed"], a["short"]), (62000, 6000, 56000, 0))
+        self.assertEqual((z["need"], z["booked"], z["expected"], z["agreed"], z["short"]), (75000, 30000, 45000, 44000, 31000))
+        self.assertEqual(v["1/4 in A572 GR 50"]["runs_out"], dt.date(2027, 4, 1) + dt.timedelta(53))       # 44/75 of 91 days
+        self.assertEqual(v["1/4 in A572 GR 50"]["order_by"], dt.date(2027, 3, 15))                          # ten weeks before that
+        c = sp.view(sp.sample())["choice"]
+        self.assertEqual((c["lb"], c["lock"], c["wait"], c["move"], c["even"]), (40000, 27420, 29020, 1451, -5.5))
+        self.assertEqual([x["left"] for x in sp.view(sp.sample())["deals"][2]["path"]], [26000, 24000, 19500, 10500])      # 3/8 in: 6,500 less 2,000 in stock, then 9,000
+
+    def test_nothing_is_lost_or_counted_twice(self):
+        rnd = random.Random(4)
+        for _ in range(300):
+            p = self.plan(as_of=(dt.date(2026, 1, 1) + dt.timedelta(rnd.randrange(700))).isoformat())
+            qs, back = [t["q"] for t in sp.periods(p)], sp.past(p)
+            now = sp.today(p)
+            p["steel"] = [{"id": i, "name": i, "stock": rnd.randrange(5000), "lead": rnd.randrange(12), "booked": {q: rnd.randrange(9000) for q in qs},
+                           "used": {q: rnd.randrange(9000) for q in back if rnd.random() < .7}, "own": {q: rnd.randrange(9000) for q in qs if rnd.random() < .2}} for i in "ab"]
+            p["deals"] = [self.deal(id=f"d{k}", start=(now + dt.timedelta(rnd.randrange(-90, 90))).isoformat(), end=(now + dt.timedelta(rnd.randrange(91, 300))).isoformat(),
+                                    lines=[{"steel": i, "lb": 9000, "used": rnd.randrange(9000), "price": .6} for i in "ab"]) for k in range(rnd.randrange(3))]
+            p["releases"] = [{"id": "r", "deal": d["id"], "supplier": "x", "steel": "a", "lb": 1, "by": now.isoformat(), "price": .6, "job": "", "text": "", "status": "sent"} for d in p["deals"] if sp.left(p, d, "a")]
+            rows, use, byq = sp.cover(p)
+            self.assertEqual(sum(byq.values()), sum(use.values()))
+            for x in rows:
+                for c in x["quarters"]:
+                    self.assertEqual(c["need"], c["stock"] + c["coming"] + c["agreed"] + c["short"])
+                    self.assertGreaterEqual(min(c[k] for k in ("need", "booked", "expected", "stock", "coming", "agreed", "short")), 0)
+                    self.assertGreaterEqual(c["need"], c["booked"])
+                self.assertLessEqual(sum(c["stock"] for c in x["quarters"]), x["stock"])
+                self.assertEqual(sum(c["agreed"] for c in x["quarters"]), sum(v for (d, i), v in use.items() if i == x["id"]))
+            for (d, i), v in use.items():
+                self.assertLessEqual(v, sp.left(p, next(k for k in p["deals"] if k["id"] == d), i))
+            sp.view(p)
+
+    def test_a_typed_number_beats_past_use_but_not_booked_jobs(self):
+        p = self.plan()
+        p["steel"][0].update(booked={"2027Q2": 500}, used={"2026Q4": 9000}, own={"2027Q2": 2000})
+        self.assertEqual(sp.cover(p)[0][0]["quarters"][1]["need"], 2000)
+        p["steel"][0]["own"]["2027Q2"] = 100
+        self.assertEqual(sp.cover(p)[0][0]["quarters"][1]["need"], 500)
+
+    def test_an_agreement_covers_only_the_days_it_runs(self):
+        p = self.plan(deals=[self.deal(start="2027-01-01", end="2027-05-15")])
+        p["steel"][0].update(stock=0, booked={"2027Q2": 910})
+        c = sp.cover(p)[0][0]["quarters"][1]
+        self.assertEqual((c["agreed"], c["short"]), (450, 460))                       # 45 of 91 days
+
+    def test_steel_you_have_to_take_shows_its_cost(self):
+        for take, words in ((True, "have to take it"), (False, "don't have to")):
+            v = sp.view(self.plan(deals=[self.deal(take=take)]))
+            self.assertEqual((v["deals"][0]["spare"], v["deals"][0]["state"]), (5000, "spare"))
+            self.assertTrue(any(words in t["text"] for t in v["todo"]), v["todo"])
+        self.assertEqual(sp.view(self.plan(deals=[self.deal(end="2027-12-31")]))["deals"][0]["spare"], 0)      # still has time
+
+    def test_market_index_since_the_agreement_started(self):
+        m = {"index": [{"points": [["2026-10", 100.0], ["2027-01", 90.0]]}]}
+        self.assertEqual(sp.view(self.plan(deals=[self.deal(start="2026-10-05")]), m)["deals"][0]["index_change"], -10.0)
+        self.assertIsNone(sp.view(self.plan(deals=[self.deal()]), m)["deals"][0]["index_change"])
+        self.assertIsNone(sp.view(self.plan(deals=[self.deal()]), None)["deals"][0]["index_change"])
+
+    def test_release_moves_steel_from_agreement_to_road_to_stock(self):
+        post("/plan/sample")
+        find = lambda: (lambda pl: (next(x for x in pl["steel"] if x["id"] == "quarter"), pl["deals"][0]["lines"][0], pl))(get("/state")[2]["plan"])
+        x, n, pl = find()
+        short = x["short"]
+        code, r = post("/plan/release", deal="harrow", steel="quarter", lb="10,000", by="2027-02-20")[1:]
+        self.assertEqual(code, 200, r)
+        x, n, pl = find()
+        self.assertEqual((n["left"], x["coming"], x["short"], x["stock"]), (90000, 10000, short, 6000))      # moved, not made up
+        rid = pl["releases"][0]["id"]
+        self.assertIn("10,000 lb at $0.66/lb", pl["releases"][0]["message"])
+        self.assertEqual(post("/plan/release/step", id=rid, to="in")[1], 400)
+        post("/plan/release/step", id=rid, to="sent")
+        self.assertEqual(post("/plan/release/step", id=rid, to="undo")[1], 400)
+        post("/plan/release/step", id=rid, to="in")
+        x, n, pl = find()
+        self.assertEqual((n["left"], x["coming"], x["short"], x["stock"]), (90000, 0, short, 16000))
+        for bad in ({"lb": 90001, "by": "2027-02-20"}, {"lb": 5, "by": "2027-01-01"}, {"lb": 5, "by": "2027-07-02"}, {"lb": -5, "by": "2027-02-20"}, {"lb": "nan", "by": "2027-02-20"}):
+            self.assertEqual(post("/plan/release", deal="harrow", steel="quarter", **bad)[1], 400, bad)
+
+    def test_a_job_takes_from_stock_and_agreements_first(self):
+        s = post("/load", sample=True)[2]["state"]
+        self.assertEqual(len(s["can_cover"]), 5)
+        j = post("/cover", on=True)[2]
+        self.assertEqual((j["state"]["buy"]["lines"], j["state"]["buy"]["orders"], j["state"]["buy"]["lb"]), ([], [], 0))
+        self.assertEqual(sum(sum(x["lb"] for x in c["sources"]) for c in j["state"]["covered"].values()), sum(x["lb"] for x in s["order"]["steel"]))
+        self.assertTrue(all(r["job"] == "NT-70450" for r in j["plan"]["releases"]))
+        a = j["state"]["covered"]["1-4-IN-A572-GR-50"]["sources"]                       # four 1,960 lb sheets, 6,000 lb in stock: three from stock, one released
+        self.assertEqual([(x["pcs"], x["lb"]) for x in a], [(3, 5881), (1, 1960)])
+        self.assertIn("- 1 x 1/4 in A572 GR 50, 96 x 288 in, 1,960 lb at $0.66/lb", j["plan"]["releases"][0]["message"].replace("×", "x"))
+        self.assertEqual(post("/plan/release/step", id=j["plan"]["releases"][0]["id"], to="undo")[1], 400)
+        j = post("/cover", on=False)[2]
+        self.assertEqual((len(j["state"]["buy"]["lines"]), j["plan"]["releases"]), (5, []))
+        post("/cover", on=True)
+        post("/plan/release/step", id=get("/state")[2]["plan"]["releases"][0]["id"], to="sent")
+        self.assertEqual(post("/cover", on=False)[1], 400)
+
+    def test_only_what_isnt_covered_goes_out_for_quotes(self):
+        post("/plan/steel", rows=[{"name": "1/4 in A36", "stock": 5000, "lead": 4, "booked": {}, "used": {}}])
+        s = post("/load", job={"no": "J1", "need": (dt.date.today() + dt.timedelta(30)).isoformat()}, steel="1/4 in A36, 48 x 96, 2\n1/2 in A36, 48 x 96, 1")[2]["state"]
+        self.assertEqual(len(s["can_cover"]), 1)
+        s = post("/cover", on=True)[2]["state"]
+        self.assertEqual([x["gauge"] for x in s["buy"]["lines"]], ["1/2 in A36"])
+        self.assertNotIn("1/4 in", s["ask"])
+
+    def test_sample_and_real_never_mix(self):
+        post("/plan/sample")
+        s = post("/load", job={"no": "J1", "need": "2027-02-20"}, steel="1/4 in A572 GR 50, 48 x 96, 2")[2]["state"]
+        self.assertEqual(s["can_cover"], {})
+        self.assertEqual(post("/cover", on=True)[1], 400)
+        post("/plan/clear")
+        post("/plan/steel", rows=[{"name": "Mine", "stock": 5}])
+        self.assertEqual(post("/plan/sample")[1], 400)
+        post("/load", sample=True)
+        self.assertEqual([x["name"] for x in get("/state")[2]["plan"]["steel"]], ["Mine"])            # loading the sample job leaves a real plan alone
+
+    def test_typed_numbers_are_checked(self):
+        q = [t["q"] for t in sp.periods(sp.empty())]
+        self.assertEqual(post("/plan/steel", rows=[{"name": "A", "stock": "1,200", "lead": 6, "booked": {q[0]: "300"}, "used": {sp.past(sp.empty())[0]: ""}}])[1], 200)
+        x = get("/state")[2]["plan"]["steel"][0]
+        self.assertEqual((x["stock"], x["booked"][q[0]], x["used"]), (1200, 300, {}))
+        for bad in ([{"name": "A", "stock": -1}], [{"name": "A", "stock": "lots"}], [{"name": "A"}, {"name": "a "}], [{"name": "A", "lead": 99}], [{"name": "A", "lead": "nan"}], [{"name": "A", "stock": "nan"}]):
+            self.assertEqual(post("/plan/steel", rows=bad)[1], 400, bad)
+        good = {"supplier": "S", "kind": "index", "take": False, "start": "2027-01-01", "end": "2027-06-30", "lines": [{"steel": x["id"], "lb": 100, "used": 10, "price": "0.7"}]}
+        self.assertEqual(post("/plan/deal", deal=good)[1], 200)
+        ln = good["lines"][0]
+        for bad in ({"kind": ""}, {"take": "yes"}, {"end": "2026-01-01"}, {"supplier": " "}, {"lines": []}, {"lines": [{**ln, "used": 101}]}, {"lines": [{**ln, "price": "66"}]}, {"lines": [ln, ln]}, {"lines": "x"}):
+            self.assertEqual(post("/plan/deal", deal={**good, **bad})[1], 400, bad)
+        self.assertEqual(post("/plan/steel", rows=[{"name": "B"}])[1], 400)                                  # A is on an agreement
+        self.assertEqual(post("/plan/steel", rows=[{"name": "ITAR controlled"}])[1], 400)
+        self.assertEqual(post("/plan/nope")[1], 400)
+
+    def test_plan_outlives_the_job_and_chat_reads_it(self):
+        self.assertIn("No steel plan", b.run("steel_plan", {}))
+        post("/load", sample=True)
+        post("/clear")
+        self.assertTrue(get("/state")[2]["plan"]["steel"])
+        self.assertIn("Bluestem", b.run("steel_plan", {}))
 
 
 class HandOff(unittest.TestCase):

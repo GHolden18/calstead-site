@@ -146,6 +146,10 @@ ul.plain{margin:0;padding:12px 16px 14px 34px;font-size:13px}ul.plain li{margin:
 td.miss{background:#fdebee;color:#b3122f;font-weight:600}tr.short td:first-child{box-shadow:inset 3px 0 0 var(--er)}
 td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg .btn.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
 @media (max-width:700px){td.z{display:none!important}.po{grid-template-columns:1fr}table.grid td.q[data-l]{display:flex;justify-content:space-between}}
+.cb{display:flex;gap:2px;height:10px;margin:7px 0 5px;max-width:420px}.cb i,.lg i{display:block;border-radius:2px}.a{background:#1a1f36}.b{background:var(--brand)}.d{background:#8a93a3}.c{background:repeating-linear-gradient(135deg,#df1b41 0 3px,#fbd5dc 3px 6px)}
+.lg{display:flex;gap:6px 18px;flex-wrap:wrap;color:var(--mute);font-size:13px}.lg i{display:inline-block;width:12px;height:10px;margin-right:7px}.qq{width:28%}td small.er,td small .er,td small.wa{font-weight:600}td small.wa{color:var(--wa)}td small.er{color:var(--er)}
+.use{height:8px;border-radius:4px;background:#e3e8ee;overflow:hidden;margin:6px 0 4px;min-width:120px;max-width:320px}.use i{display:block;height:100%;background:var(--brand)}
+.gw{overflow:auto;padding:12px 16px}.ed th{white-space:normal!important;min-width:92px;vertical-align:bottom}.ed td{padding:4px!important}.ed td:first-child{min-width:180px!important}.ed input{width:100%}
 .lab{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute)}.po a{color:var(--brand)}
 .chart{position:relative;padding:4px 16px 0}.chart svg{display:block;touch-action:pan-y}.chart text{font-size:13px;fill:var(--mute)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 16px 14px;font-size:13px}.legend i,.tip i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
@@ -158,7 +162,9 @@ td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg 
 <div class="bar">
   <a class="brand" href="/portal/#overview" id="brand" title="Back to the portal home"><img src="/assets/calstead-portal.svg" alt="Calstead Studios, back to the portal home"></a>
   <nav class="nav" id="nav">
-    <button data-tab="buy" class="on">Buying</button>
+    <button data-tab="plan" class="on">Steel plan</button>
+    <button data-tab="deals">Agreements<span class="count hidden" id="ndeals"></span></button>
+    <button data-tab="buy">One job</button>
     <button data-tab="late">Late steel<span class="count hidden" id="nlate"></span></button>
     <button data-tab="trend">Price trend</button>
     <button data-tab="count">Part counts<span class="count hidden" id="ncount"></span></button>
@@ -192,7 +198,7 @@ td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg 
   // On localhost, ?agent=http://localhost:PORT tests the page against a local steel buyer with no sign-in.
   const testAgent = ["localhost", "127.0.0.1"].includes(location.hostname) ? qs.get("agent") : null;
   let base = "", who = "", whoName = "", company = "";
-  let S = null, hand = null, market = null, note = "", tab = "buy", poll = null;   // S: the job as the agent computer worked it out
+  let S = null, P = null, hand = null, market = null, note = "", tab = "plan", poll = null;   // S: the job as the agent computer worked it out
 
   function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2600); }
   function fail(msg) { main.innerHTML = `<div class="wrap"><div class="err">${esc(msg)}</div><a class="btn" href="/portal/">Back to portal</a></div>`; }
@@ -263,7 +269,8 @@ td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg 
   const num = (n) => Number(n).toLocaleString("en-US");
   function mark(id, n) { const w = $(id); w.textContent = n || ""; w.classList.toggle("hidden", !n); }
   function take(j) {
-    S = j.state; hand = j.handoff; market = j.market; note = j.note || "";
+    S = j.state; P = j.plan; hand = j.handoff; market = j.market; note = j.note || "";
+    mark("#ndeals", P ? P.releases.filter((r) => r.status === "approved" || r.late).length : 0);
     mark("#nlate", S ? S.placed.filter((o) => ["late", "past", "ask", "short"].includes(o.state)).length : 0);
     mark("#ncount", S ? S.trucks.filter((t) => ["short", "late", "over"].includes(t.state)).length : 0);
     mark("#wait", S ? S.waiting : 0);
@@ -307,12 +314,140 @@ td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg 
     if ($("#back")) $("#back").onclick = () => go("buy");
   }
 
+  // ---------- the steel plan: two quarters of steel against stock and agreements ----------
+  const qn = (q) => "Q" + q[5], lbs = (n) => num(n) + " lb";
+  const planBar = () => P && P.sample ? `<div class="banner"><span class="tag">Sample</span><span>Made-up steel, suppliers, prices and tonnage.</span><span class="sp"><button class="btn sm" id="pclear">Clear the sample</button></span></div>` : "";
+  const planTop = (t, sub, right = "") => `<div class="crumb"><b>${esc(t)}</b><span>${sub}</span>${right && `<span class="sp">${right}</span>`}</div><div class="wrap"><div id="err"></div>${planBar()}<div class="stack">`;
+  const todoBox = (list) => list.length ? `<div class="pn"><div class="ph">To do today</div><ul class="plain">${list.map((x) => `<li>${esc(x.text)}</li>`).join("")}</ul></div>` : "";
+  function wirePlan() { if ($("#pclear")) $("#pclear").onclick = () => act("/plan/clear", {}, "Cleared."); }
+  function panel(html) { $("#cin").innerHTML = `<div class="pn">${html}</div>`; $("#cin").scrollIntoView({ block: "nearest", behavior: "smooth" }); const f = $("#cin input,#cin select"); if (f) f.focus({ preventScroll: true }); }
+
+  function planTab() {
+    if (!P) {
+      main.innerHTML = planTop("Steel plan", "") + `<div class="pn"><div class="empty">Enter the steel you buy, and this shows what the next two quarters need, what's covered and what's short.
+        <div class="seg" style="justify-content:center;margin-top:14px"><button class="btn p" id="pe">Enter your steel</button><button class="btn" id="ps">Load made-up steel</button></div></div></div><div id="cin"></div></div></div>`;
+      $("#pe").onclick = steelForm; $("#ps").onclick = () => act("/plan/sample", {});
+      return;
+    }
+    const [a, z] = P.quarters, C = P.choice;
+    const bar = (c, top) => `<div class="cb" aria-hidden="true">${[["stock", "a"], ["coming", "d"], ["agreed", "b"], ["short", "c"]].map(([k, cl]) => c[k] ? `<i class="${cl}" style="width:${100 * c[k] / top}%"></i>` : "").join("")}</div>`;
+    const top = Math.max(1, ...P.steel.flatMap((x) => x.quarters.map((c) => c.need)));
+    const cell = (c) => `<td class="qq"><b>${lbs(c.need)}</b><small>${num(c.booked)} booked, ${num(c.expected)} expected${c.own ? " (your number)" : ""}</small>${bar(c, top)}<small>${c.short ? `<span class="er">${lbs(c.short)} short</span>` : c.need ? "Covered" : "Nothing needed"}</small></td>`;
+    main.innerHTML = planTop("Steel for the next two quarters", `As of ${esc(wday(P.as_of))}`, `<button class="btn" id="pu">Update the numbers</button>${P.request ? `<button class="btn p" id="pr">Copy a request to lock more</button>` : ""}`) + `
+      ${todoBox(P.todo)}
+      <div class="pn kpis"><div><b>${lbs(P.need)}</b>needed through ${esc(day(z.end))}</div><div><b>${P.covered == null ? "–" : P.covered + "%"}</b>covered by stock and agreements</div>
+        <div><b class="${P.short ? "er" : ""}">${lbs(P.short)}</b>short</div><div><b class="${P.order_by && P.order_by < P.as_of ? "er" : ""}">${P.order_by ? esc(wday(P.order_by)) : "–"}</b>${P.order_by ? (P.order_by < P.as_of ? "order deadline, already passed" : "next order deadline") : "no order dates yet"}</div></div>
+            <div class="pn"><div class="ph">What you need, and what covers it<span class="lg"><span><i class="a"></i>In stock</span>${P.steel.some((x) => x.coming) ? `<span><i class="d"></i>On its way</span>` : ""}<span><i class="b"></i>Agreement</span><span><i class="c"></i>Short</span></span></div>
+        <table><tr><th>Steel</th><th class="num">In stock, lb</th><th>Rest of ${qn(a.q)}</th><th>${qn(z.q)}</th><th>Order by</th></tr>
+        ${P.steel.map((x) => `<tr><td><b>${esc(x.name)}</b><small>${esc(x.suppliers.join(", ") || "No agreement")}</small></td><td class="num" data-l="In stock">${num(x.stock)}${x.coming ? `<small>${num(x.coming)} on its way</small>` : ""}</td>${x.quarters.map(cell).join("")}
+          <td ${x.short ? `data-l="Order by"` : ""}>${x.short ? (x.order_by ? `<b class="${x.order_by < P.as_of ? "er" : ""}">${esc(wday(x.order_by))}</b><small>runs out around ${esc(day(x.runs_out))}, ${x.lead} week${x.lead === 1 ? "" : "s"} to get</small>` : `<span class="wa">Enter a lead time</span>`) : `<span class="mu">Covered</span>`}</td></tr>`).join("")}</table></div>
+      <div class="pn"><div class="ph">Lock more, or wait?${C && C.lines.length ? `<span class="mu">${lbs(C.lb)}</span>` : ""}</div>${C && C.lines.length ? `<div class="pad" ><p><b>Lock with ${esc(C.supplier)}: ${money(C.lock)}.</b> ${C.valid ? `<span class="${C.gone ? "er" : "mu"}">${C.gone ? "Their offer ran out" : "Offer holds until"} ${esc(day(C.valid))}.</span>` : ""}</p><p><b>Wait and buy by the job: ${money(C.wait)}</b> at today's price.</p>
+          <p class="mu">${C.even < 0 ? `Waiting only costs less if prices fall more than ${Math.abs(C.even)}%.` : C.even > 0 ? `Locking only costs less if prices rise more than ${C.even}%.` : "Both cost the same today."} It doesn't predict prices. A person decides.</p>
+          <button class="btn sm" id="of" style="margin-top:10px">Change the offer</button></div>` : `<div class="empty">${P.short ? `Got an offer from a supplier? Enter it to see what locking costs against waiting.<div style="margin-top:14px"><button class="btn" id="of">Enter an offer</button></div>` : "Nothing is short, so there's nothing to lock."}</div>`}</div>
+      <div id="cin"></div></div></div>`;
+    $("#pu").onclick = steelForm;
+    if ($("#pr")) $("#pr").onclick = () => copy(P.request);
+    if ($("#of")) $("#of").onclick = offerForm;
+    wirePlan();
+  }
+
+  // Every number behind the plan in one grid. A block copied from a spreadsheet can be pasted into any cell.
+  function steelForm() {
+    const qs = P ? P.quarters.map((t) => t.q) : null, past = P ? P.past : null;
+    const now = new Date(), q0 = now.getFullYear() * 4 + Math.floor(now.getMonth() / 3), nm = (k) => `${Math.floor(k / 4)}Q${k % 4 + 1}`;
+    const Q = qs || [nm(q0), nm(q0 + 1)], B = past || [4, 3, 2, 1].map((n) => nm(q0 - n));
+    const cols = [["name", "Steel"], ["stock", "In stock, lb"], ["booked." + Q[0], `Booked, rest of ${qn(Q[0])}`], ["booked." + Q[1], `Booked, ${qn(Q[1])}`], ...B.map((q) => ["used." + q, `Used in ${qn(q)} ${q.slice(0, 4)}`]), ["lead", "Lead time, weeks"], ["own." + Q[0], `Your number, rest of ${qn(Q[0])}`], ["own." + Q[1], `Your number, ${qn(Q[1])}`]];
+    const val = (x, k) => { const [a, b] = k.split("."); const v = b ? (x[a] || {})[b] : x[a]; return v ?? ""; };
+    const row = (x = {}) => `<tr data-id="${esc(x.id || "")}">${cols.map(([k, l]) => `<td><input class="f" data-k="${k}" aria-label="${esc(l)}" value="${esc(val(x, k))}" ${k === "name" ? `maxlength="80" placeholder="1/4 in A36"` : `inputmode="decimal"`}></td>`).join("")}<td><button class="x" aria-label="Remove this steel">×</button></td></tr>`;
+    panel(`<div class="ph">The numbers behind the plan</div><p class="pad note" style="padding-bottom:0">All in pounds. What isn't booked yet is filled in from the average of the past quarters. Type your own number to use that instead. You can paste a block from a spreadsheet.</p>
+      <div class="gw"><table class="pgrid ed" id="ed"><thead><tr>${cols.map(([, l]) => `<th>${esc(l)}</th>`).join("")}<th></th></tr></thead><tbody>${(P ? P.steel : []).map(row).join("")}${row()}</tbody></table></div>
+      <div class="pad form"><button class="btn p" id="es">Save the numbers</button><button class="btn" id="ea">Add a steel</button><button class="btn" id="ec">Cancel</button></div>`);
+    const body = $("#ed tbody");
+    const more = () => body.insertAdjacentHTML("beforeend", row());
+    $("#ea").onclick = () => { more(); body.lastElementChild.querySelector("input").focus(); };
+    $("#ec").onclick = () => draw();
+    body.onclick = (e) => { const x = e.target.closest(".x"); if (x) x.closest("tr").remove(); };
+    body.onpaste = (e) => {
+      const t = e.clipboardData.getData("text").replace(/\r/g, "").replace(/\n+$/, "");
+      if (!/[\t\n]/.test(t)) return;
+      e.preventDefault();
+      const c0 = [...e.target.closest("tr").querySelectorAll("input")].indexOf(e.target); let tr = e.target.closest("tr");
+      t.split("\n").forEach((line) => { if (!tr) { more(); tr = body.lastElementChild; } const ins = tr.querySelectorAll("input"); line.split("\t").forEach((v, i) => { if (ins[c0 + i]) ins[c0 + i].value = v.trim(); }); tr = tr.nextElementSibling; });
+    };
+    $("#es").onclick = () => act("/plan/steel", { rows: [...body.rows].map((tr) => { const o = { id: tr.dataset.id, booked: {}, used: {}, own: {} }; tr.querySelectorAll("input").forEach((i) => { const [a, b] = i.dataset.k.split("."); if (b) o[a][b] = i.value; else o[a] = i.value; }); return o; }) }, "Saved.");
+  }
+
+  function offerForm() {
+    const short = P.steel.filter((x) => x.short), was = P.offer || { lines: [] }, ln = (id) => was.lines.find((n) => n.steel === id) || {};
+    panel(`<div class="ph">What did they offer?</div><div class="pad stack"><div class="form"><label for="ow">Supplier<input class="f" id="ow" maxlength="80" value="${esc(was.supplier || "")}"></label><label for="ov">Offer holds until<input class="f" id="ov" type="date" value="${esc(was.valid || "")}"></label></div>
+      ${short.map((x) => `<div class="form" data-o="${esc(x.id)}"><span style="min-width:200px"><b>${esc(x.name)}</b><br><span class="mu">${lbs(x.short)} short</span></span><label>Their fixed price a pound<input class="f lock" inputmode="decimal" value="${esc(ln(x.id).lock ?? "")}" style="width:130px"></label><label>Today's price a pound<input class="f spot" inputmode="decimal" value="${esc(ln(x.id).spot ?? "")}" style="width:130px"></label></div>`).join("")}
+      <div class="form"><button class="btn p" id="os">Compare</button><button class="btn" id="oc">Cancel</button>${P.offer ? `<button class="btn" id="ox">Remove the offer</button>` : ""}</div></div>`);
+    $("#os").onclick = () => act("/plan/offer", { supplier: $("#ow").value, valid: $("#ov").value, lines: [...document.querySelectorAll("[data-o]")].map((d) => ({ steel: d.dataset.o, lock: $(".lock", d).value, spot: $(".spot", d).value })) });
+    $("#oc").onclick = () => draw();
+    if ($("#ox")) $("#ox").onclick = () => act("/plan/offer", { clear: true });
+  }
+
+  // ---------- supplier agreements ----------
+  const DS = { ok: ["ok", "On pace"], short: ["wa", "Not enough"], spare: ["wa", "Won't use it all"], ended: ["mu", "Ended"] }, RS = { approved: ["ru", "Approved, not sent"], sent: ["ok", "On its way"], in: ["ok", "Arrived"] };
+  function dealsTab() {
+    if (!P) return planTab();
+    const D = P.deals, sum = (k) => D.reduce((t, d) => t + d[k], 0);
+    main.innerHTML = planTop("Steel you've agreed to buy", `As of ${esc(wday(P.as_of))}`, `<button class="btn p" id="da">Add an agreement</button>`) + `
+      ${D.length ? `<div class="pn kpis"><div><b>${lbs(sum("lb"))}</b>agreed</div><div><b>${lbs(sum("taken"))}</b>taken so far</div><div><b>${lbs(sum("left"))}</b>left to take</div><div><b class="${sum("spare") ? "wa" : ""}">${lbs(sum("spare"))}</b>won't be used at this pace</div></div>` : `<div class="pn"><div class="empty">No agreements yet. Add one to track its price, pounds and end date.</div></div>`}
+      ${D.map((d, i) => `<div class="pn"><div class="ph">${esc(d.supplier)}<span class="s ${DS[d.state][0]}">${DS[d.state][1]}</span></div>
+        <div class="pad mu">${d.kind === "fixed" ? "Fixed price" : "Price moves with an index"}. ${d.take ? "You have to take all of it" : "You don't have to take all of it"}. ${esc(day(d.start))} to ${esc(day(d.end))}${d.days_left >= 0 ? `, ${nday(d.days_left)} left` : ""}.${d.index_change != null ? ` The market index is ${d.index_change === 0 ? "unchanged" : `${d.index_change > 0 ? "up" : "down"} ${Math.abs(d.index_change)}%`} since it started.` : ""}</div>
+        <table><tr><th>Steel</th><th class="num">Price a pound</th><th>Taken</th><th class="num">Left, lb</th><th></th></tr>${d.lines.map((n) => `<tr><td><b>${esc(n.name)}</b>${n.spare ? `<small class="wa">${lbs(n.spare)} won't be used${d.take ? `, ${money(n.spare_cost)}` : ""}</small>` : n.short ? `<small class="wa">Doesn't cover what you need</small>` : ""}</td><td class="num" data-l="Price">${perLb(n.price)}</td>
+          <td><div class="use"><i style="width:${Math.min(100, 100 * n.taken / n.lb)}%"></i></div><small>${num(n.taken)} of ${lbs(n.lb)}</small></td><td class="num" data-l="Left">${num(n.left)}</td><td class="act">${n.left && d.state !== "ended" ? `<button class="btn sm" data-rel="${i}" data-st="${esc(n.steel)}">Draft a release</button>` : ""}</td></tr>`).join("")}</table>
+        <div class="pad form" style="border-top:1px solid var(--line2)"><button class="btn sm" data-ed="${i}">${d.kind === "index" ? "Change it or update the price" : "Change it"}</button><button class="btn sm" data-rm="${i}">Remove</button></div></div>`).join("")}
+      ${P.releases.length ? `<div class="pn"><div class="ph">Releases<span class="mu">Nothing goes out until a person sends it</span></div><table><tr><th>Steel</th><th>Supplier</th><th class="num">Pounds</th><th>Needed by</th><th>Status</th><th></th></tr>
+        ${P.releases.map((r, i) => `<tr><td><b>${esc(r.name)}</b>${r.job ? `<small>Job ${esc(r.job)}</small>` : ""}</td><td>${esc(r.supplier)}</td><td class="num" data-l="Pounds">${num(r.lb)}</td><td data-l="Needed by">${esc(wday(r.by))}</td><td><span class="s ${r.late ? "er" : RS[r.status][0]}">${r.late ? "Late" : RS[r.status][1]}</span></td>
+          <td class="act">${r.status === "approved" ? `<button class="btn sm" data-rc="${i}">Copy the email</button> <button class="btn sm p" data-rs="${r.id}" data-to="sent">I sent it</button> <button class="btn sm" data-rs="${r.id}" data-to="undo">Undo</button>` : r.status === "sent" ? `<button class="btn sm" data-rs="${r.id}" data-to="in">It arrived</button>` : ""}</td></tr>`).join("")}</table></div>` : ""}
+      <div id="cin"></div></div></div>`;
+    $("#da").onclick = () => dealForm();
+    main.querySelectorAll("[data-ed]").forEach((b) => b.onclick = () => dealForm(D[+b.dataset.ed]));
+    main.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => { if (b.dataset.sure) return act("/plan/deal/remove", { id: D[+b.dataset.rm].id }, "Removed."); b.dataset.sure = "1"; b.textContent = "Sure? Remove it"; });
+    main.querySelectorAll("[data-rc]").forEach((b) => b.onclick = () => copy(P.releases[+b.dataset.rc].message));
+    main.querySelectorAll("[data-rs]").forEach((b) => b.onclick = () => act("/plan/release/step", { id: b.dataset.rs, to: b.dataset.to }, { sent: "Marked as sent.", undo: "Undone.", in: "Added to your stock." }[b.dataset.to]));
+    main.querySelectorAll("[data-rel]").forEach((b) => b.onclick = () => {
+      const d = D[+b.dataset.rel], n = d.lines.find((x) => x.steel === b.dataset.st);
+      panel(`<div class="ph">Release ${esc(n.name)} from ${esc(d.supplier)}</div><div class="pad form"><label for="rl">Pounds, up to ${num(n.left)}<input class="f" id="rl" inputmode="numeric"></label><label for="rb">Needed by<input class="f" id="rb" type="date" min="${esc(P.as_of)}" max="${esc(d.end)}"></label><button class="btn p" id="rg">Approve the release</button><button class="btn" id="rx">Cancel</button></div>`);
+      $("#rg").onclick = () => act("/plan/release", { deal: d.id, steel: n.steel, lb: $("#rl").value, by: $("#rb").value }, "Approved. Copy the email and send it yourself.");
+      $("#rx").onclick = () => draw();
+    });
+    wirePlan();
+  }
+  function dealForm(d) {
+    const opt = (v, t, on) => `<option value="${esc(v)}" ${on ? "selected" : ""}>${esc(t)}</option>`;
+    const line = (n = {}) => `<div class="form" data-ln><label>Steel<select class="f st">${opt("", "Pick one", !n.steel)}${P.steel.map((x) => opt(x.id, x.name, x.id === n.steel)).join("")}</select></label><label>Pounds agreed<input class="f lb" inputmode="numeric" value="${esc(n.lb ?? "")}" style="width:120px"></label><label>Taken before today<input class="f us" inputmode="numeric" value="${esc(n.used ?? "")}" style="width:120px"></label><label>Price a pound<input class="f pr" inputmode="decimal" value="${esc(n.price ?? "")}" style="width:100px"></label><button class="x" aria-label="Remove this steel">×</button></div>`;
+    panel(`<div class="ph">${d ? "Change the agreement" : "Add an agreement"}</div><div class="pad stack">
+      <div class="form"><label for="dw">Supplier<input class="f" id="dw" maxlength="80" value="${esc(d ? d.supplier : "")}"></label><label for="ds">Starts<input class="f" id="ds" type="date" value="${esc(d ? d.start : "")}"></label><label for="de">Ends<input class="f" id="de" type="date" value="${esc(d ? d.end : "")}"></label></div>
+      <div class="form"><label for="dk">Price<select class="f" id="dk">${opt("", "Pick one", !d)}${opt("fixed", "Fixed until it ends", d && d.kind === "fixed")}${opt("index", "Moves with an index", d && d.kind === "index")}</select></label><label for="dt">Do you have to take all of it?<select class="f" id="dt">${opt("", "Pick one", !d)}${opt("yes", "Yes", d && d.take)}${opt("no", "No", d && !d.take)}</select></label></div>
+      <div id="dl" class="stack">${(d ? d.lines : [{}]).map(line).join("")}</div>
+      <div class="form"><button class="btn p" id="dg">Save the agreement</button><button class="btn" id="dm">Add another steel</button><button class="btn" id="dx">Cancel</button></div></div>`);
+    $("#dl").onclick = (e) => { const x = e.target.closest(".x"); if (x) x.closest("[data-ln]").remove(); };
+    $("#dm").onclick = () => $("#dl").insertAdjacentHTML("beforeend", line());
+    $("#dx").onclick = () => draw();
+    $("#dg").onclick = () => act("/plan/deal", { deal: { id: d ? d.id : "", supplier: $("#dw").value, start: $("#ds").value, end: $("#de").value, kind: $("#dk").value, take: { yes: true, no: false }[$("#dt").value] ?? null,
+      lines: [...document.querySelectorAll("[data-ln]")].map((l) => ({ steel: $(".st", l).value, lb: $(".lb", l).value, used: $(".us", l).value, price: $(".pr", l).value })) } }, "Saved.");
+  }
+
+  // What stock and agreements cover on this job, before anyone asks for quotes.
+  function coverBox() {
+    const on = Object.keys(S.covered).length, got = on ? S.covered : S.can_cover, ids = Object.keys(got), all = S.order.steel;
+    if (!ids.length) return "";
+    const rel = P ? P.releases : [];
+    return `<div class="pn"><div class="ph">${on ? "Taken from stock and agreements" : `Stock and agreements cover ${ids.length === all.length ? "all" : ids.length + " of " + all.length} of this job's steel`}<span>${on ? `<button class="btn sm" id="cv" data-on="">Undo</button>` : `<button class="btn sm p" id="cv" data-on="1">Take it from those</button>`}</span></div>
+      <table><tr><th>Steel</th><th class="num">Pounds</th><th>Comes from</th><th class="num">Cost</th></tr>${all.filter((x) => got[x.id]).map((x) => { const src = got[x.id].sources; return `<tr><td><b>${esc(x.gauge)}</b> ${esc(x.grade)}<small>${x.sheets} piece${x.sheets === 1 ? "" : "s"}, ${esc(x.size)}</small></td><td class="num" data-l="Pounds">${num(x.lb)}</td><td>${src.map((g) => `${esc(g.from)}${g.deal ? " agreement" : ""}${src.length > 1 ? `, ${g.pcs} piece${g.pcs === 1 ? "" : "s"}, ${lbs(g.lb)}` : ""}`).join("<br>")}</td><td class="num" data-l="Cost">${src.map((g) => g.price ? `${money(g.price * g.lb)}` : "In stock").join("<br>")}</td></tr>`; }).join("")}</table>
+      ${on && rel.some((r) => r.job === S.order.job.no && r.status === "approved") ? `<div class="pad form"><span class="note">The releases are on the Agreements tab, ready to copy and send.</span><button class="btn sm" id="cg">Open Agreements</button></div>` : ""}</div>`;
+  }
+  function wireCover() { if ($("#cv")) $("#cv").onclick = () => act("/cover", { on: !!$("#cv").dataset.on }, $("#cv").dataset.on ? "Taken. Send the releases from Agreements." : "Back to buying it all."); if ($("#cg")) $("#cg").onclick = () => go("deals"); }
+
   // ---------- buying ----------
   function buyTab() {
     const b = S.buy, j = S.order.job, sup = b.suppliers;
-    main.innerHTML = top("Best steel price", [j.no, j.name, j.units && j.units + " to build"].filter(Boolean).map(esc).join(", "), `<button class="btn" id="ask">Copy a price request</button><button class="btn" id="nj">Start another job</button>`) + `
+    main.innerHTML = top(b.lines.length ? "Best steel price" : "Steel for this job", [j.no, j.name, j.units && j.units + " to build"].filter(Boolean).map(esc).join(", "), `${b.lines.length ? `<button class="btn" id="ask">Copy a price request</button>` : ""}<button class="btn" id="nj">Start another job</button>`) + `
       ${S.todo.length ? `<div class="pn"><div class="ph">To do today</div><ul class="plain">${S.todo.map((x) => `<li>${esc(x.text)}</li>`).join("")}</ul></div>` : ""}
-      <div class="pn kpis"><div><b>${b.total ? money(b.total) : "None yet"}</b>best price in time${b.orders.some((o) => o.no_freight) ? ", but some freight isn't stated" : ", freight included"}</div>
+      ${coverBox()}${b.lines.length ? `<div class="pn kpis"><div><b>${b.total ? money(b.total) : "None yet"}</b>best price in time${b.orders.some((o) => o.no_freight) ? ", but some freight isn't stated" : ", freight included"}</div>
         <div><b>${b.single ? money(b.single.more) : "–"}</b>${b.single ? `less than buying it all from ${esc(b.single.supplier)}` : sup.length ? "no one supplier covers it all in time" : "saved by mixing suppliers"}</div>
         <div><b>${num(b.lb)} lb</b>of steel, needed ${esc(wday(b.need))}</div>
         <div><b>${sup.length}</b>supplier quote${sup.length === 1 ? "" : "s"} compared</div></div>
@@ -321,9 +456,10 @@ td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg 
         <tr><td class="mu">Freight</td>${sup.map((q) => `<td class="q mu" data-l="${esc(q.supplier)}">${q.no_freight ? `<span class="wa">Not stated</span>` : money(q.freight)}</td>`).join("")}</tr></table>${sup.some((q) => (q.notes || []).length) ? `<ul class="plain">${sup.filter((q) => (q.notes || []).length).map((q) => `<li><b>${esc(q.supplier)}:</b> ${esc(q.notes.join(" "))}</li>`).join("")}</ul>` : ""}` : `<div class="empty">No quotes yet. Copy a price request, send it to your suppliers, and paste what they send back on the Messages tab.</div>`}</div>
       <div class="pn"><div class="ph">Draft orders<span class="mu">Nothing is bought until a person approves it and sends it</span></div>
         ${b.orders.map((o, i) => `<div class="po"><div><b>${esc(o.supplier)}</b> <span class="mu">${money(o.total)}, order by ${esc(wday(o.by))}</span>${o.lines.map((x) => `<p>${esc(x.text)}</p>`).join("")}</div>
-          <div class="acts">${o.approved ? `<span class="s ok">Approved</span><button class="btn sm" data-po="${i}">Copy the order email</button>` : `<button class="btn p" data-ok="${esc(o.supplier)}" data-total="${o.total}">Approve</button>`}</div></div>`).join("") || `<div class="empty">${sup.length ? "No mix of quotes covers all the steel in time." : "Orders are drafted here once quotes are in."}</div>`}</div></div></div>`;
+          <div class="acts">${o.approved ? `<span class="s ok">Approved</span><button class="btn sm" data-po="${i}">Copy the order email</button>` : `<button class="btn p" data-ok="${esc(o.supplier)}" data-total="${o.total}">Approve</button>`}</div></div>`).join("") || `<div class="empty">${sup.length ? "No mix of quotes covers all the steel in time." : "Orders are drafted here once quotes are in."}</div>`}</div>` : ""}</div></div>`;
     main.querySelectorAll("[data-ok]").forEach((x) => x.onclick = () => act("/approve", { supplier: x.dataset.ok, total: x.dataset.total }, "Approved. Copy the email and send it yourself."));
-    $("#ask").onclick = () => copy(S.ask);
+    if ($("#ask")) $("#ask").onclick = () => copy(S.ask);
+    wireCover();
     $("#nj").onclick = startTab;
     main.querySelectorAll("[data-po]").forEach((x) => x.onclick = () => copy(b.orders[+x.dataset.po].po));
     wire();
@@ -391,7 +527,7 @@ td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg 
         <div class="po"><div>${o.lines.map((x) => `<p>${esc(x.text)}${o.arrived && x.got !== x.sheets ? ` <span class="er">(${x.got} came)</span>` : ""}</p>`).join("")}<p class="mu">${o.arrived ? "Arrived " + esc(wday(o.arrived)) : "Due " + esc(wday(o.due))}, ${money(o.total)}</p></div>
           <div class="acts">${o.state === "approved" ? `<button class="btn sm" data-po="${i}">Copy the order email</button><button class="btn sm" data-undo="${esc(o.supplier)}">Undo</button><button class="btn sm p" data-sent="${esc(o.supplier)}">I sent it</button>` : o.status === "sent" && o.state !== "in" ? `${o.arrived ? "" : `<button class="btn sm" data-when="${i}">Enter their date</button>`}<button class="btn sm" data-steel="${i}">${o.arrived ? "Count in the rest" : "Count it in"}</button>` : ""}</div></div>
         ${o.message ? `<div class="msg">${esc(o.message)}</div><div class="pad" style="padding-top:0;background:var(--sub)"><button class="btn sm" data-msg="${i}">Copy message</button></div>` : ""}</div>`).join("")
-      : `<div class="pn"><div class="empty">No steel on order yet. Approve a draft order on the Buying tab.</div></div>`) + `<div id="cin"></div></div></div>`;
+      : `<div class="pn"><div class="empty">No steel on order yet. Approve a draft order on the One job tab.</div></div>`) + `<div id="cin"></div></div></div>`;
     main.querySelectorAll("[data-po]").forEach((x) => x.onclick = () => copy(S.placed[+x.dataset.po].po));
     main.querySelectorAll("[data-msg]").forEach((x) => x.onclick = () => copy(S.placed[+x.dataset.msg].message));
     main.querySelectorAll("[data-sent]").forEach((x) => x.onclick = () => act("/sent", { supplier: x.dataset.sent }, "Marked as sent."));
@@ -476,7 +612,7 @@ td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg 
     if (M.some((m) => m.status === "reading")) poll = setTimeout(loadMail, 2500);
   }
 
-  const draw = () => S ? ({ buy: buyTab, late: lateTab, trend: trendTab, count: countTab, mail: mailTab })[tab]() : startTab();
+  const draw = () => tab === "plan" ? planTab() : tab === "deals" ? dealsTab() : S ? ({ buy: buyTab, late: lateTab, trend: trendTab, count: countTab, mail: mailTab })[tab]() : startTab();
   function go(t) {
     tab = t; clearTimeout(poll);
     document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
@@ -520,7 +656,7 @@ td.act .btn.sm{white-space:nowrap}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg 
     $("#signout").onclick = async (e) => { e.preventDefault(); try { if (sb) await sb.auth.signOut(); } catch (_) {} location.href = "/portal/"; };
     document.title = (company ? company + " · " : "") + "Steel buyer";
     take(await call("/state"));
-    go(["late", "trend", "count", "mail"].includes(qs.get("tab")) ? qs.get("tab") : "buy");
+    go(["deals", "buy", "late", "trend", "count", "mail"].includes(qs.get("tab")) ? qs.get("tab") : "plan");
   }
   boot().catch((e) => fail(e.message || "Something went wrong."));
 })();
