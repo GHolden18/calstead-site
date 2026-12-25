@@ -261,9 +261,10 @@ const keep=(focus)=>{R[v]();if(focus)$(focus)?.focus({preventScroll:true})};
 const box0=()=>$(".vc");
 
 // ---------- tabs and addresses ----------
-const TABS=[["shop","A","Whole shop"],["job","B","One job"],["links","C","What touches what"],["cash","cash","Quote to cash"],["waiting","wait","Who's waiting"],["reader","D","Drawing reader"],["planner","E","Parts planner"],["steel","steel","Steel buyer"],["inbox","F","Inbox sorter"]];
+// "off" keeps a chart built but out of the menus (Gabe, Dec 25: only the most helpful ones). Its address still opens it.
+const TABS=[["shop","A","Whole shop"],["job","B","One job"],["links","C","What touches what","off"],["cash","cash","Quote to cash","off"],["waiting","wait","Who's waiting","off"],["reader","D","Drawing reader"],["planner","E","Parts planner"],["steel","steel","Steel buyer"],["inbox","F","Inbox sorter","off"]];
 // more than one chart for an AI employee: the first is the tab's own, the rest are #visual/<tab>/<chart>
-const SUBS={reader:[["","D","Which machine makes what"],["quotes","quotes","Quotes in progress"]],planner:[["","E","What's holding up each build"],["slip","slips","If a vendor is late"],["shared","shared","Parts shared between builds"]],steel:[["","steel","Is the steel covered?"],["parts","parts2","Parts out and back"]]};
+const SUBS={reader:[["","D","Which machine makes what"],["quotes","quotes","Quotes in progress"]],planner:[["","E","What's holding up each build"],["slip","slips","If a vendor is late"],["shared","shared","Parts shared between builds","off"]],steel:[["","steel","Is the steel covered?"],["parts","parts2","Parts out and back"]]};
 const go=(...p)=>{location.hash="visual/"+p.filter(Boolean).join("/")};
 const shop=(...p)=>one?go("one",...p.slice(1)):go("shop",...p);
 function click(e){const b=e.target.closest("button");if(!b)return;const d=b.dataset;
@@ -283,12 +284,12 @@ let small=innerWidth<=900;
 addEventListener("resize",()=>{if(!root||!root.host.offsetWidth)return;const s=innerWidth<=900;if(s!==small){small=s;keep()}else redraw()});
 function show(el,path,link){
  linkFor=link||linkFor;
- if(!root){root=el.attachShadow({mode:"open"});root.innerHTML=`<link rel="stylesheet" href="/portal/visual.css"><div class="vc" hidden><p class="samp"><b>Sample data.</b> This shop, its jobs and every number are made up, dated Jan 26, 2027.</p><nav class="tabs" aria-label="Flow charts">${TABS.map(([k,,n])=>`<a href="#visual/${k}">${n}</a>`).join("")}</nav><nav class="chips subs" aria-label="Charts for this AI employee"></nav><div id="m"></div></div>`;
+ if(!root){root=el.attachShadow({mode:"open"});root.innerHTML=`<link rel="stylesheet" href="/portal/visual.css"><div class="vc" hidden><p class="samp"><b>Sample data.</b> This shop, its jobs and every number are made up, dated Jan 26, 2027.</p><nav class="tabs" aria-label="Flow charts">${TABS.map(([k,,n,off])=>`<a ${off||""} href="#visual/${k}">${n}</a>`).join("")}</nav><nav class="chips subs" aria-label="Charts for this AI employee"></nav><div id="m"></div></div>`;
   root.addEventListener("click",click);$("link").onload=()=>{$(".vc").hidden=false;keep()};document.fonts?.ready.then(()=>redraw())}
  const [t,...p]=path||[],tab=TABS.find(x=>x[0]===t)||TABS[0];
  const subs=SUBS[tab[0]]||[],sb=subs.find(x=>x[0]&&x[0]===p[0])||subs[0];
  v=sb?sb[1]:tab[1];one=t==="one";
- $(".subs").hidden=!sb;$(".subs").innerHTML=subs.map(x=>`<a href="#visual/${tab[0]}${x[0]&&"/"+x[0]}" ${x===sb?'aria-current="page"':""}>${x[2]}</a>`).join("");
+ $(".subs").hidden=!sb;$(".subs").innerHTML=subs.map(x=>`<a ${x[3]||""} href="#visual/${tab[0]}${x[0]&&"/"+x[0]}" ${x===sb?'aria-current="page"':""}>${x[2]}</a>`).join("");
  // an address can be typed or old, so only known plants, machines and parts count
  plant=!one&&PL[p[0]]?p[0]:null;const [m,x]=one?p:p.slice(1);
  mach=MC[m]&&(one||plant&&PL[plant][2].includes(m))?m:null;part=mach&&T3[x]&&T3[x][4].some(s=>s[0]===mach)?x:null;
