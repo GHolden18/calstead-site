@@ -4,6 +4,17 @@
 window.PortalAdmin = { make({ api, root, nav, open, clientsChanged }) {
   const P = window.Portal, D = P.dates, esc = P.esc;
   const $ = (id) => document.getElementById(id);
+  // Demo portals (demo-mode.js) stay out of every client count and list; the Clients page shows them on their own.
+  let demos = [];
+  const everyClient = () => [...all.clients, ...demos];
+  async function loadAll() {
+    const x = await api.loadAll(), isDemo = window.DemoPortal.is;
+    demos = x.clients.filter(isDemo);
+    const ids = new Set(demos.map((c) => c.id));
+    x.clients = x.clients.filter((c) => !ids.has(c.id));
+    ["members", "agents", "summaries", "requests", "invoices"].forEach((k) => (x[k] = x[k].filter((r) => !ids.has(r.client_id))));
+    return x;
+  }
   let all = null, clientId = null, data = null, tab = "agents", editing = null, page = "home";
 
   const RUNS = ["Runs on your own cloud computer", "Runs in your Microsoft Copilot Studio", "Runs in your own account"];
@@ -26,7 +37,7 @@ window.PortalAdmin = { make({ api, root, nav, open, clientsChanged }) {
   // Each tab: table, title, form fields, list columns, and how rows come from `data`.
   const SPECS = {
     clients: {
-      table: "clients", title: "Company details", rows: () => all.clients.filter((c) => c.id === clientId),
+      table: "clients", title: "Company details", rows: () => everyClient().filter((c) => c.id === clientId),
       fields: [["name", "Business name", "text", { req: 1 }], ["hourly_value", "Value of an hour ($)", "number", { def: 50 }], ["stripe_customer_id", "Stripe customer id (cus_…)", "text"]],
       cols: [["name", "Name"], ["hourly_value", "$/hour"], ["stripe_customer_id", "Stripe customer"]],
     },
@@ -207,7 +218,8 @@ window.PortalAdmin = { make({ api, root, nav, open, clientsChanged }) {
           <td class="num" data-l="Hours saved">${P.fmt(x.hours)}</td><td data-l="Last heard">${seen ? esc(agoText(seen)) : "—"}</td><td class="num" data-l="Open requests">${rq || "—"}</td><td class="num" data-l="Unpaid">${due ? P.money(due) : "—"}</td><td class="r"><button type="button" class="ghost small" data-openclient="${esc(c.id)}">Their portal</button></td></tr>`;
       }).join("")}</tbody></table></div>` : `<p class="empty">No clients yet. Add the first one.</p>`}</div>`;
   }
-  const clientsPage = () => { root.innerHTML = `<div class="crumb"><b>Clients</b><span class="sp"><button type="button" data-newclient>Add client</button></span></div><div class="pad">${clientTable()}</div>`; };
+  const clientsPage = () => { root.innerHTML = `<div class="crumb"><b>Clients</b><span class="sp"><button type="button" data-newclient>Add client</button></span></div><div class="pad">${clientTable()}${demoTable()}</div>`; };
+  const demoTable = () => (demos.length ? `<div class="pn"><div class="ph">Demo portals<span>Not clients, not counted anywhere</span></div><div class="tblwrap"><table class="adm">${demos.map((c) => `<tr><td><b>${esc(c.name)}</b></td><td class="r"><button type="button" class="ghost small" data-openclient="${esc(c.id)}">Open portal</button></td></tr>`).join("")}</table></div></div>` : "");
   function agentsPage() {
     const m = D.monthOf(D.today());
     root.innerHTML = `<div class="crumb"><b>AI employees</b><span>Every client</span></div><div class="pad"><div class="pn"><div class="tblwrap"><table class="adm"><thead><tr><th>AI employee</th><th>Client</th><th>Health</th><th>Last heard</th><th class="r">Done this month</th><th class="r">Waiting on the client</th></tr></thead><tbody>
@@ -254,7 +266,7 @@ window.PortalAdmin = { make({ api, root, nav, open, clientsChanged }) {
   }
   const say = (id, t) => { const e = $(id); if (e) { e.textContent = t; e.hidden = false; } };
   async function refresh() {
-    all = await api.loadAll(); clientsChanged(all.clients.slice()); drawNav();
+    all = await loadAll(); clientsChanged(everyClient()); drawNav();
     if (clientId) data = await api.load(clientId);
   }
   root.addEventListener("submit", async (e) => {
@@ -315,7 +327,7 @@ window.PortalAdmin = { make({ api, root, nav, open, clientsChanged }) {
       return crm.route(where, t);
     }
     if (crm) crm.leave();
-    const known = m && (m[1] === "new" || all.clients.some((c) => c.id === m[1]));
+    const known = m && (m[1] === "new" || everyClient().some((c) => c.id === m[1]));
     page = known ? "client" : ["clients", "agents", "requests", "billing"].includes(where) ? where : "home";
     if (page !== "client") { clientId = null; data = null; }
     drawNav(); window.scrollTo(0, 0);
@@ -333,7 +345,7 @@ window.PortalAdmin = { make({ api, root, nav, open, clientsChanged }) {
     await c.load(); crm = c;
   }
   return { route, async load() {
-    [all] = await Promise.all([api.loadAll(), loadOutreach().catch((err) => console.error("Outreach:", err))]);
-    clientsChanged(all.clients.slice()); drawNav();
+    [all] = await Promise.all([loadAll(), loadOutreach().catch((err) => console.error("Outreach:", err))]);
+    clientsChanged(everyClient()); drawNav();
   } };
 } };

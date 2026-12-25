@@ -29,6 +29,14 @@ also has a Content-Security-Policy, so only scripts from this site run.
 Demo mode: `/portal/?demo` (a client) and `/portal/?demo=admin` (Calstead's admin view) always use made-up data. With `config.js`
 empty, the portal is in demo mode everywhere.
 
+## Demo portals
+
+A client whose name ends in "(demo)" is a demo of the portal for a company that hasn't signed (`demo-mode.js`). It stays out of
+the admin's client list and counts, shows a demo line on every page, and its numbers are made up in the browser, never stored.
+Set on its agents' `settings`: `app` (reader or planner), `on` (the id of the Calstead agent whose computer it borrows), `rate`
+(`[tasks a day, share flagged]`) and `theme` (`{"brand":"#...","brandInk":"#..."}`). Open one from the View menu, or at
+`/portal/?view=<client id>`. Sample drawings are in `demo/reader/`. Don't add outside people to a demo.
+
 ## Going live (about 10 minutes, once there is a paying client)
 
 1. Make a Supabase project for the portal (the free plan allows 2 active projects; both are in use

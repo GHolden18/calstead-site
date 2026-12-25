@@ -16,6 +16,37 @@
 
   // ---- demo data ----
   function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+  // Made-up daily counts for agents that carry a rate: [tasks a day, share that needs a person].
+  function sampleWork(agents) {
+    const t = today(), out = [];
+    agents.forEach((a, i) => {
+      const r = rng(17 + i * 101);
+      for (let d = a.started_on; d <= t; d = addDays(d, 1)) {
+        const wd = parse(d).getDay();
+        if (wd === 0 || wd === 6) continue;
+        const ramp = Math.min(1, 0.45 + 0.55 * ((parse(d) - parse(a.started_on)) / 864e5) / 30);
+        const done = Math.max(0, Math.round(a.rate[0] * ramp * (0.6 + r() * 0.8)));
+        let caught = 0; const by = {};
+        for (let k = 0; k < done; k++) if (r() < a.rate[1]) {
+          const ty = a.catch_types[Math.floor(Math.pow(r(), 1.6) * a.catch_types.length)];
+          if (ty) { by[ty] = (by[ty] || 0) + 1; caught++; }
+        }
+        out.push({ agent_id: a.id, client_id: a.client_id, day: d, done, caught, caught_by_type: by, uptime_pct: 99 + Math.round(r() * 10) / 10, source: "agent" });
+      }
+    });
+    return out;
+  }
+  // A demo portal's numbers are made up here, in the browser, so none are ever stored as if they were real.
+  function fillDemo(d) {
+    if (!window.DemoPortal || !window.DemoPortal.is(d.client)) return d;
+    const work = d.agents.filter((a) => a.settings && Array.isArray(a.settings.rate)).map((a) => ({ ...a, rate: a.settings.rate }));
+    const month = addMonths(monthOf(today()), -1);
+    d.summaries = sampleWork(work);
+    d.client.theme = (d.agents.map((a) => a.settings && a.settings.theme).filter(Boolean))[0];
+    if (work.some((a) => monthOf(a.started_on) <= month) && !d.reports.length)
+      d.reports = [{ id: "sample", client_id: d.client.id, month: month + "-01", headline: "Sample report with made-up numbers.", notes: "This is where Gabe writes what changed this month and what comes next.", published: true }];
+    return d;
+  }
   function makeDemo() {
     const t = today();
     const C1 = "c-ridgeline", C2 = "c-lakeside";
@@ -36,22 +67,7 @@
       { id: "a-follow", client_id: C1, name: "The follow-up writer", job: "Drafts a polite follow-up for every quote with no answer after 7 days. You approve each one.", runs_on: "Runs on your own cloud computer", status: "training", unit: "drafts", minutes_per_task: 6, catch_types: [], started_on: addDays(t, -6), sort: 3, rate: [3, 0] },
       { id: "a-recall", client_id: C2, name: "The recall caller list", job: "Builds each morning's list of patients due for a cleaning, from the schedule export.", runs_on: "Runs on your own cloud computer", status: "working", unit: "patients listed", minutes_per_task: 2, catch_types: ["Duplicate patient", "Missing phone number"], started_on: addDays(t, -40), sort: 1, rate: [18, 0.05] },
     ];
-    const summaries = [];
-    agents.forEach((a, i) => {
-      const r = rng(17 + i * 101);
-      for (let d = a.started_on; d <= t; d = addDays(d, 1)) {
-        const wd = parse(d).getDay();
-        if (wd === 0 || wd === 6) continue;
-        const ramp = Math.min(1, 0.45 + 0.55 * ((parse(d) - parse(a.started_on)) / 864e5) / 30);
-        const done = Math.max(0, Math.round(a.rate[0] * ramp * (0.6 + r() * 0.8)));
-        let caught = 0; const by = {};
-        for (let k = 0; k < done; k++) if (r() < a.rate[1]) {
-          const ty = a.catch_types[Math.floor(Math.pow(r(), 1.6) * a.catch_types.length)];
-          if (ty) { by[ty] = (by[ty] || 0) + 1; caught++; }
-        }
-        summaries.push({ agent_id: a.id, client_id: a.client_id, day: d, done, caught, caught_by_type: by, uptime_pct: 99 + Math.round(r() * 10) / 10, source: "agent" });
-      }
-    });
+    const summaries = sampleWork(agents);
     const notes = [
       { id: "n1", agent_id: "a-quote", client_id: C1, day: addDays(t, -3), note: "Gabe updated its finish prices, at your request." },
       { id: "n2", agent_id: "a-quote", client_id: C1, day: addDays(t, -40), note: "Learned your saw's size limits, so it flags oversize cuts." },
@@ -210,7 +226,7 @@
           q("change_requests").order("created_at", { ascending: false }).limit(100),
           sb.rpc("can_pay_for", { p_client: clientId }),
         ]).then((rs) => rs.map(ok));
-        return { client, members, agents, summaries, notes, reports, invoices, vendors, requests, canPay: !!canPay };
+        return fillDemo({ client, members, agents, summaries, notes, reports, invoices, vendors, requests, canPay: !!canPay });
       },
       // Calstead's admin view: every client at once. The database only returns it all to a Calstead admin.
       async loadAll() {
