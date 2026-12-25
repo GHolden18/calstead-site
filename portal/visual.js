@@ -22,7 +22,8 @@ const todo=[
  {k:"quotes",t:"Loader arm: sign off the quote sheet",s:"All 9 sheets are read and nothing is missing.",b:"Check the quote",o:"drawing reader"},
  {k:"steel",t:"Chiller base frame: release 20,000 lb of 1/4 in",s:"It comes out of your Harrow agreement. You send the release.",b:"Read the release",o:"steel buyer"},
  {k:"steel",t:"Press base: line up 3/4 in A36",s:"You're 6,100 lb short through June, and no agreement covers it. Order by Feb 15.",b:"See your choices",o:"steel buyer"},
- {k:"out",t:"Pump skid: check the new ship date",s:"Lakeland Coatings moved powder coat to Feb 10, so it ships Feb 17 instead of Feb 12.",b:"See the change",o:"parts planner"}];
+ {k:"out",t:"Pump skid: check the new ship date",s:"Lakeland Coatings moved powder coat to Feb 10, so it ships Feb 17 instead of Feb 12.",b:"See the change",o:"parts planner"},
+ {k:"out",t:"Guard panels: ask Lakeland about 2 missing pieces",s:"You sent 30, and 28 came back on Jan 20.",b:"See the count",o:"steel buyer"}];
 let v="A",sel=null,job="pump",tch="v:lakeland";
 const edges=[];let redraw=()=>{};
 const cp=a=>`<span class="cp" style="">${a.map(([x,y,c])=>`<span>${x}</span><b class="${c?"t-"+c:""}">${y}</b>`).join("")}</span>`;
@@ -47,8 +48,8 @@ function wires(box,E){
  L.sort((a,b)=>order[a.c]-order[b.c]).forEach(e=>{const c=col[e.c],w=e.w||(e.c==="g"||e.c==="f"?1.8:2.6);let d,lx,ly;
   if(e.d){const up=e.d==="u",x=e.a.x+e.a.w/2,y1=up?e.a.y:e.a.y+e.a.h,y2=up?e.b.y+e.b.h:e.b.y;d=`M${x} ${y1}V${y2}`;tops+=plain(x,y1,c)+port(x,y2,c,up?-90:90);lx=x+70;ly=(y1+y2)/2}
   else{const x1=e.a.x+e.a.w,x2=e.b.x,y1=e.s,y2=e.z,V=e.via&&e.via.map(pos),yv=V&&(V[1]?(V[0].y+V[0].h+V[1].y)/2:y1<V[0].y+V[0].h/2?V[0].y-15:V[0].y+V[0].h+15),mx=x1+(x2-x1)*(e.m??.5),r=Math.min(10,Math.abs(y2-y1)/2),g=Math.sign(y2-y1);
-   d=V?rnd([[x1,y1],[x1+20,y1],[x1+20,yv],[x2-(e.vx||22),yv],[x2-(e.vx||22),y2],[x2,y2]]):v==="C"?`M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`:Math.abs(y2-y1)<2?`M${x1} ${y1}H${x2}`:`M${x1} ${y1}H${mx-r}Q${mx} ${y1} ${mx} ${y1+g*r}V${y2-g*r}Q${mx} ${y2} ${mx+r} ${y2}H${x2}`;
-   if(v!=="C"||e.c!=="f")tops+=plain(x1,y1,c)+port(x2,y2,c,0);lx=(x1+x2)/2;ly=y2}
+   d=V?rnd([[x1,y1],[x1+20,y1],[x1+20,yv],[x2-(e.vx||22),yv],[x2-(e.vx||22),y2],[x2,y2]]):v==="C"||box.classList.contains("cols")?`M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`:Math.abs(y2-y1)<2?`M${x1} ${y1}H${x2}`:`M${x1} ${y1}H${mx-r}Q${mx} ${y1} ${mx} ${y1+g*r}V${y2-g*r}Q${mx} ${y2} ${mx+r} ${y2}H${x2}`;
+   if(e.c!=="f"||v!=="C"&&!box.classList.contains("cols"))tops+=plain(x1,y1,c)+port(x2,y2,c,0);lx=(x1+x2)/2;ly=y2}
   out+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" ${e.x?'stroke-dasharray="6 5"':""}/>`;
   if(e.l){const s=document.createElement("span");s.className="lab"+(e.c==="er"||e.c==="wa"?" t-"+e.c:"");s.textContent=e.l;s.style.left=(e.lx?lx+e.lx:lx)+"px";s.style.top=ly+"px";box.append(s)}});
  svg.innerHTML=out;sv2.innerHTML=tops}
@@ -98,7 +99,7 @@ function A(){
  +K("jobs","2/1","key",hd("Won jobs")+`<span class="n">${J.length}</span><span class="s">in progress</span>`+cp([["On time",cnt("ok")],["At risk",cnt("wa")],["Late",cnt("er")]]),sel==="jobs")
  +K("steel","1/2/3/3","er",hd("Steel",pin(need("steel")))+`<span class="n t-er">${num(T.short)}</span><span class="s">lb short by June</span>`+cp([["In stock",num(T.stock)],["Agreements",num(T.agreed)],["Order by","Feb 15","er"]])+`<span class="who">Steel buyer</span>`,sel==="steel")
  +(one?`<div class="fr one" data-k="fr" style="grid-area:1/3/3/4"><h3>Your shop</h3>${all.map(m=>`<button class="k ${full(m)?"wa":""}" data-k="m:${m}"><span class="hd">${MC[m][0]}</span><span class="s">${hrs(m)?hrs(m)+" of 40 h":"Open this week"}</span></button>`).join("")}</div>`:`<div class="fr" data-k="fr" style="grid-area:1/3/3/4"><h3>Your plants</h3>${["p1","p2","p3"].map(pb).join("")}</div>`)
- +K("out","1/4/3/5","wa",hd("Sent out",pin(need("out")).replace("needs you","for you"))+`<span class="n t-wa">1 of 3</span><span class="s">vendors moved a date</span>`+cp([["Coating","5 days late","wa"],["Bending","On time"],["Hardware","On time"]])+`<span class="who">Parts planner</span>`,sel==="out")
+ +K("out","1/4/3/5","wa",hd("Sent out",pin(need("out")).replace(/needs? you/,"for you"))+`<span class="n t-wa">1 of 3</span><span class="s">vendors moved a date</span>`+cp([["Coating","5 days late","wa"],["Bending","On time"],["Hardware","On time"]])+`<span class="who">Parts planner</span>`,sel==="out")
  +K("ship","1/5/3/6","",hd("Shipping")+`<span class="n">Feb 5</span><span class="s">next truck</span>`+cp(Object.values(jobs).map(j=>[j.n.split(" ")[0],j.ship,j.st==="ok"?"":j.st])),sel==="ship");
  const D={quotes:["Quotes",[...todo.filter(t=>t.k==="quotes"),{t:"Drill fixture",s:"The drawing reader is on sheet 3 of 4.",r:"Being read",c:"mu"}]],
   jobs:["Won jobs",J.map(j=>({t:j.n,s:`${j.c}, ${j.q}`,r:word[j.st],c:j.st}))],
@@ -171,36 +172,129 @@ function F(){
  const I=[["rfq","Requests for quote",9,"reader"],["ord","New orders",6,"plan"],["date","Supplier dates",14,"plan"],["rep","Needs a reply",18,"you"],["inv","Invoices",21,"lab"],["not","Newsletters and notices",244,"lab"]],G={reader:["Drawing reader","Starts the first read"],plan:["Parts planner","Suggests the date change"],you:["Your Gmail Drafts","Replies written, you send them"],lab:["Labeled in Gmail","Nothing to do"]},tot=I.reduce((a,x)=>a+x[2],0);
  $("#m").innerHTML=`<h1>${tot} emails came in this week. 18 need a reply from you.</h1><p class="sub">The rest went to the AI employee that handles it, or just got a label.</p><div class="cv"><div class="in"><svg aria-hidden="true"></svg><svg class="pt" aria-hidden="true"></svg><h3 style="grid-area:1/1">Inbox</h3><h3 style="grid-area:1/2">What it was</h3><h3 style="grid-area:1/3">Where it went</h3><div class="col" style="grid-column:1"><div class="k key" data-k="in">${hd("Sales inbox")}<span class="n">${tot}</span><span class="s">this week</span></div></div><div class="col" style="grid-column:2">${I.map(x=>`<div class="k ${x[0]==="rep"?"wa":""}" data-k="${x[0]}">${hd(x[1],`<span>${x[2]}</span>`)}<span class="s" style="padding-bottom:3px"></span></div>`).join("")}</div><div class="col" style="grid-column:3">${Object.entries(G).map(([k,g])=>`<div class="k ${k==="you"?"wa":""}" data-k="g:${k}">${hd(g[0],`<span>${I.filter(x=>x[3]===k).reduce((a,x)=>a+x[2],0)}</span>`)}<span class="s">${g[1]}</span></div>`).join("")}</div></div></div><section class="panel"><header><h2>What needs you</h2></header>${rows([{t:"Read 18 replies",s:"Each one is written and saved to your Gmail Drafts. Nothing goes out until you send it.",b:"Read the replies",o:"inbox sorter"}])}</section>${note}`;
  fit(I.flatMap(x=>{const c=x[0]==="rep"?"wa":x[3]==="lab"?"g":"p";return[{f:"in",t:x[0],c},{f:x[0],t:"g:"+x[3],c}]}))}
-const R={A,B,C,D,E,F};
+// ---------- charts drawn from a plain list of blocks and lines ----------
+// chart(): cols = [[heading, blocks]] side by side, or rows = {heads, list} when each row is one job.
+// A block: id, t (name), r (right of the name), n (big number), s (line under it), cp (detail rows), c (er/wa/ok), key (filled).
+let vend="ridge",slip=5;const picked={};
+const bk=(b,o={})=>{const btn=o.tap!==false,c=b.c&&b.c!=="ok"?b.c:"";return `<${btn?"button":"div"} class="k ${b.key?"key":c} ${o.dim?"dim":""}" data-k="${b.id}" ${btn?`aria-pressed="${!!o.on}"`:""} ${o.at?`style="grid-area:${o.at}"`:""}>${hd(b.t,b.r!=null?`<span>${b.r}</span>`:b.c?dot(b.c):"")}${b.n!=null?`<span class="n ${c?"t-"+c:""}">${b.n}</span>`:""}${b.s?`<span class="s">${b.s}</span>`:""}${b.cp?cp(b.cp):""}</${btn?"button":"div"}>`};
+function chart({h1,sub,top="",cols,rows:R2,E,light,w,panel}){
+ const me=picked[v],lit=light&&me?new Set([me]):null;
+ if(lit){const walk=(id,d)=>E.forEach(e=>{const [a,b]=d>0?[e.f,e.t]:[e.t,e.f];if(a===id){lit.add(b);walk(b,d)}});walk(me,1);walk(me,-1)}
+ const o=b=>({on:b.id===me,dim:lit&&!lit.has(b.id),tap:light});
+ const inner=cols?cols.map(([t,l],i)=>`<h3 style="grid-area:1/${i+1}">${t}</h3><div class="col" style="grid-column:${i+1}">${l.map(b=>bk(b,o(b))).join("")}</div>`).join("")
+  :R2.heads.map((t,i)=>`<h3 style="grid-area:1/${i+1}">${t}</h3>`).join("")+R2.list.map((r,y)=>r.map((b,x)=>bk(b,{tap:false,at:`${y+2}/${x+1}`})).join("")).join("");
+ const [pt,pl]=panel(me);
+ $("#m").innerHTML=`<h1>${h1}</h1><p class="sub">${sub}</p>${top}<div class="cv"><div class="in ${cols?"cols":"rows"}" style="--w:${w}"><svg aria-hidden="true"></svg><svg class="pt" aria-hidden="true"></svg>${inner}</div></div><section class="panel"><header><h2>${pt}</h2>${light&&me?`<button class="link" id="all">Show everything</button>`:""}</header>${rows(pl)}</section>`;
+ fit(E.map(e=>lit&&!(lit.has(e.f)&&lit.has(e.t))?{...e,c:"f",w:0}:e))}
+
+const usd=n=>"$"+num(n);
+function cash(){
+ const B={sent:["Quotes sent",38,1420000,"since Nov 1"],won:["Won",11,412000,"became orders"],wait:["No answer yet",12,486000,"7 are over two weeks old"],lost:["Lost",15,522000,"3 said why"],shop:["In the shop",5,246000,"your five won jobs"],ship:["Shipped",6,166000,"since Nov 1"],paid:["Paid",4,104000,"in the bank"],owe:["Waiting on payment",2,62000,"1 is past due"]};
+ const b=(id,c,x)=>({id,t:B[id][0],r:B[id][1],n:usd(B[id][2]),s:B[id][3],c,...x});
+ const more={sent:"38 quotes went out. Every dollar in the next column started here.",won:"11 of the 26 quotes with an answer became orders.",wait:"7 of these 12 have had no answer for more than two weeks. A short follow-up is the next step.",lost:"3 customers gave a reason: two said price and one said lead time.",shop:"The enclosure, pump skid, chiller frame, conveyor supports and press base.",ship:"6 orders shipped, and 4 of them are paid.",paid:"4 invoices are paid in full.",owe:"One $18,000 invoice was due Jan 15. The other $44,000 is due Feb 8."};
+ chart({h1:"$486,000 in quotes still has no answer.",sub:"Follow the money from quote to bank. Tap a block to see only its path.",light:true,w:"repeat(4,250px)",
+  cols:[["Quoted",[b("sent",0,{key:1})]],["Answer",[b("won","ok"),b("wait","wa"),b("lost")]],["Work",[b("shop"),b("ship")]],["Money",[b("paid","ok"),b("owe","er")]]],
+  E:[["sent","won","p",6],["sent","wait","wa",7],["sent","lost","g",7],["won","shop","p",4],["won","ship","p",3],["ship","paid","p",2.5],["ship","owe","er",2]].map(([f,t,c,w])=>({f,t,c,w})),
+  panel:k=>k?[B[k][0],[{t:`${B[k][1]} for ${usd(B[k][2])}`,s:more[k],r:"",c:"mu"}]]:["Worth a call this week",[{t:"7 quotes with no answer for over two weeks",s:more.wait,r:"$291,000",c:"wa"},{t:"1 invoice past due",s:"It was due Jan 15.",r:"$18,000",c:"er"}]]})}
+
+const WAITS=[["bracket","you","Answer 2 questions","Quote due Jan 29","q:bracket"],["arm","you","Sign off the quote sheet","Nothing is missing","q:arm"],["rel","you","Release 20,000 lb of steel","From the Harrow agreement","chill"],["three","you","Line up 3/4 in A36","Order by Feb 15","press"],["date","you","Check the new ship date","Now Feb 17","pump"],["two","you","Ask about 2 missing panels","Lakeland returned 28 of 30","guard"],["coatp","lake","Powder coat the pump skid","Feb 10, was Feb 5","pump","er"],["coate","lake","Return the enclosures","Back Feb 2","enc"],["rails","ridge","Return the side rails","Back Feb 19","chill"],["bolts","corbin","Deliver bolts and nuts","Due Mar 1","conv"]];
+function wait(){
+ const who={you:"You",lake:"Lakeland Coatings",ridge:"Ridgeline Bending",corbin:"Corbin Hardware"},own={bracket:0,arm:1,rel:2,three:3,date:4,two:5},n=k=>WAITS.filter(x=>x[1]===k).length;
+ const W={"q:bracket":["Mounting bracket","Quote due Jan 29"],"q:arm":["Loader arm","Quote is ready"],guard:["Guard panels","Finished job"]},job=k=>W[k]||[jobs[k].n,"Ships "+jobs[k].ship];
+ const inOrder=["q:bracket","q:arm","press","chill","guard","pump","enc","conv"];
+ const line=x=>own[x[0]]!=null?todo[own[x[0]]]:{t:`${who[x[1]]}: ${x[2].toLowerCase()}`,s:`${job(x[4])[0]}. ${x[3]}.`,r:x[5]?"5 days late":"On time",c:x[5]||"ok"};
+ chart({h1:`${n("you")} things are waiting on you, and ${WAITS.length-n("you")} on vendors.`,sub:"Who has the next move on every open item. Tap a name, an item or a job to follow it.",light:true,w:"230px 300px 230px",
+  cols:[["Who has it",Object.keys(who).map(k=>({id:"w:"+k,t:who[k],n:n(k),s:n(k)>1?"open items":"open item",key:k==="you",c:k==="lake"?"er":""}))],["What they owe",WAITS.map(x=>({id:"x:"+x[0],t:x[2],s:x[3],c:x[5]}))],["What it holds up",inOrder.map(k=>({id:"j:"+k,t:job(k)[0],s:job(k)[1],c:jobs[k]&&jobs[k].st!=="ok"?jobs[k].st:""}))]],
+  E:WAITS.flatMap(x=>{const c=x[5]||(x[1]==="you"?"p":"g");return[{f:"w:"+x[1],t:"x:"+x[0],c},{f:"x:"+x[0],t:"j:"+x[4],c}]}),
+  panel:k=>{const [a,b]=k?[k[0],k.slice(2)]:["w","you"],l=WAITS.filter(x=>x[a==="w"?1:a==="x"?0:4]===b);return[a==="w"?(b==="you"?"Waiting on you":"Waiting on "+who[b]):a==="x"?l[0][2]:job(b)[0],l.map(line)]}})}
+
+function quotes(){
+ const L=[["bracket","Mounting bracket","Came in Jan 25","2 of 2 sheets",["2 questions","Weld size and tapped holes","wa"],["Waiting","for your answers"],"Jan 29"],["arm","Loader arm","Came in Jan 22","9 of 9 sheets",["No questions","Nothing is missing","ok"],["Ready","for you to sign off","ok"],"Feb 2"],["drill","Drill fixture","Came in today","2 of 4 sheets",["Not yet","Reading sheet 3"],["Not yet","after the read"],"Feb 3"]];
+ chart({h1:"One quote is ready, and one needs 2 answers from you.",sub:"Each row is one quote, from the drawing coming in to the day it's due.",w:"230px 210px 240px 200px 150px",
+  rows:{heads:["Quote","Sheets read","Questions","Quote sheet","Due"],list:L.map(([k,t,s,r,q,z,d])=>[{id:k+1,t,s},{id:k+2,t:r,s:k==="drill"?"Reading now":"Read",c:k==="drill"?"":"ok"},{id:k+3,t:q[0],s:q[1],c:q[2]},{id:k+4,t:z[0],s:z[1],c:z[2]},{id:k+5,t:d,s:"quote due"}])},
+  E:L.flatMap(([k,,,,q,z])=>[1,2,3,4].map(i=>({f:k+i,t:k+(i+1),c:k==="bracket"&&i>1?"wa":k==="drill"&&i>1?"g":"p",x:k==="bracket"&&i>2||k==="drill"&&i>1}))),
+  panel:()=>["What needs you",todo.filter(t=>t.k==="quotes")]})}
+
+// vendor: what each one holds, the day it's back, and the working days to spare before the ship date moves
+const HOLD={ridge:["Ridgeline Bending",[["chill","Side rails","Feb 19",4],["conv","Support legs","Mar 5",6]]],lake:["Lakeland Coatings",[["enc","Enclosures","Feb 2",1],["pump","Pump skids","Feb 10",0],["press","Press bases","May 18",1]]],corbin:["Corbin Hardware",[["conv","Bolts and nuts","Mar 1",11]]]};
+const later=(d,n)=>{const x=new Date(d+", 2027 12:00");while(n>0){x.setDate(x.getDate()+1);if(x.getDay()%6)n--}return x.toLocaleDateString("en-US",{month:"short",day:"numeric"})};
+const days=n=>`${n} ${n===1?"day":"days"}`;
+function slips(){
+ const [nm,l]=HOLD[vend],R2=l.map(([k,t,back,sp])=>{const over=Math.max(0,slip-sp),j=jobs[k],ship=later(j.ship,over);return{k,t,back,sp,over,j,ship,late:ship!==j.due}}),mv=R2.filter(x=>x.over);
+ const pick=(a,at,on,lab)=>`<div class="chips" role="group" aria-label="${lab}">${a.map(([k,t])=>`<button data-${at}="${k}" aria-pressed="${String(on)===String(k)}">${t}</button>`).join("")}</div>`;
+ chart({h1:mv.length?`If ${nm} is ${days(slip)} late, ${mv.length===1?`the ${mv[0].j.n.toLowerCase()} ships`:`${mv.length} jobs ship`} later.`:`If ${nm} is ${days(slip)} late, every job still ships on its date.`,
+  sub:"Pick a vendor and how many working days late they are.",w:"250px 230px 260px 230px",
+  top:`<div class="picks">${pick(Object.entries(HOLD).map(([k,x])=>[k,x[0]]),"vend",vend,"Vendor")}${pick([[1,"1 day"],[3,"3 days"],[5,"5 days"],[10,"10 days"]],"slip",slip,"Working days late")}</div>`,
+  rows:{heads:["What they have","Comes back","Days to spare","Job ships"],list:R2.map(x=>[{id:x.k+1,t:x.t,s:"for the "+x.j.n.toLowerCase()},{id:x.k+2,t:later(x.back,slip),s:"was "+x.back,c:"wa"},{id:x.k+3,t:x.over?(x.sp?`${days(x.sp)}, all used`:"None"):`${days(x.sp-slip)} left`,s:x.over?`${days(x.over)} over`:`of ${days(x.sp)}`,c:x.over?"er":"ok"},{id:x.k+4,t:x.ship,s:x.over?`was ${x.j.ship}, promised ${x.j.due}`:x.late?`no change, promised ${x.j.due}`:"no change",c:x.over?"er":x.late?"wa":"ok"}])},
+  E:R2.flatMap(x=>[1,2,3].map(i=>({f:x.k+i,t:x.k+(i+1),c:i===1?"wa":x.over?"er":"p"}))),
+  panel:()=>["What it means",R2.map(x=>({t:x.j.n,s:x.over?`${x.j.c} would get it ${x.ship}. The promise was ${x.j.due}.`:`The spare days cover it.`,r:x.over?`${days(x.over)} later`:"No change",c:x.over?"er":"ok"}))]})}
+
+const SHARE={bolt:["5/8 in bolts",60,{enc:16,pump:20,conv:240},250],nut:["5/8 in nuts",60,{enc:16,pump:20,conv:240},250],foot:["Leveling feet",30,{enc:12,pump:16},0],stud:["Ground studs",10,{enc:2,pump:4},0]};
+function shared(){
+ const S=Object.entries(SHARE).map(([k,[t,have,use,ord]])=>{const need=Object.values(use).reduce((a,b)=>a+b,0);return{k,t,have,use,ord,need,left:have-need}});
+ const when={enc:"Assembly Feb 3",pump:"Assembly Feb 11",conv:"Welding Mar 8"};
+ chart({h1:"Bolts and nuts run out first, and more come Mar 1.",sub:"One part can feed several builds. Tap a part or a build to see who uses what.",light:true,w:"250px 280px 260px",
+  cols:[["On order",[{id:"o",t:"Corbin Hardware",n:"Mar 1",s:"due in",cp:[["Bolts",250],["Nuts",250]]}]],["On the shelf",S.map(x=>({id:"s:"+x.k,t:x.t,n:x.have,s:x.left<0?`${-x.left} short until the order comes`:`${x.left} left after every build`,c:x.left<0?"wa":"ok"}))],["Builds, in date order",["enc","pump","conv"].map(k=>({id:"b:"+k,t:jobs[k].n,s:when[k],cp:S.filter(x=>x.use[k]).map(x=>[x.t.replace("5/8 in b","B").replace("5/8 in n","N"),x.use[k],x.left<0&&k==="conv"?"wa":""]),c:k==="conv"?"wa":""}))]],
+  E:[...S.filter(x=>x.ord).map(x=>({f:"o",t:"s:"+x.k,c:"p"})),...S.flatMap(x=>Object.keys(x.use).map(k=>({f:"s:"+x.k,t:"b:"+k,c:k==="conv"?"wa":"g"})))],
+  panel:k=>{const id=k&&k.slice(2);if(k&&k[0]==="s"){const x=S.find(x=>x.k===id);return[x.t,Object.entries(x.use).map(([j,n])=>({t:jobs[j].n,s:when[j],r:`${n} needed`,c:"mu"}))]}
+   if(k&&k[0]==="b")return[jobs[id].n,S.filter(x=>x.use[id]).map(x=>({t:x.t,s:x.left<0&&id==="conv"?"Comes from the Mar 1 order":"On the shelf now",r:`${x.use[id]} needed`,c:"mu"}))];
+   return["What to watch",[{t:"Bolts and nuts from Corbin Hardware",s:"The conveyor supports need 240 of each, and 24 of each are left after the first two builds. The order for 250 is due Mar 1, a week before welding starts.",r:"On time",c:"ok"}]]}})}
+
+function steel(){
+ const B={book:["Booked jobs",161000],usual:["Work you usually get",86800],need:["Steel you need",247800],stock:["In stock",17000],agree:["Supplier agreements",184700],short:["Not covered",46100]},b=(id,s,x)=>({id,t:B[id][0],n:num(B[id][1]),s,...x});
+ const st=todo.filter(t=>t.k==="steel"),gap=[["three4","6,100 lb short","Feb 15"],["half","9,000 lb short","Mar 12"],["quarter","31,000 lb short","Mar 15"]].map(([i,r,d])=>({t:items[i][0],s:`${i==="three4"?"No supplier yet":"The Harrow agreement runs out before June"}. Order by ${d}.`,r,c:"er"}));
+ const D={book:["Booked jobs",J.map(j=>({t:j.n,s:j.c,r:num(Object.values(j.steel).reduce((a,x)=>a+x,0))+" lb",c:"mu"}))],usual:["Work you usually get",[{t:"86,800 lb more through June",s:"A guess from what you used in past quarters, on top of booked jobs.",r:"",c:"mu"}]],stock:["In stock",[{t:"17,000 lb in the shop",s:"Nothing to order. It's ready to cut.",r:"Ready",c:"ok"}]],agree:["Supplier agreements",[{t:"Harrow Steel Supply",s:"1/4 in A572 and 1/2 in A36",r:"125,000 lb",c:"mu"},{t:"Tallgrass Steel",s:"10 ga A1011",r:"46,200 lb",c:"mu"},{t:"Bluestem Plate",s:"3/8 in A36",r:"13,500 lb",c:"mu"}]],short:["Not covered",gap]};
+ const near={cut:"stock",rel:"agree",lock:"short"};
+ chart({h1:"You're 46,100 lb short of steel through June.",sub:"One number in each block, in pounds. Thicker lines carry more steel, and red has no supplier or agreement.",light:true,w:"232px 240px 250px 236px",
+  cols:[["Work",[b("book","lb through June"),b("usual","lb more, from past quarters")]],["Need",[b("need","lb, now to Jun 30",{key:1})]],["Where it comes from",[b("stock","lb, ready to cut",{c:"ok"}),b("agree","lb, price already agreed",{c:"ok"}),b("short","lb, nobody is lined up",{c:"er"})]],["What to do",[{id:"cut",t:"Cut it",s:"No order needed"},{id:"rel",t:"Release it",s:"Tell the supplier when to ship"},{id:"lock",t:"Order more",s:"First deadline is Feb 15",c:"er"}]]],
+  E:[["book","need","g",4],["usual","need","g",2.5],["need","stock","p",2],["need","agree","p",9],["need","short","er",3,1],["stock","cut","g"],["agree","rel","g"],["short","lock","er",2.5,1]].map(([f,t,c,w,x])=>({f,t,c,w,x})),
+  panel:k=>D[near[k]||k]||["What needs you",st]})}
+
+function parts2(){
+ const L=[["rails","Side rails","Chiller base frame",24,"Jan 22","Ridgeline Bending",0,"Feb 19"],["encl","Enclosures","Equipment enclosure",3,"Jan 26","Lakeland Coatings",0,"Feb 2"],["guard","Guard panels","Finished job",30,"Jan 6","Lakeland Coatings",28,"Jan 20"]];
+ chart({h1:"2 guard panels never came back from Lakeland Coatings.",sub:"57 pieces went out. 28 are back, 27 are still at a vendor, and 2 are missing.",w:"250px 200px 240px 230px",
+  rows:{heads:["Parts","Sent","Where","Back"],list:L.map(([k,t,j,n,d,ven,bk2,due])=>[{id:k+1,t,s:j},{id:k+2,t:`${n} sent`,s:d,c:"ok"},{id:k+3,t:ven,s:bk2?`${bk2} returned ${due}`:`${n} there now`},bk2?{id:k+4,t:`${bk2} of ${n} back`,s:`${n-bk2} missing`,c:"er"}:{id:k+4,t:`0 of ${n} back`,s:"due "+due}])},
+  E:L.flatMap(([k,,,,,,b])=>[1,2,3].map(i=>({f:k+i,t:k+(i+1),c:b&&i===3?"er":i===3?"g":"p",x:!b&&i===3}))),
+  panel:()=>["What needs you",todo.slice(5)]})}
+const R={A,B,C,D,E,F,cash,wait,quotes,slips,shared,steel,parts2};
 const keep=(focus)=>{R[v]();if(focus)$(focus)?.focus({preventScroll:true})};
 const box0=()=>$(".vc");
 
 // ---------- tabs and addresses ----------
-const TABS=[["shop","A","Whole shop"],["job","B","One job"],["links","C","What touches what"],["reader","D","Drawing reader"],["planner","E","Parts planner"],["inbox","F","Inbox sorter"]];
+const TABS=[["shop","A","Whole shop"],["job","B","One job"],["links","C","What touches what"],["cash","cash","Quote to cash"],["waiting","wait","Who's waiting"],["reader","D","Drawing reader"],["planner","E","Parts planner"],["steel","steel","Steel buyer"],["inbox","F","Inbox sorter"]];
+// more than one chart for an AI employee: the first is the tab's own, the rest are #visual/<tab>/<chart>
+const SUBS={reader:[["","D","Which machine makes what"],["quotes","quotes","Quotes in progress"]],planner:[["","E","What's holding up each build"],["slip","slips","If a vendor is late"],["shared","shared","Parts shared between builds"]],steel:[["","steel","Is the steel covered?"],["parts","parts2","Parts out and back"]]};
 const go=(...p)=>{location.hash="visual/"+p.filter(Boolean).join("/")};
 const shop=(...p)=>one?go("one",...p.slice(1)):go("shop",...p);
 function click(e){const b=e.target.closest("button");if(!b)return;const d=b.dataset;
  if(d.j){job=d.j;keep(`[data-j=${job}]`)}
  else if(d.one)go(d.one);
  else if(d.up)shop(d.up!=="top"&&plant,(d.up==="mach"||d.up==="part")&&mach);
- else if(b.id==="all"){sel=null;keep()}
+ else if(d.vend){vend=d.vend;keep(`[data-vend=${vend}]`)}
+ else if(d.slip){slip=+d.slip;keep(`[data-slip="${slip}"]`)}
+ else if(b.id==="all"){sel=picked[v]=null;keep()}
  else if(!d.k)return;
  else if(v==="A"){if(PL[d.k])shop(d.k);else if(d.k.startsWith("m:")){const m=d.k.slice(2);shop(plantOf(m),m)}else if(d.k.startsWith("t:"))shop(plant,mach,d.k.slice(2));else{sel=sel===d.k?null:d.k;keep(`[data-k="${d.k}"]`)}}
  else if(v==="C"){tch=d.k;keep(`[data-k="${d.k}"]`)}
  else if(v==="D"){pick2=d.k.slice(2);keep(`[data-k="${d.k}"]`)}
- else if(v==="E"){row2=d.k.slice(0,-1);keep(`[data-k="${row2}1"]`)}}
+ else if(v==="E"){row2=d.k.slice(0,-1);keep(`[data-k="${row2}1"]`)}
+ else if(v.length>1){picked[v]=picked[v]===d.k?null:d.k;keep(`[data-k="${d.k}"]`)}}
 let small=innerWidth<=900;
 addEventListener("resize",()=>{if(!root||!root.host.offsetWidth)return;const s=innerWidth<=900;if(s!==small){small=s;keep()}else redraw()});
 function show(el,path,link){
  linkFor=link||linkFor;
- if(!root){root=el.attachShadow({mode:"open"});root.innerHTML=`<link rel="stylesheet" href="/portal/visual.css"><div class="vc" hidden><p class="samp"><b>Sample data.</b> This shop, its jobs and every number are made up, dated Jan 26, 2027.</p><nav class="tabs" aria-label="Flow charts">${TABS.map(([k,,n])=>`<a href="#visual/${k}">${n}</a>`).join("")}</nav><div id="m"></div></div>`;
+ if(!root){root=el.attachShadow({mode:"open"});root.innerHTML=`<link rel="stylesheet" href="/portal/visual.css"><div class="vc" hidden><p class="samp"><b>Sample data.</b> This shop, its jobs and every number are made up, dated Jan 26, 2027.</p><nav class="tabs" aria-label="Flow charts">${TABS.map(([k,,n])=>`<a href="#visual/${k}">${n}</a>`).join("")}</nav><nav class="chips subs" aria-label="Charts for this AI employee"></nav><div id="m"></div></div>`;
   root.addEventListener("click",click);$("link").onload=()=>{$(".vc").hidden=false;keep()};document.fonts?.ready.then(()=>redraw())}
  const [t,...p]=path||[],tab=TABS.find(x=>x[0]===t)||TABS[0];
- v=tab[1];one=t==="one";
+ const subs=SUBS[tab[0]]||[],sb=subs.find(x=>x[0]&&x[0]===p[0])||subs[0];
+ v=sb?sb[1]:tab[1];one=t==="one";
+ $(".subs").hidden=!sb;$(".subs").innerHTML=subs.map(x=>`<a href="#visual/${tab[0]}${x[0]&&"/"+x[0]}" ${x===sb?'aria-current="page"':""}>${x[2]}</a>`).join("");
  // an address can be typed or old, so only known plants, machines and parts count
  plant=!one&&PL[p[0]]?p[0]:null;const [m,x]=one?p:p.slice(1);
  mach=MC[m]&&(one||plant&&PL[plant][2].includes(m))?m:null;part=mach&&T3[x]&&T3[x][4].some(s=>s[0]===mach)?x:null;
- $(".vc").className="vc "+v;root.querySelectorAll(".tabs a").forEach((a,i)=>TABS[i]===tab?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
- if(!$(".vc").hidden)keep()}
+ $(".vc").className="vc "+(v.length>1?"G":v);root.querySelectorAll(".tabs a").forEach((a,i)=>TABS[i]===tab?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+ if(!$(".vc").hidden)keep();
+ // on a phone the tabs scroll sideways, so bring the open one into view
+ root.querySelectorAll(".tabs,.subs").forEach(n=>{const a=n.querySelector("[aria-current]");if(a)n.scrollLeft+=a.getBoundingClientRect().left-n.getBoundingClientRect().left-(n.clientWidth-a.offsetWidth)/2})}
 window.VisualCenter={show};
 })();

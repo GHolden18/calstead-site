@@ -172,7 +172,7 @@
   // ---------- Visual Center ----------
   // Sample data for now (visual.js), so it only shows where a shop's AI employees are: not in, say, an email-only portal.
   const hasVisual = () => data.agents.some((a) => a.settings && ["reader", "planner", "buyer"].includes(a.settings.app));
-  const chartOf = (a) => (!hasVisual() ? "" : ({ reader: "reader", planner: "planner" }[a.settings && a.settings.app] || (/inbox sorter/i.test(a.name) ? "inbox" : "")));
+  const chartOf = (a) => (!hasVisual() ? "" : ({ reader: "reader", planner: "planner", buyer: "steel" }[a.settings && a.settings.app] || (/inbox sorter/i.test(a.name) ? "inbox" : "")));
   const visualLink = (name) => {
     const app = { "drawing reader": "reader", "parts planner": "planner", "steel buyer": "buyer" }[name];
     const a = data.agents.find((x) => (app ? x.settings && x.settings.app === app : x.name.toLowerCase().includes(name)));
