@@ -34,9 +34,10 @@ empty, the portal is in demo mode everywhere.
 
 A client whose name ends in "(demo)" is a demo of the portal for a company that hasn't signed (`demo-mode.js`). It stays out of
 the admin's client list and counts, shows a demo line on every page, and its numbers are made up in the browser, never stored.
-Set on its agents' `settings`: `app` (reader or planner), `on` (the id of the Calstead agent whose computer it borrows), `rate`
+Set on its agents' `settings`: `app` (reader or planner), `on` (a Calstead agent to borrow until it has its own helper; only Calstead can open it then), `rate`
 (`[tasks a day, share flagged]`) and `theme` (`{"brand":"#...","brandInk":"#..."}`). Open one from the View menu, or at
-`/portal/?view=<client id>`. Sample drawings are in `demo/reader/`. Don't add outside people to a demo.
+`/portal/?view=<client id>`. Sample drawings are in `demo/reader/`. `agent-kit/setup/orgo-demo.sh`
+installs its own reader and planner, which anyone outside Calstead needs.
 
 ## Going live (about 10 minutes, once there is a paying client)
 

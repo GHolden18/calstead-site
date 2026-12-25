@@ -4,7 +4,7 @@
 window.PortalAdmin = { make({ api, root, nav, open, clientsChanged }) {
   const P = window.Portal, D = P.dates, esc = P.esc;
   const $ = (id) => document.getElementById(id);
-  // Demo portals (demo-mode.js) stay out of every client count and list; the Clients page shows them on their own.
+  // Demo portals (demo-mode.js) stay out of every client count and list, but what people ask for there still reaches Requests; the Clients page shows them on their own.
   let demos = [];
   const everyClient = () => [...all.clients, ...demos];
   async function loadAll() {
@@ -12,7 +12,7 @@ window.PortalAdmin = { make({ api, root, nav, open, clientsChanged }) {
     demos = x.clients.filter(isDemo);
     const ids = new Set(demos.map((c) => c.id));
     x.clients = x.clients.filter((c) => !ids.has(c.id));
-    ["members", "agents", "summaries", "requests", "invoices"].forEach((k) => (x[k] = x[k].filter((r) => !ids.has(r.client_id))));
+    ["members", "agents", "summaries", "invoices"].forEach((k) => (x[k] = x[k].filter((r) => !ids.has(r.client_id))));
     return x;
   }
   let all = null, clientId = null, data = null, tab = "agents", editing = null, page = "home";
@@ -153,7 +153,7 @@ window.PortalAdmin = { make({ api, root, nav, open, clientsChanged }) {
     const m = Math.round((Date.now() - new Date(t)) / 60000);
     return m < 2 ? "just now" : m < 60 ? m + " min ago" : m < 48 * 60 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago";
   };
-  const clientName = (id) => (all.clients.find((c) => c.id === id) || {}).name || "";
+  const clientName = (id) => (everyClient().find((c) => c.id === id) || {}).name || "";
   const of = (t, id) => all[t].filter((r) => r.client_id === id);
   const openReqs = () => all.requests.filter((r) => !r.done);
   const openInv = () => all.invoices.filter((i) => i.status === "open");
