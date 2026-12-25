@@ -1,0 +1,55 @@
+# Lives in a PRIVATE repository as .github/workflows/backups.yml, next to safe.sh. Never in calstead-site, which is public.
+# If a run fails, GitHub emails the person who last changed this file.
+name: Backups
+on:
+  schedule:
+    - cron: "41 7 * * *"      # nightly, about 2 AM Central
+    - cron: "11 15 1 * *"     # the 1st of the month: open the newest copy and check it
+  workflow_dispatch:
+permissions: {}
+env:
+  S3_URL: ${{ secrets.S3_URL }}
+  S3_KEY_ID: ${{ secrets.S3_KEY_ID }}
+  S3_SECRET: ${{ secrets.S3_SECRET }}
+jobs:
+  copy:
+    if: github.event.schedule != '11 15 1 * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17 age
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+      - run: bash safe.sh db
+        env:
+          DB_URL: ${{ secrets.DB_URL }}
+          BACKUP_LOCK: ${{ vars.BACKUP_LOCK }}
+      - run: bash safe.sh check portal-db ${{ vars.COMPUTERS }}     # COMPUTERS: the names each Orgo computer saves under
+  restore-test:
+    if: github.event.schedule == '11 15 1 * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: read }
+    services:
+      db:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17 age
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+      - run: bash safe.sh test
+        env:
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+          TEST_DB: postgres://postgres:test@localhost:5432/postgres

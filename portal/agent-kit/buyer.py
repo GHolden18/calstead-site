@@ -42,6 +42,7 @@ import urllib.error
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import drawing_reader as dr  # noqa: E402
 import planner  # noqa: E402
+import agent_store  # noqa: E402
 import steel_plan as sp  # noqa: E402
 import steel_watch as watch  # noqa: E402
 import won_order as won  # noqa: E402
@@ -66,6 +67,14 @@ def load():
 
 def save(s):
     dr._save(_file("state.json"), s)
+
+
+def put_away():
+    """Make room for the next job. A real job goes to the trash for 30 days; the sample is just removed."""
+    s = load()
+    if s and not s["sample"]:
+        agent_store.trash(DIR)
+    shutil.rmtree(DIR, ignore_errors=True)
 
 
 def load_plan():
@@ -721,6 +730,8 @@ def change_plan(s, p, what, data, person):
         if s and s.get("covered") and s["sample"] == p["sample"]:
             raise ValueError(f"Job {s['order']['job']['no']} takes steel from this plan. Undo that first.")
         new = sp.sample() if what == "sample" else sp.empty()
+        if p["steel"] and not p["sample"]:
+            agent_store.trash(PLAN)
         p.clear()
         p.update(new)
         return
@@ -770,11 +781,11 @@ def _handle(method, path, data, person):
                 s = sample_day("buy", order.get("setup") or "shop") if order.get("sample") else fresh(order, [], False)
             if s["sample"]:
                 fresh_sample_plan()
-            shutil.rmtree(_file("mail"), ignore_errors=True)
+            put_away()
             save(s)
             return ok(page(s))
         if method == "POST" and path == "/clear":
-            shutil.rmtree(DIR, ignore_errors=True)
+            put_away()
             return ok(page(None))
         if not s:
             return "json", 404, {"error": "Load a steel list first."}

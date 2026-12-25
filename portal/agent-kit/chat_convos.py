@@ -109,10 +109,7 @@ def delete_convo(cid):
     with lock:
         items = [c for c in convos() if c["id"] != cid]
         _save_index(items)
-        try:
-            os.remove(os.path.join(CONVOS, cid + ".jsonl"))
-        except FileNotFoundError:
-            pass
+        agent_store.trash(os.path.join(CONVOS, cid + ".jsonl"))
 
 
 def messages(cid, limit=200):

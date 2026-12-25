@@ -31,6 +31,7 @@ import threading
 import urllib.error
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import agent_store  # noqa: E402
 import drawing_reader as dr  # noqa: E402
 import won_order  # noqa: E402
 
@@ -56,6 +57,19 @@ def load_plan():
 
 def save_plan(plan):
     dr._save(_file("plan.json"), plan)
+
+
+def put_away(*names):
+    """Clear these files. Real ones go to the trash for 30 days; the sample is just removed."""
+    plan, won = load_plan(), dr._load(_file("won.json"), None)
+    real = {"plan.json": plan and not plan["sample"], "updates": plan and not plan["sample"], "won.json": won and not won.get("sample")}
+    for n in names:
+        if real[n]:
+            agent_store.trash(_file(n))
+        elif os.path.isdir(_file(n)):
+            shutil.rmtree(_file(n), ignore_errors=True)
+        elif os.path.exists(_file(n)):
+            os.remove(_file(n))
 
 
 def empty_plan():
@@ -842,6 +856,7 @@ def won(method, path, data, ok):
             w["handed"] = True
         elif method == "POST" and path == "/won/clear":
             w = None
+            put_away("won.json")
         elif not (method == "GET" and path == "/won"):
             return "json", 404, {"error": "not found"}
         if method == "POST":
@@ -867,7 +882,7 @@ def _handle(method, path, data, person):
     if method == "POST" and path == "/load":
         if data.get("sample") is True:
             with LOCK:
-                shutil.rmtree(_file("updates"), ignore_errors=True)
+                put_away("updates", "plan.json")
                 save_plan(dr._load(SAMPLE, None))
                 return ok(page(load_plan()))
         files = decode(data.get("files"))
@@ -891,7 +906,7 @@ def _handle(method, path, data, person):
         return ok({"ok": True})
     if method == "POST" and path == "/clear":
         with LOCK:
-            shutil.rmtree(DIR, ignore_errors=True)
+            put_away("updates", "won.json", "plan.json")
         return ok(page(None))
     if path.startswith("/won"):
         return won(method, path, data, ok)
