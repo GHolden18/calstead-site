@@ -60,11 +60,12 @@
       { id: "m3", client_id: C2, email: "office@lakesidedental.example", name: "Priya Shah", title: "Office manager", can_pay: true, role: "admin", user_id: null },
     ];
     const agents = [
-      { id: "a-quote", client_id: C1, name: "The quote prepper", job: "Reads customer drawings and gets each quote ready: materials, shop steps, and the questions email.", runs_on: "Runs in your Microsoft Copilot Studio", status: "working", unit: "quotes", minutes_per_task: 50, catch_types: ["Missing hole dimensions", "Material grade missing", "Finish not specified", "Tolerance conflict", "Quantity mismatch"], started_on: addDays(t, -100), sort: 1, rate: [1.6, 0.7] },
+      { id: "a-quote", client_id: C1, name: "The drawing reader", job: "Reads customer drawings and gets each quote ready: materials, shop steps, and the questions to ask.", runs_on: "Runs on your own cloud computer", status: "working", unit: "quotes", minutes_per_task: 50, catch_types: ["Missing hole dimensions", "Material grade missing", "Finish not specified", "Tolerance conflict", "Quantity mismatch"], started_on: addDays(t, -100), settings: { app: "reader" }, sort: 1, rate: [1.6, 0.7] },
       { id: "a-inbox", client_id: C1, name: "The inbox sorter", job: "Sorts the sales inbox every 15 minutes and labels new RFQs, orders and invoices.", runs_on: "Runs on your own cloud computer", status: "working", unit: "emails sorted", minutes_per_task: 1, catch_types: ["RFQ buried in a reply", "Invoice sent to the wrong person", "Order change after confirmation"], started_on: addDays(t, -58), sort: 2, rate: [52, 0.012],
         settings_spec: [{ key: "draft_replies", label: "Draft replies for you to approve", type: "bool", default: true }, { key: "label_newsletters", label: "Label newsletters and promotions", type: "bool", default: true }, { key: "label_notifications", label: "Label automatic notices", type: "bool", default: true }, { key: "urgent_after", label: "Flag unanswered customer emails after", type: "choice", options: ["4 hours", "1 day", "2 days"], default: "1 day" }],
         settings: {}, last_seen_at: new Date(Date.now() - 6 * 60000).toISOString(), chat_url: "https://demo.invalid", waiting_count: 2 },
-      { id: "a-follow", client_id: C1, name: "The follow-up writer", job: "Drafts a polite follow-up for every quote with no answer after 7 days. You approve each one.", runs_on: "Runs on your own cloud computer", status: "training", unit: "drafts", minutes_per_task: 6, catch_types: [], started_on: addDays(t, -6), sort: 3, rate: [3, 0] },
+      { id: "a-follow", client_id: C1, name: "The follow-up writer", job: "Drafts a polite follow-up for every quote with no answer after 7 days. You approve each one.", runs_on: "Runs on your own cloud computer", status: "training", unit: "drafts", minutes_per_task: 6, catch_types: [], started_on: addDays(t, -6), sort: 4, rate: [3, 0] },
+      { id: "a-plan", client_id: C1, name: "The parts planner", job: "Reads vendor emails and keeps the build plan current. You accept each change.", runs_on: "Runs on your own cloud computer", status: "working", unit: "vendor emails", minutes_per_task: 8, catch_types: ["Late delivery", "Short shipment"], started_on: addDays(t, -20), sort: 3, rate: [4, 0.2], settings: { app: "planner" } },
       { id: "a-recall", client_id: C2, name: "The recall caller list", job: "Builds each morning's list of patients due for a cleaning, from the schedule export.", runs_on: "Runs on your own cloud computer", status: "working", unit: "patients listed", minutes_per_task: 2, catch_types: ["Duplicate patient", "Missing phone number"], started_on: addDays(t, -40), sort: 1, rate: [18, 0.05] },
     ];
     const summaries = sampleWork(agents);
@@ -76,9 +77,9 @@
     ];
     const lastM = addMonths(monthOf(t), -1), prevM = addMonths(monthOf(t), -2), prev2 = addMonths(monthOf(t), -3);
     const reports = [
-      { id: "r1", client_id: C1, month: lastM + "-01", headline: "Busiest month yet. Both AI employees ran every workday.", notes: "The quote prepper now flags oversize cuts.\nThe inbox sorter keeps finding RFQs buried in reply threads.\nNext month: start the follow-up writer.", published: true },
+      { id: "r1", client_id: C1, month: lastM + "-01", headline: "Busiest month yet. Both AI employees ran every workday.", notes: "The drawing reader now flags oversize cuts.\nThe inbox sorter keeps finding RFQs buried in reply threads.\nNext month: start the follow-up writer.", published: true },
       { id: "r2", client_id: C1, month: prevM + "-01", headline: "The inbox sorter went live.", notes: "Added your powder coat price sheet.\nThe inbox sorter started labelling RFQs, orders and invoices.", published: true },
-      { id: "r3", client_id: C1, month: prev2 + "-01", headline: "First month. The quote prepper went live.", notes: "Trained on 30 past quotes before going live.", published: true },
+      { id: "r3", client_id: C1, month: prev2 + "-01", headline: "First month. The drawing reader went live.", notes: "Trained on 30 past quotes before going live.", published: true },
     ];
     const lbl = (m) => parse(m + "-01").toLocaleString("en-US", { month: "long", year: "numeric" });
     const nextM = addMonths(monthOf(t), 1);
@@ -89,7 +90,6 @@
       { id: "i1", client_id: C1, number: "CS-0001", period: lbl(prevM), description: "Founding client, free month", amount_cents: 0, status: "paid", due_date: prevM + "-01", paid_at: prevM + "-01", hosted_url: null, pdf_url: "#demo-receipt" },
     ];
     const vendor_costs = [
-      { id: "v1", client_id: C1, vendor: "Microsoft Copilot Studio", amount: "About $200 a month", billed_by: "Billed by Microsoft", sort: 1 },
       { id: "v2", client_id: C1, vendor: "Orgo cloud computer", amount: "$29 a month", billed_by: "Billed by Orgo", sort: 2 },
       { id: "v3", client_id: C1, vendor: "Claude (AI model)", amount: "About $14 last month", billed_by: "Billed by Anthropic", sort: 3 },
     ];

@@ -25,7 +25,7 @@ button.small{min-height:28px;padding:0 10px;font-size:12px}
 input,select,textarea{font-size:14px;border-radius:6px;background:#fff;color:var(--lav);border:1px solid var(--line);min-height:36px;padding:8px 10px}
 input:focus,select:focus,textarea:focus{border-color:var(--glow);outline:0}
 label{font-size:13px;font-weight:600}
-.note{font-size:12px;color:var(--lilac)}
+.note{font-size:13px;color:var(--lilac)}
 dialog{background:#fff;color:var(--lav);border:1px solid var(--line);border-radius:4px;box-shadow:0 12px 40px rgba(0,0,0,.18)}
 dialog::backdrop{background:rgba(20,16,30,.45)}
 
@@ -127,7 +127,7 @@ td .sub{display:block;color:var(--lilac);font-size:13px}
 .due-card{background:var(--brand);color:var(--brand-ink);border-radius:var(--r)}
 .vendor{border-radius:var(--r)}
 .atabs{background:var(--dusk);margin-top:16px}
-.atabs button{border-radius:0;color:var(--lilac);font-size:13px;min-height:40px;padding:0 14px;background:none;border:0;border-bottom:2px solid transparent}
+.atabs button{border-radius:0;color:var(--lilac);font-size:14px;min-height:44px;padding:0 14px;background:none;border:0;border-bottom:2px solid transparent}
 .atabs button[aria-selected="true"]{color:var(--lav);border-bottom-color:var(--brand);font-weight:600}
 .atabs button:hover{color:var(--lav);background:none}
 .atabs em{border-radius:9px;background:var(--brand);color:var(--brand-ink);font:600 11px Inter}
@@ -162,10 +162,6 @@ td .sub{display:block;color:var(--lilac);font-size:13px}
  aside .who{display:none!important}
  .strip{flex-wrap:wrap}
  .strip>div{flex:1 1 45%;border-bottom:1px solid var(--line)}
- .agtable th:nth-child(3),.agtable td:nth-child(3),.agtable th:nth-child(4),.agtable td:nth-child(4){display:none}
- .needtable td:nth-child(3){display:none}
- .agtable td .sub,.agtable th:nth-child(6),.agtable td:nth-child(6),.agtable th:nth-child(7),.agtable td:nth-child(7){display:none}
- .agtable th,.agtable td{padding:10px 10px}
  .crumb>span:not(.sp){display:none}
  .statusline .hidesm{display:none}
  .atabs{top:60px}
@@ -214,7 +210,7 @@ aside .accthead span{font-size:12px;color:var(--lilac);white-space:nowrap;overfl
 aside .acctmenu .switch{display:flex;flex-direction:column;gap:4px;padding:6px 10px 10px;border-bottom:1px solid var(--line2);margin:0 0 6px}
 aside .acctmenu .switch label{font-size:12px;font-weight:500;color:var(--lilac);margin:0}
 aside .acctmenu .switch select{width:100%;min-height:32px;font-size:13px;padding:4px 8px}
-aside .acctmenu a.acctitem{display:flex;align-items:center;height:34px!important;padding:0 10px!important;border:0!important;margin:0!important;border-radius:6px;font-size:13px;color:var(--lav);text-decoration:none;background:none}
+aside .acctmenu a.acctitem{display:flex;align-items:center;min-height:44px!important;height:auto!important;padding:0 10px!important;border:0!important;margin:0!important;border-radius:6px;font-size:15px;color:var(--lav);text-decoration:none;background:none}
 aside .acctmenu a.acctitem:hover{background:var(--hover);color:var(--lav)}
 @media (max-width:900px){aside .acct .acctco{display:none}aside .acctmenu{width:240px}}
 .crumb a.btn.ghost,.crumb a.btn.ghost:hover{color:var(--lav)}
@@ -268,3 +264,50 @@ aside .acctmenu{position:fixed}
 .signin .code{font-size:22px;letter-spacing:.2em;font-weight:600}
 .signin .linkbtn{width:auto;min-height:32px;margin:0 12px 0 0;font-size:13px}
 .signin p.err{color:var(--err)}
+
+/* easier to read and press: 15px text, nothing under 13px, 40px buttons on a computer and 44px on phones and tablets */
+body{font-size:15px}
+button,.btn,.crumb .btn,.crumb button{min-height:40px;font-size:14px;padding:0 16px}
+button.small,.btn.small{min-height:36px;font-size:13px}
+.crumb,.k,.kpi em,.kpi span,.strip small,.statusline,.ph span,th,td .sub,.pill,.tag,.vendor .note{font-size:13px}
+td{font-size:15px}
+input,select,textarea{font-size:16px;min-height:44px}
+.convos li button span,.msg>span,time{font-size:13px}
+aside .navcount,.atabs em{font-size:13px;min-width:20px;height:20px;border-radius:10px}
+.statusline{height:auto;min-height:36px;padding:8px 24px;white-space:normal}
+aside .acctmenu a.onphone{display:none}
+
+/* Home */
+.home{max-width:1080px;margin:0 auto!important;padding:28px 20px 24px;display:grid;gap:20px}
+.home h1{font-size:28px}
+.todo{display:flex;align-items:center;gap:20px;padding:18px 22px;border-bottom:1px solid var(--line2)}
+.todo:last-child{border-bottom:0}
+.todo>div{flex:1}
+.todo b{font-size:16px;font-weight:600}
+.todo p{color:var(--lilac);margin-top:2px}
+.todo .btn{min-height:44px;font-weight:600;flex:none}
+.todonote{padding:14px 22px;color:var(--warn)}
+.home .empty{padding:20px 22px}
+.quotebox{border:2px dashed #b9c1cd;border-radius:var(--r);background:#fff;padding:20px 22px}
+.quotebox.over{background:var(--brand-soft);border-color:var(--brand)}
+.quotebox h2{font-size:18px}
+.quotebox .note,.quotebox .err{margin-top:8px;font-size:15px}
+.qtop{display:flex;align-items:center;gap:20px}.qtop>div{flex:1}.qtop p{color:var(--lilac);margin-top:4px}
+.qtop button{min-height:44px;font-weight:600}
+.qok{display:flex;align-items:center;gap:12px;margin:12px 0 0;min-height:44px;font-weight:400;font-size:15px}
+.qok input{width:22px;height:22px;min-height:0;flex:none;padding:0;accent-color:var(--brand)}
+.homeline{color:var(--lilac)}
+.emptable .sub{max-width:60ch}
+@media (max-width:900px){
+ button,.btn,button.small,.btn.small,.crumb .btn,.crumb button{min-height:44px}
+ .home{padding:20px 14px;gap:16px}.home h1{font-size:24px}
+ .todo,.qtop{flex-direction:column;align-items:stretch;gap:12px}.todo{padding:16px}
+ .quotebox{padding:16px}
+ aside a[data-v=reports]{display:none}
+ aside .acctmenu a.onphone{display:flex}
+ .emptable th:nth-child(3),.emptable td:nth-child(3),.emptable th:nth-child(4),.emptable td:nth-child(4),.emptable td .sub{display:none}
+ .emptable th,.emptable td{padding:12px}
+}
+.kpis.three{grid-template-columns:repeat(3,1fr)}
+@media (max-width:900px){.todo .btn,.qtop button{justify-content:center;text-align:center}}
+@media (max-width:560px){.needbtns{flex-wrap:wrap}.needbtns [data-approve]{flex:1 0 100%;text-align:center;justify-content:center}.needbtns [data-skip]{flex:1 0 100%;text-align:center;justify-content:center}}

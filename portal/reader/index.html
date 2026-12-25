@@ -21,58 +21,59 @@ button,input,textarea{font:inherit;color:inherit}
 a{color:inherit}
 .mono{font-family:Inter,system-ui,sans-serif}
 .bar{height:60px;background:#fff;display:flex;align-items:center;padding:0 20px;gap:8px;color:var(--ink);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-.brand{display:flex;align-items:center;white-space:nowrap;text-decoration:none;margin-right:20px;color:var(--mute);font-size:12px}
+.brand{display:flex;align-items:center;white-space:nowrap;text-decoration:none;margin-right:20px;color:var(--mute);font-size:13px}
 .brand img{height:40px;display:block;filter:invert(1) hue-rotate(180deg) brightness(.3)}
-.brand small{margin-left:14px;padding-left:14px;border-left:1px solid var(--line);line-height:18px;font-size:12px}
+.brand small{margin-left:14px;padding-left:14px;border-left:1px solid var(--line);line-height:18px;font-size:13px}
 .nav{display:flex;height:100%}
 .nav button{display:flex;align-items:center;padding:0 14px;color:var(--mute);font-size:14px;font-weight:500;border:0;background:none;border-bottom:2px solid transparent;cursor:pointer}
 .nav button:hover{color:var(--ink)}
 .nav button.on{color:var(--ink);border-bottom-color:var(--brand)}
-.user{margin-left:auto;font-size:12px;color:var(--mute);white-space:nowrap}
+.user{margin-left:auto;font-size:13px;color:var(--mute);white-space:nowrap}
 .user b{color:var(--ink);font-weight:600;margin-right:6px}
 .user a{color:var(--mute);margin-left:14px}
 .user a:hover{color:var(--brand)}
 .crumb{min-height:52px;display:flex;align-items:center;gap:10px;padding:10px 20px 0;font-size:13px;color:var(--mute);flex-wrap:wrap}
 .crumb b{color:var(--ink);font-weight:600;font-size:17px}
 .crumb .sp{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
-.btn{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border:1px solid var(--line);background:var(--panel);border-radius:6px;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;box-shadow:var(--shadow)}
+.btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border:1px solid var(--line);background:var(--panel);border-radius:6px;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;box-shadow:var(--shadow)}
 .btn:hover{background:var(--hover)}
 .btn.p{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
 .btn.p:hover{background:var(--brand);filter:brightness(1.08)}
 .btn:disabled{opacity:.5;cursor:default}
-.btn.sm{height:28px;padding:0 10px;font-size:12px}
+.btn.sm{height:36px;padding:0 10px;font-size:13px}
 .pn{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);min-width:0;overflow:hidden}
 .ph{min-height:44px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);font-size:14px;font-weight:600;color:var(--ink)}
 .ph span{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500}
 table{width:100%;border-collapse:collapse}
-th{text-align:left;font-size:12px;font-weight:500;color:var(--mute);padding:8px 12px;border-bottom:1px solid var(--line);background:var(--sub)}
+th{text-align:left;font-size:13px;font-weight:500;color:var(--mute);padding:8px 12px;border-bottom:1px solid var(--line);background:var(--sub)}
 td{padding:9px 12px;border-bottom:1px solid var(--line2);font-size:13px;vertical-align:middle}
 tr.click{cursor:pointer}
 tr.click:hover td{background:var(--hover)}
 tr.sel td{background:var(--brand-soft)}
-.s{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;white-space:nowrap}
+.s{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;white-space:nowrap}
 .s:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
 .ok{color:var(--ok)}.wa{color:var(--wa)}.er{color:var(--er)}.ru{color:var(--ru)}.mu{color:var(--mute)}
-.k{font-size:12px;color:var(--mute);font-weight:500}
+.k{font-size:13px;color:var(--mute);font-weight:500}
 .wrap{padding:8px 20px 20px;max-width:1500px;margin:0 auto}
 .grid2{display:grid;grid-template-columns:1fr 300px;gap:16px}
 .drop{height:280px;display:grid;place-items:center;border:2px dashed #c9d1db;background:#fff;border-radius:var(--r);cursor:pointer;text-align:center;color:var(--mute);transition:background .12s,border-color .12s}
 .drop:hover,.drop.over{background:var(--brand-soft);border-color:var(--brand)}
 .drop h2{font-size:20px;font-weight:600;color:var(--ink);margin-top:10px}
-.drop .warn{margin-top:14px;font-size:12px;color:var(--er);font-weight:500}
-.confirm{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13px;color:var(--ink);justify-content:center}
-.confirm input{width:16px;height:16px;accent-color:var(--brand)}
+.drop .warn{margin-top:14px;font-size:13px;color:var(--er);font-weight:500}
+.confirm{display:flex;align-items:center;gap:12px;min-height:44px;margin-bottom:8px;font-size:15px;color:var(--ink)}
+.held{margin-top:10px;font-size:15px;font-weight:600;color:var(--wa)}
+.confirm input{width:22px;height:22px;flex:none;accent-color:var(--brand)}
 .ctx{margin-top:14px}.ctxb{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 .ctx textarea{width:100%;font:inherit;font-size:13px;border:1px solid var(--line);border-radius:6px;padding:8px 10px;resize:vertical;min-height:80px;color:var(--ink);background:#fff}
 .ctx textarea:focus{outline:2px solid color-mix(in srgb,var(--brand) 35%,transparent);border-color:var(--brand)}
-.ctxrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ctxlist{font-size:12px;color:var(--mute);overflow-wrap:anywhere;min-width:0;flex:1}
+.ctxrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ctxlist{font-size:13px;color:var(--mute);overflow-wrap:anywhere;min-width:0;flex:1}
 .ctxlist b{color:var(--ink);font-weight:600}.ctxlist button{border:0;background:none;color:var(--mute);cursor:pointer;padding:0 4px}
 .statrow{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line2)}
 .statrow:last-child{border-bottom:0}
 .statrow span{color:var(--mute)}
 .empty{padding:28px 14px;text-align:center;color:var(--mute)}
 .err{background:#fbeaea;border:1px solid #efc4c4;color:var(--er);padding:10px 14px;border-radius:6px;font-weight:500;margin-bottom:14px}
-.note{color:var(--mute);font-size:12px}
+.note{color:var(--mute);font-size:13px}
 /* result */
 .res{display:grid;grid-template-columns:1fr;gap:16px;padding:8px 20px 20px;align-items:start}
 .res .view{height:min(calc(100vh - 230px),64vw);min-height:460px}
@@ -86,9 +87,9 @@ tr.sel td{background:var(--brand-soft)}
 .box{position:absolute;border:2px solid var(--ru);background:color-mix(in srgb,var(--brand) 10%,transparent);pointer-events:none;display:none}
 .box.wa{border-color:var(--wa);background:rgba(196,106,10,.08)}
 .box.on{display:block}
-.box em{position:absolute;left:100%;top:-2px;background:var(--ru);color:#fff;font:600 12px/1.35 Inter,system-ui,sans-serif;font-style:normal;padding:4px 8px;white-space:normal;width:max-content;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.box em{position:absolute;left:100%;top:-2px;background:var(--ru);color:#fff;font:600 13px/1.35 Inter,system-ui,sans-serif;font-style:normal;padding:4px 8px;white-space:normal;width:max-content;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.18)}
 .box.wa em{background:var(--wa)}
-.pin{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;background:var(--ru);color:#fff;font:600 10px Inter,system-ui,sans-serif;display:grid;place-items:center;border-radius:4px;cursor:pointer;border:0;padding:0}
+.pin{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;background:var(--ru);color:#fff;font:600 12px Inter,system-ui,sans-serif;display:grid;place-items:center;border-radius:4px;cursor:pointer;border:0;padding:0}
 .pin.wa{background:var(--wa)}
 .mini{position:absolute;right:12px;bottom:12px;width:150px;border:1px solid var(--line);background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.12);display:none}
 .mini img{display:block;width:100%}
@@ -96,26 +97,26 @@ tr.sel td{background:var(--brand-soft)}
 .view.zoomed .mini{display:block}
 .zoomctl{position:absolute;left:12px;top:12px;display:flex;gap:6px}
 .pager{display:flex;align-items:center;gap:8px;padding:6px 14px;border-bottom:1px solid var(--line)}
-.pager .mu{margin-left:6px;font-size:12px}
+.pager .mu{margin-left:6px;font-size:13px}
 ul.chk{margin:0;padding:10px 14px 12px 32px;line-height:1.5}
 ul.chk li{margin:3px 0}
 .kpis{display:flex;border-top:1px solid var(--line)}
 .kpis div{flex:1;padding:12px 14px;border-right:1px solid var(--line)}
 .kpis div:last-child{border-right:0}
 .kpis b{display:block;font:600 18px Inter,system-ui,sans-serif}
-.srcline{padding:8px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--mute);min-height:35px}
+.srcline{padding:8px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--mute);min-height:35px}
 .q{padding:12px 14px;border-bottom:1px solid var(--line2);display:flex;gap:12px;align-items:center}
 .q:last-child{border-bottom:0}
-.q .n{width:22px;height:22px;border-radius:50%;background:var(--wa);color:#fff;display:grid;place-items:center;font:600 11px Inter,system-ui,sans-serif;flex:none}
+.q .n{width:22px;height:22px;border-radius:50%;background:var(--wa);color:#fff;display:grid;place-items:center;font:600 12px Inter,system-ui,sans-serif;flex:none}
 .q .n.ok{background:var(--ok)}
 .q div{flex:1;min-width:0}
-.q small{display:block;color:var(--mute);font-size:12px}
+.q small{display:block;color:var(--mute);font-size:13px}
 .sheet td.lab{width:130px}
 .sheet td.val{font:600 13px Inter,system-ui,sans-serif}
 .sheet td.val.wa{color:var(--wa)}
-.sheet td.src{color:var(--mute);font-size:12px;width:120px}
+.sheet td.src{color:var(--mute);font-size:13px;width:120px}
 .sheet input{width:100%;font:600 13px Inter,system-ui,sans-serif;border:1px solid var(--ru);padding:4px 6px;border-radius:4px;background:#fff}
-.edited{font:500 11px Inter;color:var(--mute);margin-left:6px}
+.edited{font:500 12px Inter;color:var(--mute);margin-left:6px}
 .stack{display:flex;flex-direction:column;gap:16px;min-width:0}
 /* reading */
 .reading{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;padding:8px 20px 20px}
@@ -125,18 +126,18 @@ ul.chk li{margin:3px 0}
 .scan .pages{position:relative;padding:14px 18px;display:flex;flex-direction:column;align-items:center;gap:18px}
 .scan .pages figure{margin:0;width:100%;max-width:1100px}
 .scan .pages img{max-width:100%;max-height:none;width:100%;display:block}
-.scan .pages figcaption{font:500 12px Inter,system-ui,sans-serif;color:var(--mu,#667);margin:0 0 6px}
+.scan .pages figcaption{font:500 13px Inter,system-ui,sans-serif;color:var(--mu,#667);margin:0 0 6px}
 .thumbs{display:flex;gap:8px;overflow-x:auto;padding:8px 14px;border-top:1px solid var(--line);background:var(--sub)}
 .thumbs button{flex:0 0 auto;border:2px solid transparent;padding:0;background:#fff;cursor:pointer;border-radius:3px;position:relative}
 .thumbs button.on{border-color:var(--brand)}
 .thumbs img{height:64px;display:block}
-.thumbs b{position:absolute;left:3px;top:2px;font:600 10px Inter,system-ui,sans-serif;background:#fff;padding:0 3px;border-radius:2px}
+.thumbs b{position:absolute;left:3px;top:2px;font:600 12px Inter,system-ui,sans-serif;background:#fff;padding:0 3px;border-radius:2px}
 .scan:after{content:'';position:absolute;left:0;right:0;height:2px;background:var(--ru);box-shadow:0 0 0 1px color-mix(in srgb,var(--brand) 25%,transparent);animation:scan 2.4s linear infinite}
 @keyframes scan{from{top:4%}to{top:96%}}
 @media (prefers-reduced-motion:reduce){.scan:after{animation:none;top:50%}.stage{transition:none}}
 .steps li{list-style:none;display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line2)}
 .steps ol{padding:0}
-.steps .num{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:600 11px Inter,system-ui,sans-serif;border:1px solid var(--line);color:var(--mute)}
+.steps .num{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:600 12px Inter,system-ui,sans-serif;border:1px solid var(--line);color:var(--mute)}
 .steps li.done .num{background:var(--ok);border-color:var(--ok);color:#fff}
 .steps li.now .num{background:var(--ru);border-color:var(--ru);color:#fff}
 .steps li.now b{color:var(--ru)}
@@ -174,7 +175,7 @@ td,th,li,.q b,.q small,.ph,.ph span,.crumb,.crumb b,.srcline,.statrow,.kpis b,.p
 .ph span{min-width:0;text-align:right}
 .q{flex-wrap:wrap}
 .q .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:45%}
-.btn.sm{height:auto;min-height:28px;padding:5px 10px;white-space:normal;text-align:left;line-height:1.3;max-width:100%}
+.btn.sm{height:auto;min-height:36px;padding:5px 10px;white-space:normal;text-align:left;line-height:1.3;max-width:100%}
 .kpis{flex-wrap:wrap}
 .kpis div{min-width:120px}
 .res,.stack,.pair,.pair>*{min-width:0}
@@ -187,12 +188,12 @@ td,th,li,.q b,.q small,.ph,.ph span,.crumb,.crumb b,.srcline,.statrow,.kpis b,.p
 .acct summary::-webkit-details-marker{display:none}
 .acct summary:hover,.acct[open] summary{border-color:var(--line);background:var(--hover)}
 .acct .acctco{font-size:13px;font-weight:600;color:var(--ink);padding-left:8px;white-space:nowrap}
-.acct .av{width:32px;height:32px;border-radius:50%;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center;font:600 12px Inter,system-ui,sans-serif;letter-spacing:.02em}
+.acct .av{width:32px;height:32px;border-radius:50%;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center;font:600 13px Inter,system-ui,sans-serif;letter-spacing:.02em}
 .acct .chev{width:14px;height:14px;fill:none;stroke:var(--mute);stroke-width:2}
 .acctmenu{position:fixed;width:260px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(60,66,87,.16);padding:6px;z-index:30}
 .accthead{padding:10px 10px 12px;border-bottom:1px solid var(--line2);margin-bottom:6px;display:flex;flex-direction:column;gap:2px}
 .accthead b{font-size:14px;color:var(--ink);font-weight:600;overflow-wrap:anywhere}
-.accthead span{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.accthead span{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .acctmenu a.acctitem{display:flex;align-items:center;height:34px;padding:0 10px;border-radius:6px;font-size:13px;color:var(--ink);text-decoration:none}
 .acctmenu a.acctitem:hover{background:var(--hover)}
 @media (max-width:900px){.acct .acctco{display:none}.acct .chev{display:none}.acct summary{padding:2px}}
@@ -223,10 +224,11 @@ body.as-wyoming .acct .chev{stroke:#c9c5ef}
 body.as-wyoming h1,body.as-wyoming h2{font-family:Rubik,Inter,system-ui,sans-serif}
 .asname{display:none;flex-direction:column;line-height:1.1;text-decoration:none;margin-right:20px;white-space:nowrap}
 .asname b{font:700 18px Rubik,Inter,system-ui,sans-serif;color:#fff;letter-spacing:.02em;text-transform:uppercase}
-.asname small{font:500 11px Rubik,Inter,system-ui,sans-serif;color:#FFC20E;letter-spacing:.04em}
+.asname small{font:500 12px Rubik,Inter,system-ui,sans-serif;color:#FFC20E;letter-spacing:.04em}
 body.as-wyoming .brand{display:none}
 body.as-wyoming .asname{display:flex}
 .acctitem.asview{border-top:1px solid var(--line2);margin-top:4px;padding-top:4px}
+@media (max-width:900px){.btn{height:auto;min-height:44px}.btn.sm{min-height:44px;padding:4px 14px}}
 </style>
 </head>
 <body>
@@ -400,23 +402,24 @@ body.as-wyoming .asname{display:flex}
   async function home() {
     setTab("home"); history.replaceState(null, "", location.pathname + location.search.replace(/[?&]r=[^&]*/, ""));
     main.innerHTML = `
-      <div class="crumb"><b>Read drawing</b><span>Drawings stay on your reader computer. Calstead only sees counts.</span></div>
+      <div class="crumb"><b>Read drawing</b><span>Drawings are kept on the reader's computer, which sends them to Claude to be read. Calstead's records hold counts only.</span></div>
       <div class="wrap">
         <div id="err"></div>
         ${demo ? `<div class="pn" style="margin-bottom:20px"><div class="ph">Sample drawings<span>Made up, safe to use</span></div><table>${SAMPLES.map(([f, t, n]) => `<tr><td><b>${t}</b></td><td class="mu">${n}</td><td style="text-align:right"><a class="btn sm" href="/portal/demo/reader/${f}" target="_blank" rel="noopener">View</a> <button class="btn sm" type="button" data-sample="${f}">Read it</button></td></tr>`).join("")}</table></div>` : ""}
         <div class="grid2">
           <div>
+            <label class="confirm"><input type="checkbox" id="ok"> This drawing is commercial work, not ITAR or export-controlled.</label>
             <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a drawing to read">
               <div>
                 <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
                 <h2>Drop a drawing or a whole RFQ here</h2>
                 <div>Multi-sheet PDFs, images, TIFF, DXF, STEP, Excel, Word, saved emails (.eml) and zip files · up to 50 MB · or <u>browse</u></div>
-                <div class="warn">Commercial work only. ITAR and EAR-marked files are stopped and deleted.</div>
+                <div class="warn">Commercial work only. If it finds an ITAR or EAR marking, it stops and deletes the file.</div>
               </div>
             </div>
-            <label class="confirm"><input type="checkbox" id="ok"> This drawing is commercial work, not ITAR or export-controlled.</label>
+            <p class="held" id="held" role="status" hidden></p>
             <div class="pn ctx">
-              <div class="ph">RFQ info <span>Optional. Add it before you drop the drawings.</span></div>
+              <div class="ph">RFQ info <span>Optional. If you have it, add it before the drawings.</span></div>
               <div class="ctxb">
                 <textarea id="ctxnotes" rows="4" placeholder="Paste the customer's RFQ email or notes: quantities, annual usage, due date, material or finish they asked for, anything already answered."></textarea>
                 <div class="ctxrow"><button class="btn" id="ctxadd" type="button">Add RFQ files</button><span id="ctxlist" class="ctxlist">Emails (.eml), PDFs, Word, Excel or text. Read as text, never as drawings.</span></div>
@@ -430,7 +433,7 @@ body.as-wyoming .asname{display:flex}
       </div>`;
     const drop = $("#drop"), file = $("#file"), ok = $("#ok");
     try { ok.checked = sessionStorage.getItem("reader.ok") === "1"; } catch (_) {}
-    ok.addEventListener("change", () => { try { sessionStorage.setItem("reader.ok", ok.checked ? "1" : "0"); } catch (_) {} });
+    ok.addEventListener("change", () => { try { sessionStorage.setItem("reader.ok", ok.checked ? "1" : "0"); } catch (_) {} if (ok.checked && heldFiles) upload(heldFiles); });
     drop.addEventListener("click", () => file.click());
     drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); file.click(); } });
     drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
@@ -468,11 +471,18 @@ body.as-wyoming .asname{display:flex}
     } catch (e) { $("#err").innerHTML = `<div class="err">${esc(e.message)}</div>`; $("#recent").innerHTML = ""; $("#stats").innerHTML = ""; }
   }
 
+  let heldFiles = null;   // dropped before the commercial-work box was ticked
   let ctxFiles = [];   // RFQ info files waiting for the next drop
   async function upload(list) {
     const err = $("#err");
     const show = (m) => { if (err) err.innerHTML = `<div class="err">${esc(m)}</div>`; else toast(m); };
-    if (!$("#ok") || !$("#ok").checked) return show("Tick the box to confirm the drawing is commercial work first.");
+    if (!$("#ok")) return;
+    if (!$("#ok").checked) {   // keep the files and start as soon as the box is ticked
+      heldFiles = list; const h = $("#held");
+      h.textContent = `${list.length === 1 ? list[0].name : list.length + " files"} added. Tick “This drawing is commercial work” above to start.`; h.hidden = false;
+      $("#ok").focus(); $("#ok").scrollIntoView({ block: "center" }); return;
+    }
+    heldFiles = null;
     if (list.length > 60) return show("Up to 60 files at a time. Zip them, or send smaller groups.");
     const total = list.concat(ctxFiles).reduce((n, f) => n + f.size, 0);
     if (total > 50e6) return show("One request can be up to 50 MB in all. Send the drawings in smaller groups.");
@@ -598,7 +608,7 @@ body.as-wyoming .asname{display:flex}
         <div class="pn"><div class="ph"><span class="s er" style="margin:0">${itar ? "Stopped: export-controlled" : "The read failed"}</span></div>
           <div style="padding:18px 16px;line-height:1.6">${itar
             ? `<p><b>This drawing was not read.</b> It carries an export-control marking (${esc(rec.reason || "ITAR / EAR")}).</p><p class="mu" style="margin-top:8px">The file and anything read from it were deleted from the reader computer. Only the fact that a file was stopped is kept. Quote export-controlled work the usual way.</p>`
-            : `<p><b>Something went wrong while reading.</b></p><p class="mu mono" style="margin-top:8px;font-size:12px">${esc(rec.error || "")}</p><p class="mu" style="margin-top:8px">Try the drawing again. If it keeps failing, tell Calstead.</p>`}</div></div>
+            : `<p><b>Something went wrong while reading.</b></p><p class="mu mono" style="margin-top:8px;font-size:13px">${esc(rec.error || "")}</p><p class="mu" style="margin-top:8px">Try the drawing again. If it keeps failing, tell Calstead.</p>`}</div></div>
       </div>`;
     $("#back").onclick = home;
   }
