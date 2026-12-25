@@ -295,20 +295,26 @@ window.PortalAdmin = { make({ api, root, nav, open, clientsChanged }) {
         $("keytext").textContent = `PORTAL_URL=${api.config.url}\nPORTAL_PUBLISHABLE_KEY=${api.config.key}\nPORTAL_AGENT_KEY=${key}`;
         $("copykey").textContent = "Copy"; $("keydlg").showModal(); return;
       }
-      if ((b = hit("tr[data-go]")) && !hit("a")) location.hash = b.dataset.go;
+      if ((b = hit("tr[data-go]")) && !hit("a,button")) location.hash = b.dataset.go;
     } catch (err) { if (b) b.disabled = false; if ($("formerr")) say("formerr", err.message); else (root.insertAdjacentHTML("afterbegin", `<p class="err" role="alert">${esc(err.message)}</p>`)); }
   });
   $("copykey").onclick = async () => { try { await navigator.clipboard.writeText($("keytext").textContent); $("copykey").textContent = "Copied"; } catch (_) { $("copykey").textContent = "Select and copy"; } };
 
   // ---------- which page ----------
-  const NAV = [["home", "Overview", "#admin"], ["clients", "Clients", "#admin/clients"], ["agents", "AI employees", "#admin/agents"], ["requests", "Requests", "#admin/requests"], ["billing", "Billing", "#admin/billing"]];
+  const NAV = [["home", "Overview", "#admin"], ["clients", "Clients", "#admin/clients"], ["outreach", "Outreach", "#admin/outreach"], ["agents", "AI employees", "#admin/agents"], ["requests", "Requests", "#admin/requests"], ["billing", "Billing", "#admin/billing"]];
   function drawNav() {
-    const n = openReqs().length;
-    nav.innerHTML = NAV.map(([k, t, h]) => `<a href="${h}" class="${(page === "client" ? "clients" : page) === k ? "cur" : ""}">${t}${k === "requests" && n ? `<span class="navcount">${n}</span>` : ""}</a>`).join("");
+    const n = { requests: openReqs().length, outreach: crm ? crm.due() : 0 };
+    nav.innerHTML = NAV.map(([k, t, h]) => `<a href="${h}" class="${(page === "client" ? "clients" : page) === k ? "cur" : ""}">${t}${n[k] ? `<span class="navcount">${n[k]}</span>` : ""}</a>`).join("");
   }
   async function route(hash) {
     const [, where = "", t] = String(hash || "").replace(/^#/, "").split("/");
     const m = where.match(/^client-(.+)$/);
+    if (/^(outreach|find|company-.+)$/.test(where)) {   // the outreach pages live in their own file
+      page = "outreach"; clientId = null; data = null; drawNav(); window.scrollTo(0, 0);
+      if (!crm) { root.innerHTML = `<p class="err">Outreach didn't load. Reload the page.</p>`; return; }
+      return crm.route(where, t);
+    }
+    if (crm) crm.leave();
     const known = m && (m[1] === "new" || all.clients.some((c) => c.id === m[1]));
     page = known ? "client" : ["clients", "agents", "requests", "billing"].includes(where) ? where : "home";
     if (page !== "client") { clientId = null; data = null; }
@@ -316,5 +322,18 @@ window.PortalAdmin = { make({ api, root, nav, open, clientsChanged }) {
     if (page === "client") { try { await clientPage(m[1], t); } catch (err) { root.innerHTML = `<p class="err">Couldn't load this client: ${esc(err.message)}</p>`; } }
     else ({ home, clients: clientsPage, agents: agentsPage, requests: requestsPage, billing: billingPage })[page]();
   }
-  return { route, async load() { all = await api.loadAll(); clientsChanged(all.clients.slice()); drawNav(); } };
+  // Outreach loads on the side, so a problem there never blocks the client pages.
+  let crm = null;
+  async function loadOutreach() {
+    if (!window.PortalOutreach) {
+      const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "/portal/admin/crm.css"; document.head.appendChild(css);
+      await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/portal/admin/crm.js"; s.onload = ok; s.onerror = no; document.body.appendChild(s); });
+    }
+    const c = crm || window.PortalOutreach.make({ api, root, drawNav: () => drawNav() });
+    await c.load(); crm = c;
+  }
+  return { route, async load() {
+    [all] = await Promise.all([api.loadAll(), loadOutreach().catch((err) => console.error("Outreach:", err))]);
+    clientsChanged(all.clients.slice()); drawNav();
+  } };
 } };
