@@ -3,6 +3,7 @@ import datetime as dt
 import itertools
 import os
 import random
+import shutil
 import sys
 import tempfile
 import unittest
@@ -11,6 +12,7 @@ os.environ["AGENT_DATA_DIR"] = tempfile.mkdtemp()
 os.environ["CREW_DIR"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import buyer as b  # noqa: E402
+import steel_watch as sw  # noqa: E402
 import planner  # noqa: E402
 import won_order as w  # noqa: E402
 
@@ -191,8 +193,8 @@ class Counting(unittest.TestCase):
 
 class Mail(unittest.TestCase):
     def read(self, text, **over):
-        s = b.sample_day("buy")
-        r = {"kind": "quote", "company": "New Mill", "slip": "", "ship_from": "", "ship_to": "", "date": "2027-01-26", "valid": "2027-01-30", "lead_days": 7, "freight": 0,
+        s = b.sample_day(over.pop("on", "buy"))
+        r = {"kind": "quote", "company": "New Mill", "slip": "", "ship_from": "", "ship_to": "", "date": "2027-01-26", "valid": "2027-01-30", "arrives": "", "arrives_quote": "", "lead_days": 7, "freight": 0,
              "lines": [{"item": "1-4-IN-A572-GR-50", "qty": 4, "price": 58, "unit": "cwt", "quote": "1/4 A572-50 58.00/cwt"}], "other": [], **over}
         return s, b.check_mail(s, r, text)
 
@@ -210,11 +212,165 @@ class Mail(unittest.TestCase):
 
     def test_packing_slip(self):
         line = {"item": "NT-70452", "qty": 24, "price": -1, "unit": "", "quote": "24 pcs NT-70452"}
-        s, m = self.read("24 pcs NT-70452", kind="packing slip", slip="PS-9", ship_from="Our shop", ship_to="Outside bending", lines=[line])
+        s, m = self.read("24 pcs NT-70452", on="count", kind="packing slip", slip="PS-9", ship_from="Our shop", ship_to="Outside bending", lines=[line])
         self.assertEqual(m["status"], "waiting")
         b.accept(s, m)
         self.assertEqual(s["trucks"][-1]["lines"], [{"part": "NT-70452", "sent": 24, "got": None}])
         self.assertEqual(self.read("24 pcs NT-70452", kind="packing slip", slip="PS-9", ship_from="Omaha", ship_to="Plant 3", lines=[line])[1]["status"], "unusable")
+
+
+    def test_freight_nobody_stated_is_not_free(self):
+        s, m = self.read("1/4 A572-50 58.00/cwt", freight=-1, lines=[{"item": "1-4-IN-A572-GR-50", "qty": 4, "price": 58, "unit": "cwt", "quote": "1/4 A572-50 58.00/cwt"}])
+        b.accept(s, m)
+        o = next(o for o in b.compare(s)["orders"] if o["supplier"] == "New Mill")
+        self.assertTrue(o["no_freight"])
+        self.assertIn("didn't state freight", b.po_text(s, o))
+        self.assertNotIn("Freight $", b.po_text(s, o))
+
+    def test_delivery_date(self):
+        say = dict(on="chase", kind="delivery date", company="Tallgrass Steel, Inc.", lines=[], arrives="2027-02-06", arrives_quote="will land Feb 6")
+        s, m = self.read("Your sheet will land Feb 6.", **say)
+        self.assertEqual((m["status"], m["company"]), ("waiting", "Tallgrass Steel"))
+        b.accept(s, m)
+        self.assertEqual({o["supplier"]: o["state"] for o in b.chase(s)}["Tallgrass Steel"], "ok")
+        for bad in ({"arrives": ""}, {"arrives_quote": "Feb 7"}, {"company": "Somebody Else"}, {"company": "Harrow Steel Supply"}):      # Harrow's already arrived
+            self.assertEqual(self.read("Your sheet will land Feb 6.", **{**say, **bad})[1]["status"], "unusable", bad)
+
+
+JOB = {"job": {"no": "J-1", "name": "Test", "need": (dt.date.today() + dt.timedelta(20)).isoformat()}, "vendors": "Coater, Coater, Our shop",
+       "steel": "Steel\tSize\tPieces\tPounds\n1/4 in A36\t48 x 96\t2\t\n10 ga 304\t48 x 120\t1\t\nHSS 4x4x1/4\t20 ft\t6\t1,464", "parts": "A-1, Bracket, 10\nA-2, Plate, 4"}
+
+
+class OwnJob(unittest.TestCase):
+    def setUp(self):
+        post("/clear")
+        shutil.rmtree(b.WATCH, ignore_errors=True)
+
+    def quote(self, name="Mill A", price=.5, valid=5, **over):
+        s = b.load()
+        b.accept(s, {"kind": "quote", "company": name, "freight": 100, "lead": 5, "valid": (dt.date.today() + dt.timedelta(valid)).isoformat(), "other": [],
+                     "lines": [{"item": x["id"], "price": price, "flags": []} for x in s["order"]["steel"]], **over})
+        b.save(s)
+
+    def test_a_pasted_list(self):
+        code, r = post("/load", **JOB)[1:]
+        self.assertEqual(code, 200, r)
+        o = r["state"]["order"]
+        self.assertEqual([x["lb"] for x in o["steel"]], [round(2 * 48 * 96 * .25 * .2836), round(48 * 120 * .1406 * .29), 1464])
+        self.assertEqual([p["name"] for p in o["places"]], ["Our shop", "Coater"])
+        self.assertFalse(r["state"]["sample"])
+        self.assertIn("6 x HSS 4x4x1/4, 20 ft (about 1,464 lb)", r["state"]["ask"])
+
+    def test_bad_lists_say_which_line(self):
+        for bad, words in (({"steel": "1/4 in A36, 48 x 96, two"}, "Steel line 1"), ({"steel": "HSS 4x4x1/4, 20 ft, 6"}, "total pounds"), ({"steel": ""}, "Paste the steel"),
+                           ({"steel": "10 ga 5052 aluminum, 48 x 96, 1"}, "total pounds"), ({"parts": "A-1, x, 1\nA1, y, 2"}, "listed twice"), ({"job": {"no": "J"}}, "day the steel"),
+                           ({"steel": "ITAR 1/4 in A36, 48 x 96, 1"}, "export-control"), ({"steel": "1/4 in A36, 48 x 96, 1\n1/4 in A36, 48 x 96, 1"}, "listed twice")):
+            _, code, r = post("/load", **{**JOB, **bad})
+            self.assertEqual(code, 400, bad)
+            self.assertIn(words, r["error"])
+        self.assertIsNone(b.load())
+
+    def test_thickness(self):
+        self.assertEqual([b.thickness(x) for x in ("1/4 in A36", "1-1/4 in A36", "1 1/4 in", "3/8", "0.25 in", "1 in A36", "10 ga A1011", "10 ga 304", "10 ga 5052 aluminum", "HSS 4x4x1/4", "W8x31", "2x2 angle")],
+                         [.25, 1.25, 1.25, .375, .25, 1, .1345, .1406, None, None, None, None])
+
+    def test_from_quote_to_the_last_part_home(self):
+        post("/load", **JOB)
+        self.quote()
+        self.quote("Mill B", .6)
+        o = get("/state")[2]["state"]["buy"]["orders"][0]
+        self.assertEqual(o["supplier"], "Mill A")
+        self.assertEqual(post("/approve", supplier="Mill A", total=o["total"] - 5)[1], 400)          # price moved while they looked
+        self.assertEqual(post("/approve", supplier="Mill A", total=o["total"])[1], 200)
+        self.assertEqual(post("/unapprove", supplier="Mill A")[2]["state"]["placed"], [])
+        post("/approve", supplier="Mill A", total=o["total"])
+        self.assertEqual(post("/promise", supplier="Mill A", date="2030-01-01")[1], 400)
+        self.assertEqual(post("/sent", supplier="Mill A")[2]["state"]["placed"][0]["state"], "ask")
+        self.assertEqual(post("/unapprove", supplier="Mill A")[1], 400)
+        late = (dt.date.today() + dt.timedelta(23)).isoformat()
+        got = post("/promise", supplier="Mill A", date=late)[2]["state"]
+        self.assertEqual((got["placed"][0]["state"], got["placed"][0]["days"]), ("late", 3))
+        self.assertEqual([x["text"] for x in got["todo"]], ["Mill A's steel is late."])
+        ids = [x["id"] for x in got["order"]["steel"]]
+        self.assertEqual(post("/arrive", supplier="Mill A", counts=dict(zip(ids, (2, 1, 5))))[2]["state"]["placed"][0]["state"], "short")
+        self.assertEqual(post("/arrive", supplier="Mill A", counts=dict(zip(ids, (0, 0, 1))))[2]["state"]["placed"][0]["state"], "in")
+        self.assertEqual(post("/arrive", supplier="Mill A", counts=dict(zip(ids, (0, 0, 1))))[1], 400)
+        trip = {"from": "Our shop", "to": "Coater"}
+        self.assertEqual(post("/ship", **trip, counts={"A-1": 10})[1], 400)                            # none are made yet
+        post("/made", counts={"A-1": "10", "A-2": "4"})
+        self.assertEqual(post("/ship", **trip, counts={"A-1": 11})[1], 400)
+        self.assertEqual(post("/ship", **trip, counts={"A-1": "", "A-2": 0})[1], 400)
+        t = post("/ship", **trip, counts={"A-1": "10"})[2]["state"]["trucks"][0]
+        self.assertEqual((t["slip"], t["state"]), ("PS-1001", "road"))
+        self.assertEqual(post("/made", counts={"A-1": 9})[1], 400)
+        post("/receive", slip="PS-1001", counts={"A-1": 10})
+        self.assertEqual(post("/ship", **{"from": "Coater", "to": "Our shop"}, counts={"A-1": 10})[2]["state"]["trucks"][0]["slip"], "PS-1002")
+        p = post("/receive", slip="PS-1002", counts={"A-1": 8})[2]["state"]
+        self.assertEqual((p["parts"][0]["missing"], p["parts"][0]["at"]["Our shop"], p["trucks"][0]["state"]), (2, 8, "short"))
+        p = post("/receive", slip="PS-1002", counts={"A-1": 2})[2]["state"]                            # the two turn up
+        self.assertEqual((p["parts"][0]["missing"], p["parts"][0]["at"]["Our shop"]), (0, 10))
+        self.assertEqual(post("/receive", slip="PS-1002", counts={"A-1": 1})[1], 400)
+        self.assertEqual(post("/ship", **{"from": "Our shop", "to": "Mars"}, counts={"A-1": 1})[1], 400)
+
+    def test_price_history_outlives_the_job_and_skips_samples(self):
+        post("/load", **JOB)
+        self.quote()
+        self.quote(price=.55)
+        self.assertEqual(len(b.quote_log()), 3)                                                          # same day: replaced
+        post("/clear")
+        post("/load", **JOB)
+        self.assertEqual(get("/state")[2]["state"]["trend"][0]["suppliers"], [{"supplier": "Mill A", "points": [[dt.date.today().isoformat(), .55]]}])
+        post("/load", sample=True)
+        self.quote("Sample Mill")
+        self.assertNotIn("Sample Mill", [x["supplier"] for x in b.quote_log()])
+        steel = get("/state")[2]["state"]["trend"][0]["suppliers"]
+        self.assertEqual({x["supplier"]: len(x["points"]) for x in steel}["Bluestem Plate"], 13)
+        self.assertEqual(steel[0]["points"][-1], ["2027-01-26", .7])                                    # ends on today's quote
+
+    def test_quotes_about_to_run_out(self):
+        post("/load", **JOB)
+        self.quote("Mill A", valid=1)
+        self.quote("Mill B", valid=-1)
+        self.assertEqual([x["text"].split(". ")[0] for x in b.todo(b.load())][0], "Mill A's quote runs out tomorrow.")
+        self.assertIn("Mill B's quote ran out", b.todo(b.load())[1]["text"])
+
+
+class Watch(unittest.TestCase):
+    BLS = {"status": "REQUEST_SUCCEEDED", "Results": {"series": [{"seriesID": "WPU1017", "data": [
+        {"year": "2026", "period": "M11", "value": "110.0"}, {"year": "2026", "period": "M10", "value": "100.0"}, {"year": "2025", "period": "M13", "value": "9"},
+        {"year": "2025", "period": "M12", "value": "-"}, {"year": "2025", "period": "M11", "value": "88.0"}]}]}}
+    NEWS = {"results": [{"title": "Certain Steel Pipe From Japan", "publication_date": "2026-12-02", "html_url": "https://www.federalregister.gov/d/3", "type": "Notice"},
+                        {"title": "Adjusting Imports of Steel", "publication_date": "2026-12-01", "html_url": "https://www.federalregister.gov/d/1", "type": "Notice"},
+                        {"title": "Adjusting Imports of Steel", "publication_date": "2026-12-01", "html_url": "javascript:alert(1)", "type": "Notice"},
+                        {"title": "Fish", "publication_date": "2026-12-01", "html_url": "https://www.federalregister.gov/d/2", "type": "Notice"}]}
+
+    def test_index(self):
+        x = sw.index(self.BLS)[0]
+        self.assertEqual((x["month"], x["value"], x["month_change"], x["year_change"], len(x["points"])), ("2026-11", 110, 10, 25, 3))
+        self.assertRaises(ValueError, sw.index, {"status": "REQUEST_NOT_PROCESSED", "message": ["limit"]})
+
+    def test_a_source_that_fails_keeps_its_last_answer(self):
+        real = sw._get
+        try:
+            sw._get = lambda url, body=None: self.BLS if "bls" in url else self.NEWS
+            one = sw.check(None, dt.date(2026, 12, 20))
+            self.assertEqual((len(one["index"]), [n["url"][-1] for n in one["news"]], one["problems"]), (1, ["1"], []))
+
+            def down(url, body=None):
+                raise OSError("no")
+            sw._get = down
+            two = sw.check(one, dt.date(2026, 12, 21))
+            self.assertEqual((two["index"], two["news"]), (one["index"], one["news"]))
+            self.assertIn("2026-12-20", two["problems"][0])
+            calls = []
+            sw._get = lambda url, body=None: calls.append(url) or (self.BLS if "bls" in url else self.NEWS)
+            shutil.rmtree(b.WATCH, ignore_errors=True)
+            b.run_watch()                                                                                # the very first morning
+            b.run_watch(force=True)
+            b.run_watch()
+            self.assertEqual(len(calls), 2)                                                              # one check, not three
+        finally:
+            sw._get = real
 
 
 class HandOff(unittest.TestCase):

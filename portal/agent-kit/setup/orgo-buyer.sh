@@ -8,7 +8,7 @@ set -euo pipefail
 REV="${1:?commit}"
 RAW="https://raw.githubusercontent.com/GHolden18/calstead-site/$REV/portal/agent-kit"
 mkdir -p /root/buyer && chmod 700 /root/buyer
-for f in chat_server.py chat_convos.py agent_store.py report_counts.py decks.py drawing_reader.py buyer.py planner.py planner_sample.json won_order.py crew_sample.json; do
+for f in chat_server.py chat_convos.py agent_store.py report_counts.py decks.py drawing_reader.py buyer.py steel_watch.py planner.py planner_sample.json won_order.py crew_sample.json; do
   curl -fsSL -o "/tmp/$f" "$RAW/$f"; install -m 600 "/tmp/$f" "/root/buyer/$f"
 done
 command -v pdftotext >/dev/null || (apt-get update -qq && apt-get install -y -qq poppler-utils >/dev/null)
@@ -37,5 +37,12 @@ done
 SH
 chmod 700 /root/start_buyer_chat.sh
 tmux has-session -t buyer 2>/dev/null || tmux new-session -d -s buyer /root/start_buyer_chat.sh
-( crontab -l 2>/dev/null | grep -v start_buyer_chat; echo '@reboot tmux new-session -d -s buyer /root/start_buyer_chat.sh' ) | crontab -
+# The daily price check, 14:00 UTC (8 AM Central in winter). The later runs do nothing unless a source failed.
+cat > /root/buyer_watch.sh <<'SH'
+#!/bin/bash
+. /root/.sorter.env; . /root/.buyer.env
+cd /root/buyer && python3 buyer.py --watch >> /root/buyer-watch.log 2>&1
+SH
+chmod 700 /root/buyer_watch.sh
+( crontab -l 2>/dev/null | grep -v -e start_buyer_chat -e buyer_watch; echo '@reboot tmux new-session -d -s buyer /root/start_buyer_chat.sh'; echo '0 14,16,20 * * * /root/buyer_watch.sh' ) | crontab -
 python3 -c 'import sys; sys.path.insert(0,"/root/buyer"); import buyer, chat_convos; print("buyer setup ok")'
