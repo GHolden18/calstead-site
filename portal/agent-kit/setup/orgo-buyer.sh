@@ -40,7 +40,8 @@ tmux has-session -t buyer 2>/dev/null || tmux new-session -d -s buyer /root/star
 # The daily price check, 14:00 UTC (8 AM Central in winter). The later runs do nothing unless a source failed.
 cat > /root/buyer_watch.sh <<'SH'
 #!/bin/bash
-. /root/.sorter.env; . /root/.buyer.env
+# .sorter.env holds the inbox sorter's own portal key. Drop it, so the buyer never reports as the sorter before its key is pasted.
+. /root/.sorter.env; unset PORTAL_AGENT_KEY; . /root/.buyer.env
 cd /root/buyer && python3 buyer.py --watch >> /root/buyer-watch.log 2>&1
 SH
 chmod 700 /root/buyer_watch.sh
