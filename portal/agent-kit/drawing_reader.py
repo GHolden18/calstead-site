@@ -14,7 +14,8 @@ Pages (all need a signed-in portal session, see chat_server.py):
   GET  /x/reads/<id>/xlsx     the quote sheet as an Excel file
   GET  /x/reads/<id>/csv      parts and routing as an ERP import CSV
   POST /x/reads/<id>/field    {key, value}   an estimator's correction
-  POST /x/reads/<id>/answer   {index, answer}   answer to an open question
+  POST /x/reads/<id>/answer   {id, answer, values, assumed}   answer to an open question; "" opens it again
+  POST /x/reads/<id>/route    {route}   the estimator's own route
   GET  /x/shop, POST /x/shop  the shop setup the reader checks drawings against
   GET  /x/stats               this month's counts
 
@@ -30,6 +31,9 @@ a sheet index and a parts list. Two checks run in code, apart from the model: ev
 parts list needs a detail sheet, and missing annual usage is always the first question.
 Files it can't read (DWG, native CAD, meshes, .msg, 7z/rar, links) are listed with what to ask for.
 
+Answers: every question, package mismatch and blank line can be answered on the page. Each answer updates the
+quote sheet, parts, route and checks in plain code (settle), with no AI call. With nothing left open the sheet is final.
+
 Settings (environment): ANTHROPIC_API_KEY, READER_MODEL (default claude-opus-5-6),
 READER_EFFORT (how much the model thinks: low, medium or high; default high),
 AGENT_DATA_DIR, and the portal settings used by report_counts.
@@ -40,6 +44,7 @@ import concurrent.futures as cf
 import datetime as dt
 import email
 import email.policy
+import hashlib
 import io
 import json
 import math
@@ -334,7 +339,9 @@ def _summary(r):
     return {"id": r["id"], "at": r["at"], "name": r["name"], "status": r["status"], "by": r.get("by", ""),
             "part_no": f.get("part_no", ""), "revision": f.get("revision", ""), "description": f.get("description", ""),
             "customer": f.get("customer", ""), "material": " / ".join(x for x in (f.get("material", ""), f.get("thickness", "")) if x),
-            "quantity": f.get("quantity", ""), "questions": len(res.get("questions", [])),
+            "quantity": f.get("quantity", ""), "questions": sum(1 for q in res.get("questions", []) if not q.get("gap")),
+            "open": sum(1 for q in res.get("questions", []) if not q.get("answer")),
+            "waiting": sum(1 for q in res.get("questions", []) if q.get("answer") == WAIT), "final": bool(res.get("final")),
             "warns": sum(1 for c in res.get("shop_check", []) if c["status"] == "warn"), "error": r.get("error", "")}
 
 
@@ -1251,6 +1258,7 @@ def _read_package(rid):
             res = _clean(res, *sizes[0])
             res = ensure_eau(res)
             res = apply_checks(res, feats)
+            rec["measured"] = {"std": _std_radius(), "feats": feats}
         else:
             reads, failed, done = [None] * len(pkg.sheets), [], [0]
 
@@ -1307,11 +1315,15 @@ def _read_package(rid):
                 elif not dd:
                     res["fields"].append({"key": "due_date", "value": res["due"], "source": "Request", "status": "ok",
                                           "sheet": 0, "box": [], "label": "Quote due", "edited": False})
-            res = apply_checks(res, [(i + 1, r.get("features")) for i, r in enumerate(reads) if r])
+            feats = [(i + 1, r.get("features")) for i, r in enumerate(reads) if r]
+            res = apply_checks(res, feats)
+            rec["measured"] = {"std": _std_radius(), "feats": feats}
         res["shop_example"] = bool(shop().get("example"))
         res["files"] = pkg.log
         res["over"] = pkg.over
-        step(4, status="done", result=res, seconds=round(time.time() - t0), sub="")
+        rec["result"] = res
+        settle(rec)
+        step(4, status="done", seconds=round(time.time() - t0), sub="")
     except Exception as err:   # report the failure on the page; the person can try again
         step(rec.get("step", 0), status="failed", error=str(err)[:300])
     finally:
@@ -1353,7 +1365,7 @@ def design_checks(feats, std_radius=0.06):
             same["sheets"].append(sheet)
             same["sheet"] = 0
             return
-        rows.append({"check": check, "finding": finding, "status": "warn", "sheet": sheet, "sheets": [sheet]})
+        rows.append({"check": check, "finding": finding, "status": "warn", "sheet": sheet, "sheets": [sheet], "ask": ask})
         if ask not in {q["title"] for q in qs}:
             qs.append({"key": "rule", "title": ask, "detail": finding, "suggested": "", "answer": ""})
 
@@ -1460,8 +1472,12 @@ def design_checks(feats, std_radius=0.06):
     return rows, qs
 
 
+def _std_radius():
+    return _thick_from((shop().get("standards") or "").split("radius")[-1]) or 0.06
+
+
 def apply_checks(res, feats):
-    std = _thick_from((shop().get("standards") or "").split("radius")[-1]) or 0.06
+    std = _std_radius()
     rows, qs = design_checks(feats, std)
     res["checks"] = rows
     have = {q["title"] for q in res.get("questions", [])}
@@ -1469,6 +1485,546 @@ def apply_checks(res, feats):
     rest = [q for q in res.get("questions", []) if q not in eau]
     res["questions"] = eau + rest + [q for q in qs if q["title"] not in have]
     return res
+
+
+# ---------- answers: from a first read to a finished quote sheet ----------
+# The read itself is kept untouched in rec["base"]; every answer and correction is one entry in rec["log"].
+# settle() rebuilds rec["result"] from the two, so an answer can be changed or taken back at any time.
+# All plain code: answering never calls the AI model.
+WAIT, SKIP, AS_READ = "Ask customer", "Not needed", "OK as read"
+EDIT_LOCK = threading.Lock()          # one answer at a time, so two people can't overwrite each other
+VAGUE = re.compile(r"\bTBD\b|\bT\.B\.D|to be (?:determined|confirmed|advised)|per (?:supplier|shop|vendor|your|manufacturer)\S* standard"
+                   r"|\bnot (?:shown|stated|specified|given|dimensioned|called out|on drawing)|\bunspecified\b|\bunknown\b|\?$", re.I)
+CUTTING = r"laser|punch|\bcut|blank|shear|plasma|waterjet"
+BENDING = r"brake|\bform|\bbend"
+INSERTING = r"\bPEM|insert|self.clinch|standoff|rivet nut|weld stud"
+WELDING = r"\bweld|\bMIG\b|\bTIG\b|\bspot\b"
+NO_WELD = re.compile(r"\bno weld|\bnot weld|\bwithout weld|\bnone\b", re.I)
+NO_FINISH = re.compile(r"^\s*(?:none\b|no\b|bare\b|raw\b|mill finish|as is\b|unfinished)", re.I)
+FINISHES = [(r"powder", "Powder coat"), (r"e-?coat", "E-coat"), (r"paint", "Paint"), (r"anodi", "Anodize"), (r"zinc", "Zinc plate"),
+            (r"galvaniz", "Galvanize"), (r"passivat", "Passivate"), (r"black oxide", "Black oxide"),
+            (r"chromate|chem film|alodine", "Chromate convert"), (r"\bplat(?:e|ed|ing)\b", "Plate")]
+FINISHING = "|".join(p for p, _ in FINISHES) + r"|\bfinish"
+ONE_VALUE = {"part_no", "revision", "customer", "description", "due_date", "annual_qty", "release_qty", "thickness", "bend_radius", "flat_size"}
+_NUM = r"[#Øø]?(?:\d+(?:[./-]\d+)*|\.\d+)(?:\s?(?:ga|gauge|in|mm|ft)\b|\")?"
+KEEP = "Keep as drawn"
+# The design-check questions this file writes, and the clear ways to answer each one.
+RULE_CHOICES = [
+    (r"^Can (?P<x>.+) move off the bend, or be pierced after forming\?", ["Move it off the bend", "Pierce it after forming", KEEP]),
+    (r"^OK to drill or ream (?P<x>.+)\?", ["Yes, drill or ream it", KEEP]),
+    (r"^Can (?P<x>.+) move in from the edge\?", ["Yes, move it in", KEEP]),
+    (r"^Dimple or use a smaller head for (?P<x>.+)\?", ["Dimple it", "Use a smaller head", KEEP]),
+    (r"^Is the countersink depth on (?P<x>.+) OK as drawn\?", ["Yes, OK as drawn", "Use a smaller head"]),
+    (r"^Can (?P<x>.+) move away from the bend\?", ["Yes, move it", KEEP]),
+    (r"^Can the hem gap on (?P<x>.+) be (?P<v>\S+) or closed\?", ["Open the gap to {v}", "Close the hem", KEEP]),
+    (r"^Can the hem on (?P<x>.+) be (?P<v>\S+) long\?", ["Yes, make it {v}", KEEP]),
+    (r"^Is an open or teardrop hem OK", ["Open hem", "Teardrop hem", KEEP]),
+    (r"^Can the inside bend radius open up\?", [KEEP]),
+    (r"^Which governs, the flat pattern", ["Flat pattern", "Formed dimensions"]),
+    (r"^Can (?P<x>.+) open to ±\.010 across the bend\?", ["Yes, open to ±.010", KEEP]),
+    (r"^Is ±\S+ on (?P<x>.+) needed\?", ["Yes, hold it", "No, open to ±.005"]),
+    (r"^Are the metric studs or nuts intended\?", ["Yes, metric", "No, use inch hardware"]),
+]
+KINDS = [re.compile(p, re.I) for p in (r"no detail|missing|not on the", r"material|thick|gauge|\bga\b", r"\bqty\b|quantit", r"\brev\b|revision")]
+
+
+def _qid(q):
+    """Stays the same when the sheet is rebuilt: a design question keeps its id even if its numbers change."""
+    s = q["title"] if q.get("key") == "rule" else "|".join((q.get("key", ""), q["title"], q.get("detail", "")))
+    return "q" + hashlib.sha1(s.encode()).hexdigest()[:10]
+
+
+def _part_nos(text):
+    return {x for x in re.findall(r"[A-Z0-9]+(?:-[A-Z0-9]+)+", (text or "").upper()) if re.search(r"\d{3}", x)}
+
+
+def _asks_about(q, problem):
+    """Does this question already cover this line of the package check?"""
+    text = q["title"] + " " + q.get("detail", "")
+    kinds = [k for k in KINDS if k.search(problem)]
+    return bool(kinds) and bool(_part_nos(text) & _part_nos(problem)) and all(k.search(text) for k in kinds)
+
+
+def _target(q, res):
+    """The one part a question is about: (index in parts, what the question calls it), or (None, "")."""
+    parts = res.get("parts") or []
+    top = _norm(next((f["value"] for f in res["fields"] if f["key"] == "part_no"), ""))
+    title, text = q["title"], q["title"] + " " + q.get("detail", "")
+    hits = [i for i, p in enumerate(parts) if len(_norm(p["part_no"])) >= 4 and _norm(p["part_no"]) != top
+            and _norm(p["part_no"]) in {_norm(x) for x in _part_nos(text)}]
+    if len(hits) == 1:
+        return hits[0], parts[hits[0]]["part_no"]
+    if hits:
+        return None, ""
+    words = {}
+    for i, p in enumerate(parts):
+        if p["source"] == "make" and _norm(p["part_no"]) != top:
+            w = re.findall(r"[a-z]{4,}", p["description"].lower())
+            if w:
+                words.setdefault(w[-1].rstrip("s"), []).append(i)
+    found = [(w, i) for w, i in words.items() if re.search(rf"\b{w}s?\b", title, re.I)]
+    return (found[0][1][0], found[0][0]) if len(found) == 1 and len(found[0][1]) == 1 else (None, "")
+
+
+def _form(q, res):
+    """How the page asks this question: buttons where the choices are clear, number boxes for quantities, else a text box."""
+    title = q["title"]
+    form = {"kind": "text", "choices": [], "inputs": []}
+    val = {f["key"]: f["value"] for f in res["fields"]}
+    if q["key"] == "quantity" and EAU.search(title):
+        num = re.match(r"[\d,]+", val.get("release_qty") or "")
+        return {"kind": "usage", "choices": ["One-time order"], "inputs": [
+            {"id": "annual", "label": "Per year", "value": ""},
+            {"id": "release", "label": "Per release", "value": num.group(0) if num else ""}]}
+    if q["key"] == "rule":
+        form["kind"] = "rule"
+        for pat, choices in RULE_CHOICES:
+            m = re.match(pat, title)
+            if m:
+                form["choices"] = [c.format(**m.groupdict()) for c in choices]
+                break
+        return form
+    i, name = _target(q, res)
+    text = title + " " + q.get("detail", "")
+    if i is not None:
+        form.update(part=i, name=name)
+        if KINDS[0].search(text) and any(_asks_about(q, b) or b == title for b in res.get("bom_check") or []):
+            return {**form, "kind": "nodetail", "choices": ["We buy it", "Customer supplies it", "Leave it out of the quote"]}
+        attr = {"material": "material", "thickness": "thickness"}.get(q["key"])
+        if not attr:
+            attr = next((a for a, p in (("qty", KINDS[2].pattern), ("thickness", r"thick|gauge|\bga\b"), ("material", r"material")) if re.search(p, title, re.I)), None)
+        if attr and not (attr == "material" and q["key"] == "finish"):
+            form.update(kind="part", attr=attr)
+    m = re.search(r"\brev\.? (\w{1,3}) or rev\.? (\w{1,3})\?", title, re.I)
+    if m:
+        return {**form, "kind": "revision", "choices": ["Rev " + m.group(1), "Rev " + m.group(2)]}
+    m = re.search(rf"(?<![\w.])({_NUM}) or ({_NUM})(?![\w.]*\d)", title, re.I)
+    if m:
+        form["choices"] = [m.group(1).strip(), m.group(2).strip()]
+    elif q.get("gap") or re.match(r"(?:can|could|will) you (?:send|share|provide)", title, re.I):
+        form["choices"] = [AS_READ if q.get("gap") and q["detail"] else SKIP]
+    elif not q.get("suggested") and re.match(r"(?:is|are|can|do|does|should|ok|will|has|have)\b", title, re.I) and " or " not in title:
+        form["choices"] = ["Yes", "No"]
+    return form
+
+
+def _merge(old, ans, key, name="", other=""):
+    """Put an answer on a quote sheet line without losing what the drawing already said."""
+    old, ans = (old or "").strip(), ans.strip()
+    m = re.match(r"(?:yes|no|yep|nope|ok|okay|correct)\b[\s,.:]*(.*)$", ans, re.I | re.S)
+    if ans == AS_READ:
+        return old
+    if m and not (key == "finish" and NO_FINISH.match(ans)):
+        ans = m.group(1).strip()
+        if not ans:
+            return old        # a bare yes or no answers the question, but isn't a value
+    ans = re.sub(r"^use\s+", "", ans, flags=re.I)
+    if other and len(re.findall(rf"(?<![\w.]){re.escape(other)}(?!\w)", old)) == 1:
+        return re.sub(rf"(?<![\w.]){re.escape(other)}(?!\w)", lambda _: ans, old)
+    tag = f"{name}: {ans}" if name and name.lower() not in ans.lower() else ans
+    bits = [b for b in re.split(r";\s*|,\s+", old) if b]
+    kept = [b for b in bits if not VAGUE.search(b) or re.search(r"\d", b)]
+    if not kept or (not name and _norm(old) in _norm(ans)):
+        return tag
+    if key in ("material", "finish") and not name and (set(re.findall(r"\d{3,}", old)) & set(re.findall(r"\d{3,}", ans)) or NO_FINISH.match(ans)):
+        return ans
+    if key == "welds" and NO_WELD.search(ans):
+        return tag                     # "weld here; no weld" would contradict itself
+    if key in ONE_VALUE and not name and len(kept) == len(bits) and not re.search(r"±|\+/-|\btol", ans, re.I):
+        return ans
+    if _norm(tag) in _norm(old):
+        return old
+    return ", ".join(kept + [tag]) if len(kept) < len(bits) else f"{old}; {tag}"
+
+
+def _length(text, material=""):
+    """Inches from an answer like ".090", "0.06 in", "2 mm" or "16 ga". Gauge numbers here are for steel only."""
+    text = (text or "").strip()
+    if re.search(r"\b(?:ga|gauge)\b", text, re.I) and re.search(r"\bal\b|alum|5052|6061|3003", material + " " + text, re.I):
+        m = re.search(r"\d*\.\d+", text)
+        return float(m.group(0)) if m else None
+    got = _thick_from(text)
+    if got is None:
+        m = re.search(r"\d*\.\d+", text)
+        got = float(m.group(0)) if m else None
+    return got if got and 0 < got < 6 else None
+
+
+def _center(sh, pattern):
+    for m in sh.get("machines", []):
+        if re.search(pattern, m.get("name", ""), re.I):
+            return m["name"]
+    for m in sh.get("outside", []):
+        if re.search(pattern, m.get("name", ""), re.I):
+            return m.get("vendor") or "Outside vendor"
+    return "To confirm"
+
+
+def _add_op(route, operation, center, after):
+    if any(_norm(r["operation"]) == _norm(operation) for r in route):
+        return
+    spots = [i for i, r in enumerate(route) if re.search(after, r["operation"] + " " + r["work_center"], re.I)]
+    ends = [i for i, r in enumerate(route) if re.search(FINISHING, r["operation"], re.I)]
+    at = spots[-1] + 1 if spots else (ends[0] if ends and after != FINISHING else len(route))
+    route.insert(at, {"operation": operation, "work_center": center, "added": True})
+
+
+def _part_op(part, operation, after):
+    chain = [x.strip() for x in (part.get("route") or "").split(">") if x.strip()]
+    if operation.lower() in (x.lower() for x in chain):
+        return
+    spots = [i for i, x in enumerate(chain) if re.search(after, x, re.I)]
+    chain.insert(spots[-1] + 1 if spots else len(chain), operation)
+    part["route"] = " > ".join(chain)
+
+
+FAMILIES = [("aluminum", r"\bal\b|alum|\b[3567]\d{3}-"), ("stainless", r"stainless|\bss\b|\b(?:304|316|430)L?\b"),
+            ("galvanized", r"galv"), ("steel", r"\bcrs\b|\bhrpo?\b|\bhrs\b|cold.rolled|hot.rolled|\bA36\b|A10(?:08|11)|mild steel|carbon steel")]
+
+
+def stock_check(material, thickness, sh):
+    """Is this material and thickness on the shop's own stock list?"""
+    fam = lambda t: next((n for n, p in FAMILIES if re.search(p, t, re.I)), "")
+    grades = lambda t: set(re.findall(r"\d{3,4}", t))
+    mine = fam(material)
+    if not mine:
+        return None
+    t = _length(thickness, material)
+    miss = ""
+    for m in sh.get("materials", []):
+        name = m.get("name", "")
+        if fam(name) != mine or (grades(name) and grades(material) and not grades(name) & grades(material)):
+            continue
+        ends = [_length(x, name) for x in re.split(r"\s+(?:-|to)\s+|–", m.get("range", ""))]
+        if t and len(ends) == 2 and all(ends) and not min(ends) - .002 <= t <= max(ends) + .002:
+            miss = f"Outside the {m['range']} you stock in {name}."
+            continue
+        return "ok", f"On your stock list ({name}{', ' + m['range'] if m.get('range') else ''})."
+    return "warn", miss or "Not on your stock list."
+
+
+def _as_read(res):
+    """The read without any answers, and the answers an older read already had, as log entries."""
+    base, log = json.loads(json.dumps(res)), []
+    for f in base["fields"]:
+        if f.get("edited"):
+            log.append({"t": "field", "key": f["key"], "value": f["value"], "by": "", "at": ""})
+        f["edited"] = False
+    for q in base["questions"]:
+        if q.get("answer"):
+            log.append({"t": "answer", "id": _qid(q), "answer": q["answer"], "by": "", "at": ""})
+        q["answer"] = ""
+    return base, log
+
+
+def _gaps(res):
+    """Problems the read found but never asked about: package mismatches and lines the drawing leaves blank."""
+    out, asked = [], {q["key"] for q in res["questions"]}
+    if "quantity" in asked:
+        asked |= {"annual_qty", "release_qty"}
+    if any(f["key"] in ("quantity", "release_qty") and f["value"] and f["status"] == "ok" for f in res["fields"]):
+        asked |= {"quantity", "release_qty"}
+    for b in res.get("bom_check") or []:
+        if not any(_asks_about(q, b) for q in res["questions"]):
+            out.append({"key": "package", "title": b, "detail": "", "suggested": "", "gap": True})
+    for f in res["fields"]:
+        if f["status"] != "ok" and f["key"] not in asked:
+            title = ("Please confirm: " if f["value"] else "Not on the drawing: ") + f["label"].rstrip(".").lower()
+            out.append({"key": f["key"], "title": title, "detail": f"The drawing says: {f['value']}" if f["value"] else "", "suggested": "", "gap": True})
+    return out
+
+
+def settle(rec):
+    """Rebuild the quote sheet: the read as it came in, plus every answer and correction, in order."""
+    if "base" not in rec:
+        rec["base"], rec["log"] = _as_read(rec["result"])
+    out, log, sh = json.loads(json.dumps(rec["base"])), rec["log"], shop(rec.get("profile", ""))
+    out["questions"] = out["questions"] + _gaps(out)
+    fields = {f["key"]: f for f in out["fields"]}
+    first = {k: f["value"] for k, f in fields.items()}
+    base_parts = [dict(p) for p in out.get("parts") or []]
+
+    def field(key):
+        if key not in fields:
+            fields[key] = {"key": key, "value": "", "source": "", "status": "missing", "box": [], "sheet": 0, "label": dict(FIELDS)[key], "edited": False}
+            out["fields"].append(fields[key])
+        return fields[key]
+
+    # 1. A new thickness or bend radius changes the sheet metal math, so run those checks again.
+    byid = {_qid(q): q for q in out["questions"]}
+    measured, sizes = rec.get("measured"), []
+    for e in log:
+        q = byid.get(e.get("id")) or e.get("q") or {}
+        key = e.get("key") or q.get("key")
+        if e["t"] == "answer" and key == "rule" and q.get("title", "").startswith("Can the inside bend radius open"):
+            key = "bend_radius"
+        if key in ("thickness", "bend_radius") and e.get("answer", e.get("value")) not in (WAIT, SKIP, KEEP):
+            form = _form(q, out) if q.get("title") else {}
+            sheet = base_parts[form["part"]].get("sheet") if "part" in form else 0
+            size = _length(e.get("answer", e.get("value")), first.get("material", ""))
+            if size and not re.search(r"±|\+/-", e.get("answer", e.get("value"))):
+                sizes.append((key + "_in", sheet, size, "part" in form))
+    if measured and sizes:
+        feats = json.loads(json.dumps(measured["feats"]))
+        for key, sheet, size, one_part in sizes:
+            for s, f in feats:
+                if f and (s == sheet if one_part else len(feats) == 1 or _num(f.get(key)) is None):
+                    f[key] = size
+        rows, qs = design_checks(feats, measured["std"])
+        out["checks"] = rows
+        have = {q["title"] for q in out["questions"] if q["key"] != "rule"}
+        gaps = [q for q in out["questions"] if q.get("gap")]
+        out["questions"] = [q for q in out["questions"] if q["key"] != "rule" and not q.get("gap")] + [q for q in qs if q["title"] not in have] + gaps
+    seen = set()
+    for q in out["questions"]:
+        q.update(id=_qid(q), answer="")
+        while q["id"] in seen:
+            q["id"] += "x"
+        seen.add(q["id"])
+        q["form"] = _form(q, out)
+    for e in log:                     # an answer that cleared its own design check stays on the record
+        if e["t"] == "answer" and e["id"] not in seen and e.get("q") and e["answer"] != WAIT:
+            seen.add(e["id"])
+            out["questions"].append({**e["q"], "id": e["id"], "answer": "", "form": _form(e["q"], out)})
+    byid = {q["id"]: q for q in out["questions"]}
+
+    # 2. Answers and corrections, oldest first.
+    gone = set()
+    for e in log:
+        if e["t"] == "field":
+            field(e["key"]).update(value=e["value"], edited=True, status="ok")
+            for q in out["questions"]:      # typing the value on the quote sheet answers "isn't on the drawing"
+                if q.get("gap") and q["key"] == e["key"] and e["value"]:
+                    q.update(answer=e["value"], by=e["by"], at=e["at"])
+        elif e["t"] == "route":
+            out["route"] = [dict(r) for r in e["route"]]
+        elif e["t"] == "answer" and e["id"] in byid:
+            q = byid[e["id"]]
+            q.update({k: e[k] for k in ("answer", "by", "at", "assumed") if e.get(k)})
+            if e["answer"] != WAIT:
+                _apply(out, q, e, field, sh, gone)
+    if gone:
+        out["parts"] = [p for i, p in enumerate(out["parts"]) if i not in gone]
+    waiting_on = {q["key"] for q in out["questions"] if q["answer"] in ("", WAIT)}
+    if "quantity" in waiting_on:
+        waiting_on.add("annual_qty")
+    for q in out["questions"]:        # a line is settled once every question about it is
+        if q["answer"] and q["key"] in fields and q["key"] not in waiting_on:
+            fields[q["key"]]["status"] = "ok"
+
+    # 3. What the new values mean for the route and the shop check.
+    now = {k: f["value"] for k, f in fields.items()}
+    if now.get("finish") != first.get("finish"):
+        _refinish(out, now["finish"], sh)
+    if not out.get("parts") and (now.get("material"), now.get("thickness")) != (first.get("material"), first.get("thickness")):
+        got = stock_check(now.get("material", ""), now.get("thickness", ""), sh)
+        if got:
+            out["shop_check"] = [c for c in out["shop_check"] if not re.search(r"material|stock|gauge|thickness", c["item"], re.I)
+                                 and _norm(c["item"]) not in (_norm(first.get("material")), _norm(now.get("material")))]
+            out["shop_check"].insert(0, {"item": f"{now['material']} {now.get('thickness', '')}".strip(), "result": got[1], "status": got[0], "added": True})
+    for p in out.get("parts") or []:
+        if p.get("changed") and p["source"] == "make" and set(p["changed"]) & {"material", "thickness"}:
+            got = stock_check(p["material"], p["thickness"], sh)
+            if got:
+                out["shop_check"].append({"item": f"{p['part_no']} {p['material']} {p['thickness']}".strip(), "result": got[1], "status": got[0], "added": True})
+    done = [q for q in out["questions"] if q["answer"] not in ("", WAIT)]
+    for q in done:
+        for c in out.get("checks") or []:
+            if q["key"] == "rule" and c["status"] == "warn" and (c.get("ask") == q["title"] or c["finding"] == q["detail"]):
+                c.update(status="settled", answer=q["answer"])
+    left, settled = [], []
+    for b in out.get("bom_check") or []:
+        q = next((q for q in done if q["title"] == b or _asks_about(q, b)), None)
+        settled.append({"text": b, "answer": q["answer"]}) if q else left.append(b)
+    out["bom_check"], out["bom_settled"] = left, settled
+    order = {k: i for i, (k, _) in enumerate(FIELDS)}
+    out["fields"].sort(key=lambda f: order[f["key"]])
+    out["waiting"] = sum(1 for q in out["questions"] if q["answer"] == WAIT)
+    out["open"] = sum(1 for q in out["questions"] if not q["answer"])
+    out["final"] = not out["open"] and not out["waiting"]
+    rec["result"] = out
+    return rec
+
+
+def _apply(out, q, e, field, sh, gone):
+    """One answer onto the quote sheet, the parts, and the route."""
+    ans, form, key = e["answer"], q["form"], q["key"]
+    if ans == SKIP:
+        return
+    parts, route = out.get("parts") or [], out["route"]
+    part = parts[form["part"]] if form.get("part") is not None and form["part"] < len(parts) else None
+    vals = e.get("values") or {}
+
+    def put(k, value):
+        f = field(k)
+        if value != f["value"]:
+            f.update(value=value, answered=True)
+            q["sets"] = [*q.get("sets", []), {"label": f["label"], "value": value}]
+
+    def put_part(k, value):
+        if value != part.get(k):
+            part[k] = value
+            part["changed"] = [*part.get("changed", []), k]
+            label = {"qty": "quantity", "source": "source"}.get(k, k)
+            shown = {"buy": "Buy", "customer": "Customer supplied", "make": "Make"}.get(value, value) if k == "source" else value
+            q["sets"] = [*q.get("sets", []), {"label": f"{part['part_no']} {label}", "value": shown}]
+
+    def op(operation, center, after):
+        before = len(route)
+        _add_op(route, operation, center, after)
+        if len(route) > before:
+            q["sets"] = [*q.get("sets", []), {"label": "Route", "value": f"added {operation}"}]
+
+    if form["kind"] == "usage":
+        yearly, release = vals.get("annual", ""), vals.get("release", "")
+        if not vals:                   # typed or reused as one line
+            m = re.search(r"([\d,]*\d)\s*(?:pcs?\s*)?(?:per|/|a)\s*(?:year|yr)", ans, re.I)
+            r = re.search(r"([\d,]*\d)\s*(?:pcs?\s*)?(?:per|/|a)\s*(?:release|order|lot)", ans, re.I)
+            yearly, release = (m.group(1) if m else ans), (r.group(1) if r else "")
+        if yearly:
+            put("annual_qty", yearly)
+        if release:
+            put("release_qty", release)
+        if not field("quantity")["value"] or VAGUE.search(field("quantity")["value"]):
+            put("quantity", ans)
+        for k in ("quantity", "annual_qty", "release_qty"):
+            if field(k)["value"]:
+                field(k)["status"] = "ok"
+    elif form["kind"] == "rule":
+        x = next((m.groupdict().get("x") for p, _ in RULE_CHOICES for m in [re.match(p, q["title"])] if m), "") or "hole"
+        row = next((c for c in out.get("checks") or [] if c.get("ask") == q["title"] or c["finding"] == q["detail"]), {})
+        on = [p for p in parts if row.get("sheet") and p.get("sheet") == row["sheet"] and p["source"] == "make"]
+        new = {"Pierce it after forming": (f"Pierce {x} after forming", r"drill|machining", BENDING),
+               "Yes, drill or ream it": (f"Drill or ream {x}", r"drill|machining", CUTTING),
+               "Dimple it": (f"Dimple {x}", r"punch|dimple", CUTTING)}.get(ans)
+        if new:
+            op(new[0], _center(sh, new[1]), new[2])
+            if len(on) == 1:
+                _part_op(on[0], new[0], new[2])
+        if q["title"].startswith("Can the inside bend radius open") and ans != KEEP and _length(ans):
+            put("bend_radius", ans)
+        if q["title"].startswith("Which governs") and ans == "Formed dimensions":
+            f = field("flat_size")
+            put("flat_size", (f["value"] + "; " if f["value"] else "") + "lay out again from the formed dimensions")
+    elif form["kind"] == "nodetail":
+        if ans == "Leave it out of the quote":
+            gone.add(form["part"])
+            q["sets"] = [{"label": "Parts", "value": f"{part['part_no']} left out"}]
+        elif ans in ("We buy it", "Customer supplies it"):
+            put_part("source", "buy" if ans == "We buy it" else "customer")
+            part["route"] = ""
+    elif form["kind"] == "revision":
+        rev = _rev(ans)
+        if rev and part is not None:
+            put_part("rev", rev)
+        elif rev:
+            put("revision", rev)
+    else:
+        other = next((c for c in form["choices"] if len(form["choices"]) == 2 and c != ans), "") if ans in form["choices"] and ans not in ("Yes", "No") else ""
+        if form["kind"] == "part" and part is not None:
+            text = re.sub(r"^(?:yes|no|use)\b[\s,.:]*", "", ans, flags=re.I)
+            count = re.match(r"\D{0,4}(\d[\d,]*)\b(?!\.\d)", text)
+            if form["attr"] != "qty":
+                if text:
+                    put_part(form["attr"], text)
+            elif count:
+                put_part("qty", count.group(1))
+        if key in dict(FIELDS) and not (form["kind"] == "part" and form["attr"] == "qty"):
+            put(key, _merge(field(key)["value"], ans, key, form.get("name", ""), other))
+        nope = re.match(r"\s*(?:no|none|not|n/a)\b", ans, re.I)
+        have = " ".join(r["operation"] + " " + r["work_center"] for r in route)
+        if key == "hardware" and not nope and re.search(INSERTING, ans, re.I) and not re.search(INSERTING + "|hardware", have, re.I):
+            op("Install hardware", _center(sh, r"hardware|pem|insert"), BENDING)
+        if key == "welds" and NO_WELD.search(ans) and part is None:
+            out["route"] = [r for r in route if not re.search(WELDING, r["operation"], re.I)]
+            out["shop_check"] = [c for c in out["shop_check"] if not re.search(WELDING, c["item"], re.I)]
+        elif key == "welds" and not nope and re.search(WELDING, ans, re.I) and not re.search(WELDING + "|join", have, re.I):
+            op("Weld", _center(sh, r"weld"), BENDING + "|" + INSERTING + "|hardware")
+
+
+def _refinish(out, finish, sh):
+    """The finish changed: the last step of the route and its shop check have to match."""
+    route = out["route"]
+    if NO_FINISH.match(finish):
+        out["route"] = [r for r in route if not re.search(FINISHING, r["operation"], re.I)]
+        out["shop_check"] = [c for c in out["shop_check"] if not re.search(FINISHING, c["item"], re.I)]
+        return
+    pat, name = next(((p, n) for p, n in FINISHES if re.search(p, finish, re.I)), ("", ""))
+    if not name or any(re.search(pat, r["operation"], re.I) for r in route):
+        return
+    center = _center(sh, pat)
+    old = [r for r in route if re.search("|".join(p for p, _ in FINISHES), r["operation"], re.I)]
+    if len(old) == 1:                  # a different finish than the reader guessed
+        out["shop_check"] = [c for c in out["shop_check"] if not re.search(next(p for p, _ in FINISHES if re.search(p, old[0]["operation"], re.I)), c["item"], re.I)]
+        old[0].update(operation=name, work_center=center, added=True)
+    else:
+        _add_op(route, name, center, FINISHING)
+    if not any(re.search(pat, c["item"], re.I) for c in out["shop_check"]):
+        inside = any(re.search(pat, m.get("name", ""), re.I) for m in sh.get("machines", []))
+        known = center != "To confirm"
+        out["shop_check"].append({"item": name, "added": True, "status": "ok" if inside else "outside" if known else "warn",
+                                  "result": center if inside else "Goes to an outside vendor." if known else "Not on your shop setup."})
+
+
+def _change(rec, what, data, person):
+    """Record one answer, correction or route change, then rebuild. Returns (code, error)."""
+    def text(v, n=300):
+        return re.sub(r"\s+", " ", str(v if v is not None else "")).strip()[:n]
+    who = {"by": person.get("e", ""), "at": dt.datetime.now().isoformat(timespec="seconds")}
+    settle(rec)
+    log = rec["log"]
+    if what == "field":
+        if data.get("key") not in dict(FIELDS):
+            return 404, "no such field"
+        event = {"t": "field", "key": data["key"], "value": text(data.get("value")), **who}
+        said = event["value"]
+    elif what == "route":
+        rows = [{"operation": text(r.get("operation"), 120), "work_center": text(r.get("work_center"), 120), **({"added": True} if r.get("added") else {})}
+                for r in (data.get("route") if isinstance(data.get("route"), list) else [])[:40] if isinstance(r, dict)]
+        rows = [r for r in rows if r["operation"]]
+        if not rows:
+            return 400, "A route needs at least one operation."
+        event = {"t": "route", "route": rows, **who}
+        said = json.dumps(rows)
+    else:
+        qs, i = rec["result"]["questions"], data.get("index")
+        if data.get("id"):
+            q = next((q for q in qs if q["id"] == data["id"]), None)
+        else:                          # portal pages from before questions had ids
+            q = qs[i] if isinstance(i, int) and 0 <= i < len(qs) else None
+        if not q:
+            return 404, "That question has changed. Reload the page."
+        vals = data.get("values") if isinstance(data.get("values"), dict) else {}
+        vals = {k: text(vals.get(k), 60) for k in ("annual", "release") if text(vals.get(k), 60)} if q["form"]["kind"] == "usage" else {}
+        ans = text(data.get("answer"))
+        if vals and not ans:
+            if not vals.get("annual"):
+                return 400, "Add about how many per year, or press Ask customer."
+            ans = ", ".join(f"{vals[k]} per {n}" for k, n in (("annual", "year"), ("release", "release")) if vals.get(k))
+        elif ans:
+            vals = {}
+        said = ans + " " + " ".join(vals.values())
+        event = {"t": "answer", "id": q["id"], "answer": ans, **who, "q": {k: q.get(k, "") for k in ("key", "title", "detail", "suggested")}}
+        if vals:
+            event["values"] = vals
+        if data.get("assumed") is True and ans != WAIT:
+            event["assumed"] = True
+        log[:] = [e for e in log if not (e["t"] == "answer" and e["id"] == q["id"])]
+        if not ans:
+            event = None               # taken back: the question is open again
+            if q.get("gap"):
+                log[:] = [e for e in log if not (e["t"] == "field" and e["key"] == q["key"])]
+    hit = find_marking(said)
+    if hit:
+        return 400, f'That mentions "{hit}". This reader is for commercial work only.'
+    if event:
+        log.append(event)
+    settle(rec)
+    return 200, ""
+
+
+def _public(rec):
+    return {k: v for k, v in rec.items() if k not in ("base", "log", "measured")}
 
 
 # ---------- repeat parts: earlier reads of the same part numbers ----------
@@ -1502,8 +2058,8 @@ def history(rec):
                     "same_top": bool(top) and _norm(f.get("part_no", "")) == top,
                     "shared": sorted(shared)[:12],
                     "answers": [{"title": q["title"], "answer": q["answer"]} for q in res.get("questions", [])
-                                if q.get("answer") and q["answer"] != "Ask customer"][:12],
-                    "open": sum(1 for q in res.get("questions", []) if not q.get("answer"))})
+                                if q.get("answer") and q["answer"] not in (WAIT, SKIP, AS_READ)][:12],
+                    "open": sum(1 for q in res.get("questions", []) if q.get("answer") in ("", None, WAIT))})
     return sorted(out, key=lambda x: x["at"], reverse=True)[:8]
 
 
@@ -1636,14 +2192,16 @@ def xlsx(rec):
     head = PatternFill("solid", fgColor="130B5E")
     ws["A1"] = f"Drawing pre-read: {f.get('part_no', '')} rev {f.get('revision', '')}".strip()
     ws["A1"].font = Font(size=14, bold=True)
-    ws["A2"] = f"{f.get('description', '')} · {f.get('customer', '')} · read {rec['at'][:16].replace('T', ' ')} · not priced"
+    left = sum(1 for q in res["questions"] if q.get("answer") in ("", None, WAIT))
+    state = f"DRAFT, {left} question{'s' if left != 1 else ''} still open" if left else "FINAL, every question answered"
+    ws["A2"] = f"{state} · {f.get('description', '')} · {f.get('customer', '')} · read {rec['at'][:16].replace('T', ' ')} · not priced"
     r = 4
     for i, h in enumerate(["Field", "Value", "Source", "Status"]):
         c = ws.cell(r, i + 1, h)
         c.font, c.fill = Font(bold=True, color="FFFFFF"), head
     for x in res["fields"]:
         r += 1
-        for i, v in enumerate([x["label"], x["value"], x["source"], {"ok": "OK", "ask": "Ask", "missing": "Missing"}[x["status"]]]):
+        for i, v in enumerate([x["label"], x["value"], x["source"], "Answered" if x["status"] == "ok" and x.get("answered") else {"ok": "OK", "ask": "Ask", "missing": "Missing"}[x["status"]]]):
             ws.cell(r, i + 1, v).alignment = Alignment(wrap_text=True, vertical="top")
         if x["status"] != "ok":
             for i in range(4):
@@ -1660,11 +2218,20 @@ def xlsx(rec):
             ws.cell(r, i + 1, v)
     if res["questions"]:
         r += 2
-        ws.cell(r, 1, "Questions for the customer").font = Font(bold=True)
+        ws.cell(r, 1, "Questions and answers").font = Font(bold=True)
+        r += 1
+        for i, h in enumerate(["Question", "Detail", "Answer", "From"]):
+            c = ws.cell(r, i + 1, h)
+            c.font, c.fill = Font(bold=True, color="FFFFFF"), head
         for q in res["questions"]:
             r += 1
-            ws.cell(r, 1, q["title"])
-            ws.cell(r, 2, q["detail"] + (f"  Answer: {q['answer']}" if q.get("answer") else ""))
+            a = q.get("answer")
+            who = "" if a in ("", None, WAIT, SKIP) else "Our assumption" if q.get("assumed") else "Confirmed"
+            for i, v in enumerate([q["title"], q["detail"], {"": "OPEN", None: "OPEN", WAIT: "Waiting on the customer"}.get(a, a), who]):
+                ws.cell(r, i + 1, v).alignment = Alignment(wrap_text=True, vertical="top")
+            if a in ("", None, WAIT):
+                for i in range(4):
+                    ws.cell(r, i + 1).fill = PatternFill("solid", fgColor="FFF1DC")
     for col, wdt in zip("ABCDE", (22, 44, 22, 12, 13)):
         ws.column_dimensions[col].width = wdt
     if res.get("parts") or res.get("bom_check") or res.get("sheets"):
@@ -1677,7 +2244,7 @@ def xlsx(rec):
                  [[x["part_no"], x["description"], x["qty"], x["material"], x["thickness"],
                    {"make": "Make", "buy": "Buy", "customer": "Customer supplied"}.get(x["source"], x["source"]),
                    x["sheet"] or "", x["route"]] for x in res.get("parts", [])]),
-                ("Package check", ["Problem"], [[x] for x in res.get("bom_check", []) + res.get("failed", [])])):
+                ("Package check", ["Problem"], [[x] for x in res.get("bom_check", []) + res.get("failed", []) + [f"Settled: {x['text']} Answer: {x['answer']}" for x in res.get("bom_settled", [])]])):
             if not rows:
                 continue
             wp.cell(r, 1, title).font = Font(bold=True, size=12)
@@ -1699,7 +2266,7 @@ def xlsx(rec):
             c.font, c.fill = Font(bold=True, color="FFFFFF"), head
         for n, x in enumerate(res["checks"], 2):
             for i, v in enumerate([x["check"], x["finding"], ", ".join(map(str, x.get("sheets") or ([x["sheet"]] if x.get("sheet") else []))),
-                                   "Clear" if x["status"] == "ok" else "Check"]):
+                                   {"ok": "Clear", "settled": "Settled: " + x.get("answer", "")}.get(x["status"], "Check")]):
                 wc.cell(n, i + 1, v).alignment = Alignment(wrap_text=True, vertical="top")
         for col, wdt in zip("ABCD", (20, 80, 12, 10)):
             wc.column_dimensions[col].width = wdt
@@ -1734,14 +2301,14 @@ def import_rows(rec):
     for n, op in enumerate(ops, 1):
         rows.append([0, top, f.get("revision", ""), f.get("description", ""), "", 1, "Make", f.get("material", ""),
                      f.get("thickness", ""), n * 10, op["operation"], op["work_center"], "", ""] + common
-                    + ["Open questions: %d" % sum(1 for q in res.get("questions", []) if not q.get("answer")) if n == 1 else ""])
+                    + ["Open questions: %d" % sum(1 for q in res.get("questions", []) if q.get("answer") in ("", None, WAIT)) if n == 1 else ""])
     for p in res.get("parts", []):
         if _norm(p["part_no"]) == _norm(top):
             continue
         mb = {"make": "Make", "buy": "Buy", "customer": "Customer supplied"}.get(p["source"], p["source"])
         chain = [x.strip() for x in re.split(r">|->|,", p.get("route") or "") if x.strip()] if p["source"] == "make" else []
         for n, op in enumerate(chain or [""], 1):
-            rows.append([1, p["part_no"], "", p["description"], top, p["qty"], mb, p["material"], p["thickness"],
+            rows.append([1, p["part_no"], p.get("rev", ""), p["description"], top, p["qty"], mb, p["material"], p["thickness"],
                          n * 10 if op else "", op, "", "", ""] + common + [""])
     return rows
 
@@ -1783,7 +2350,7 @@ def handle(method, path, data, person):
             return "json", 200, {"shop": s}
         return "json", 200, {"shop": shop(prof)}
     path, _, query = path.partition("?")
-    m = re.fullmatch(r"/reads/([0-9a-f]{12})(?:/(image|xlsx|csv|field|answer))?", path)
+    m = re.fullmatch(r"/reads/([0-9a-f]{12})(?:/(image|xlsx|csv|field|answer|route))?", path)
     if not m:
         return "json", 404, {"error": "not found"}
     rec = get_read(m.group(1))
@@ -1791,7 +2358,11 @@ def handle(method, path, data, person):
         return "json", 404, {"error": "That read is gone."}
     what = m.group(2)
     if what is None:
-        return "json", 200, {"read": rec, "history": history(rec)}
+        if rec.get("status") == "done" and "base" not in rec:      # read before answers updated the sheet
+            with EDIT_LOCK:
+                rec = get_read(rec["id"])
+                _put(settle(rec))
+        return "json", 200, {"read": _public(rec), "history": history(rec)}
     if what == "image":
         sm = re.search(r"(?:^|&)sheet=(\d+)", query)
         png = _path("reads", rec["id"], f"s{int(sm.group(1)):02d}.png" if sm else "page.png")
@@ -1806,24 +2377,14 @@ def handle(method, path, data, person):
         f = {x["key"]: x["value"] for x in rec["result"]["fields"]}
         name = re.sub(r"[^\w.-]+", "-", f"{f.get('part_no') or 'drawing'}-rev-{f.get('revision') or 'x'}-erp-import.csv")
         return "file", import_csv(rec), "text/csv", name
-    if what == "field":
-        for x in rec["result"]["fields"]:
-            if x["key"] == data.get("key"):
-                x.update(value=str(data.get("value", ""))[:300], edited=True, status="ok")
-                _put(rec)
-                return "json", 200, {"read": rec}
-        return "json", 404, {"error": "no such field"}
-    if what == "answer":
-        qs = rec["result"]["questions"]
-        i = data.get("index")
-        if not isinstance(i, int) or not 0 <= i < len(qs):
-            return "json", 404, {"error": "no such question"}
-        qs[i]["answer"] = str(data.get("answer", ""))[:300]
-        for x in rec["result"]["fields"]:
-            if x["key"] == qs[i]["key"] and qs[i]["answer"] != "Ask customer":
-                x.update(value=qs[i]["answer"], status="ok", edited=True)
-        _put(rec)
-        return "json", 200, {"read": rec}
+    if what in ("field", "answer", "route") and method == "POST":
+        with EDIT_LOCK:
+            rec = get_read(rec["id"])
+            code, err = _change(rec, what, data, person)
+            if err:
+                return "json", code, {"error": err}
+            _put(rec)
+        return "json", 200, {"read": _public(rec)}
     return "json", 404, {"error": "not found"}
 
 

@@ -259,11 +259,11 @@
   async function waitingFor(a) {
     const app = a.settings && a.settings.app, call = await toolLink(a);
     if (app === "reader" || app === "steel") {
-      let reads = ((await call("/x/reads")).reads || []).filter((r) => r.status === "done" && r.questions && recentDay(r.at));
+      let reads = ((await call("/x/reads")).reads || []).filter((r) => r.status === "done" && (r.open === undefined ? r.questions : r.open + r.waiting) && recentDay(r.at));
       if (isDemo(data.client) && !a.chat_url) reads = reads.filter((r) => (a.settings.reads || []).includes(r.id));
       const full = await Promise.all(reads.slice(0, 8).map((r) => call("/x/reads/" + r.id).then((j) => ({ r, res: (j.read || j).result || {} }))));
-      return full.map(({ r, res }) => ({ r, open: (res.questions || []).filter((q) => !q.answer).length })).filter((o) => o.open)
-        .map(({ r, open }) => ({ title: `${r.description || r.part_no || r.project || r.name}: ${plural(open, "question")} before you can ${app === "steel" ? "bid" : "quote"}`, sub: [r.customer || r.gc, r.description && r.part_no].filter(Boolean).join(", "), btn: "Answer questions", href: toolURL(a, "&r=" + r.id) }));
+      return full.map(({ r, res }) => ({ r, open: (res.questions || []).filter((q) => !q.answer).length, wait: app === "reader" ? (res.questions || []).filter((q) => q.answer === "Ask customer").length : 0 })).filter((o) => o.open || o.wait)
+        .map(({ r, open, wait }) => ({ title: `${r.description || r.part_no || r.project || r.name}: ${open ? `${plural(open, "question")} before you can ${app === "steel" ? "bid" : "quote"}` : `waiting on the customer for ${plural(wait, "answer")}`}`, sub: [r.customer || r.gc, r.description && r.part_no].filter(Boolean).join(", "), btn: open ? "Answer questions" : "Add their answers", href: toolURL(a, "&r=" + r.id) }));
     }
     if (app === "planner") {
       const p = (await call("/x/plan")).plan;

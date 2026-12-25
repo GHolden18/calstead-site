@@ -109,6 +109,30 @@ ul.chk li{margin:3px 0}
 .q:last-child{border-bottom:0}
 .q .n{width:22px;height:22px;border-radius:50%;background:var(--wa);color:#fff;display:grid;place-items:center;font:600 12px Inter,system-ui,sans-serif;flex:none}
 .q .n.ok{background:var(--ok)}
+.q .n.wait{background:var(--mute)}
+.q{align-items:flex-start}
+.q:focus{outline:0}
+.q .ans{flex:0 0 100%;padding-left:34px;display:flex;flex-direction:column;gap:8px}
+.ans .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+.ans input[type=text]{height:40px;border:1px solid #b9c1cd;border-radius:6px;padding:0 12px;background:#fff;font-size:15px;flex:1 1 260px;min-width:0;max-width:460px}
+.ans .num{display:flex;flex:0 1 160px;flex-direction:column;gap:3px;font-size:13px;color:var(--mute);min-width:120px}
+.ans .num input[type=text]{flex:none;width:100%}
+.ans .row.end{align-items:flex-end}
+.ans input[type=text]:focus,.redit input:focus{outline:2px solid color-mix(in srgb,var(--brand) 35%,transparent);border-color:var(--brand)}
+.ans .btn{min-height:40px;white-space:normal;height:auto;text-align:left;padding:6px 14px}
+.ans .ours{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--mute);cursor:pointer;min-height:24px}
+.ans .ours input{width:18px;height:18px;accent-color:var(--brand);margin:0}
+.lnk{border:0;background:none;padding:2px 0;color:var(--brand);font-weight:500;font-size:13px;cursor:pointer;text-align:left}
+.lnk:hover{text-decoration:underline}
+.q .said{color:var(--ink);font-size:14px;margin-top:2px;overflow-wrap:anywhere}
+.q.done b,.q.wait b{font-weight:500}
+.qh{padding:10px 14px;background:var(--sub);border-bottom:1px solid var(--line2);font-weight:600;font-size:13px}
+.qdone{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px;border-bottom:1px solid var(--line2);background:#eefaf4}
+.qdone p{flex:1;min-width:220px;color:#0b5c41;font-weight:500}
+#ver .s{padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:#fff}
+.redit{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.redit .rr{display:grid;grid-template-columns:36px 1fr 1fr 40px;gap:8px;align-items:center}
+.redit input{height:38px;border:1px solid var(--line);border-radius:6px;padding:0 10px;min-width:0;width:100%;background:#fff}
 .q div{flex:1;min-width:0}
 .q small{display:block;color:var(--mute);font-size:13px}
 .sheet td.lab{width:130px}
@@ -160,7 +184,7 @@ ul.chk li{margin:3px 0}
 @media (max-width:1000px){.grid2,.res,.reading,.shopgrid{grid-template-columns:1fr}.nav button{padding:0 10px}.user{display:none}.view,.scan{height:60vh}}
 @media print{
   @page{size:letter;margin:12mm}
-  .bar,.crumb,.drawpn,.btn,.toast,.acctmenu,.q .acts{display:none!important}
+  .bar,.crumb,.drawpn,.btn,.toast,.acctmenu,.q .ans,.q .lnk,.q .acts{display:none!important}
   body,html{background:#fff!important}
   .res{display:block!important;padding:0!important;break-before:page}
   .pair{display:block!important}
@@ -180,7 +204,7 @@ td,th,li,.q b,.q small,.ph,.ph span,.crumb,.crumb b,.srcline,.statrow,.kpis b,.p
 .kpis div{min-width:120px}
 .res,.stack,.pair,.pair>*{min-width:0}
 .pn table{table-layout:auto}
-@media (max-width:700px){.pn table,.pn tbody,.pn tr,.pn td{display:block;width:auto!important}.pn tr{padding:8px 12px;border-bottom:1px solid var(--line2)}.pn td{border:0;padding:2px 0}.pn th{display:none}.pn tr:has(th){display:none}.q .acts{flex-basis:100%}.bar{padding:0 10px}.brand small{display:none}.brand{margin-right:6px}.nav{overflow-x:auto;min-width:0;flex:1}.nav button{white-space:nowrap;padding:0 8px;font-size:13px}.q .acts{max-width:100%;justify-content:flex-start;padding-left:34px}.crumb .sp{margin-left:0}td,th{padding:8px}}
+@media (max-width:700px){.pn table,.pn tbody,.pn tr,.pn td{display:block;width:auto!important}.pn tr{padding:8px 12px;border-bottom:1px solid var(--line2)}.pn td{border:0;padding:2px 0}.pn th{display:none}.pn tr:has(th){display:none}.q .acts{flex-basis:100%}.bar{padding:0 10px}.brand small{display:none}.brand{margin-right:6px}.nav{overflow-x:auto;min-width:0;flex:1}.nav button{white-space:nowrap;padding:0 8px;font-size:13px}.q .acts{max-width:100%;justify-content:flex-start;padding-left:34px}.q .ans{padding-left:0}.ans .row>.btn{flex:1 1 auto;justify-content:center}.ans input[type=text]{flex-basis:100%;max-width:none}.ans .num{flex:1 1 120px}.crumb .sp{margin-left:0}td,th{padding:8px}}
 
 /* account menu, same as the portal's top bar */
 .acct{margin-left:auto;position:relative;flex:none;align-self:center}
@@ -381,7 +405,9 @@ body.as-wyoming .asname{display:flex}
     if (r.status === "itar") return ["er", "Export-controlled – not read"];
     if (r.status === "failed") return ["er", "Failed"];
     if (r.status === "running") return ["ru", "Reading"];
-    const q = r.questions || 0, w = r.warns || 0;
+    if (r.final) return ["ok", "Final"];
+    if (!r.open && r.waiting) return ["wa", "Waiting on the customer"];
+    const q = r.open ?? r.questions ?? 0, w = r.warns || 0;
     if (q) return ["wa", q + (q === 1 ? " question" : " questions")];
     if (w) return ["wa", w + " shop flag" + (w === 1 ? "" : "s")];
     return ["ok", "Ready"];
@@ -517,12 +543,17 @@ body.as-wyoming .asname{display:flex}
     if ($("#histmore")) $("#histmore").onclick = (e) => { box.querySelectorAll("tr.more").forEach((t) => (t.hidden = false)); e.target.remove(); };
     box.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => openRead(b.dataset.open)));
     box.querySelectorAll("[data-cmp]").forEach((b) => (b.onclick = () => compare(rec, b.dataset.cmp, title)));
-    // answers given last time, shown on today's matching questions
-    const ans = {};
+    rec.hist = hist; lastTime(rec);
+  }
+  // answers given last time, shown on today's matching questions
+  function lastTime(rec) {
+    const hist = rec.hist || [], ans = {};
     hist.forEach((h) => h.answers.forEach((a) => { if (!ans[a.title]) ans[a.title] = { ...a, when: h.at, rev: h.revision }; }));
     document.querySelectorAll("#qs .q").forEach((el) => {
       const t = (el.querySelector("b") || {}).textContent || "", a = ans[t];
-      if (a && !el.querySelector(".prev")) el.querySelector("small, b").insertAdjacentHTML("afterend", `<small class="prev">Answered ${esc(new Date(a.when).toLocaleDateString())}${a.rev ? " (rev " + esc(a.rev) + ")" : ""}: <b>${esc(a.answer)}</b></small>`);
+      if (!a || el.querySelector(".prev") || el.classList.contains("done")) return;
+      el.querySelector("small, b").insertAdjacentHTML("afterend", `<small class="prev">Answered ${esc(new Date(a.when).toLocaleDateString())}${a.rev ? " (rev " + esc(a.rev) + ")" : ""}: <b>${esc(a.answer)}</b> <button class="lnk">Use it again</button></small>`);
+      el.querySelector(".prev .lnk").onclick = () => saveAnswer(rec, el.dataset.q, { answer: a.answer });
     });
   }
   async function compare(rec, oldId, title) {
@@ -558,7 +589,7 @@ body.as-wyoming .asname{display:flex}
     setTab("read");
     const u = new URL(location.href); u.searchParams.set("r", id); history.replaceState(null, "", u);
     try { rec = rec || (await call("/reads/" + id)).read; } catch (e) { return fail(e.message); }
-    state.read = rec; state.sel = null; state.zoom = false;
+    state.read = rec; state.sel = null; state.zoom = false; state.changing = null;
     if (rec.status === "running") return reading(rec);
     if (rec.status === "done") return result(rec);
     return stopped(rec);
@@ -618,17 +649,14 @@ body.as-wyoming .asname{display:flex}
   async function result(rec) {
     const R = rec.result, F = R.fields, Q = R.questions;
     const fv = Object.fromEntries(F.map((f) => [f.key, f.value]));
-    const open = Q.filter((q) => !q.answer).length;
-    const warns = R.shop_check.filter((c) => c.status === "warn").length;
     const revShort = String(fv.revision || "").trim().split(/[\s(,;]/)[0];
     const title = `${fv.part_no || rec.name}${revShort ? " rev " + revShort : ""}`;
     const sizes = rec.sizes || [[rec.w, rec.h]], multi = sizes.length > 1;
     state.sizes = sizes; state.sheet = 1;
-    const parts = R.parts || [], made = parts.filter((x) => x.source === "make"), bought = parts.filter((x) => x.source !== "make");
-    const check = [...(R.bom_check || []), ...(R.failed || []).map((x) => "Couldn't read " + x + ". Re-attach it and read again."), ...(R.over ? [`${R.over} more sheet(s) were over the ${24}-sheet limit and weren't read.`] : [])];
-    const skipped = (R.files || []).filter((x) => x.status === "skipped");
+    const check = [...(Q.some((q) => q.form) ? [] : R.bom_check || []), ...(R.failed || []).map((x) => "Couldn't read " + x + ". Re-attach it and read again."), ...(R.over ? [`${R.over} more sheet(s) were over the ${24}-sheet limit and weren't read.`] : [])];
     main.innerHTML = `
       <div class="crumb">Read drawing / <b class="mono">${esc(title)}</b>${fv.description ? " · " + esc(fv.description) : ""}${fv.customer ? " · " + esc(fv.customer) : ""}
+        <span id="ver"></span>
         <span class="sp"><button class="btn" id="new">New drawing</button><button class="btn" id="email">Draft reply email</button><button class="btn" id="pdf">Download PDF</button><button class="btn" id="csv">CSV for ERP</button><button class="btn p" id="xlsx">Export to Excel</button></span></div>
       <div class="res">
         <div class="pn drawpn">
@@ -641,26 +669,13 @@ body.as-wyoming .asname{display:flex}
           </div>
           ${multi ? `<div class="thumbs" id="thumbs">${sizes.map((_, i) => `<button data-t="${i + 1}" aria-label="Sheet ${i + 1}"><img alt=""><b>${i + 1}</b></button>`).join("")}</div>` : ""}
           <div class="srcline" id="src">Click any value on the quote sheet to see where it came from.</div>
-          <div class="kpis"><div><span class="k">Fields read</span><b>${F.filter((f) => f.value).length} / ${F.length}</b></div><div><span class="k">Open questions</span><b>${open}</b></div><div><span class="k">Shop flags</span><b>${warns}</b></div>${multi ? `<div><span class="k">Sheets</span><b>${sizes.length}</b></div>` : ""}${R.due ? `<div><span class="k">Quote due</span><b>${esc(R.due)}</b></div>` : ""}</div>
+          <div class="kpis" id="kpis"></div>
         </div>
         <div class="stack">
-          ${check.length ? `<div class="pn"><div class="ph"><span class="s wa" style="margin:0">Package check</span><span>Parts list against the sheets</span></div><ul class="chk">${check.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+          ${check.length ? `<div class="pn"><div class="ph"><span class="s wa" style="margin:0">Package check</span><span>What came in the request</span></div><ul class="chk">${check.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
           <div id="hist"></div>
-          <div class="pn"><div class="ph">Questions for the customer<span>${open ? open + " open" : "None open"}</span></div><div id="qs"></div></div>
-          ${(R.checks || []).length ? `<div class="pn"><div class="ph">Design checks<span>Sheet metal math run by the reader on the measured drawing</span></div><table>${R.checks.map((c) => `<tr><td style="width:170px"><b>${esc(c.check)}</b></td><td class="mu">${esc(c.finding)}</td><td style="width:110px" class="mu">${(c.sheets || []).length > 1 ? "Sheets " + c.sheets.join(", ") : c.sheet ? "Sheet " + c.sheet : ""}</td><td style="width:90px"><span class="s ${c.status === "ok" ? "ok" : "wa"}">${c.status === "ok" ? "Clear" : "Check"}</span></td></tr>`).join("")}</table></div>` : ""}
-          <div class="pair">
-            <div class="pn"><div class="ph">Quote sheet<span>Click a value to see its source · double-click to edit</span></div><table class="sheet" id="sheet"></table></div>
-            <div class="pn"><div class="ph">Shop check<span id="shopnote"></span></div><table id="check"></table></div>
-          </div>
-          ${made.length ? `<div class="pn"><div class="ph">Parts the shop makes (${made.length})<span>Click a part to see its sheet</span></div><table><tr><th>Part no.</th><th>Description</th><th>Qty</th><th>Material</th><th>Route</th></tr>${made.map((x) => `<tr${x.sheet ? ` class="click" data-sheet="${x.sheet}"` : ""}><td class="mono"><b>${esc(x.part_no)}</b></td><td>${esc(x.description)}</td><td class="mono">${esc(x.qty)}</td><td class="mono">${esc([x.material, x.thickness].filter(Boolean).join(" / ") || "—")}</td><td class="mu">${esc(x.route)}</td></tr>`).join("")}</table></div>` : ""}
-          <div class="pair">
-            ${(R.sheets || []).length > 1 ? `<div class="pn"><div class="ph">Sheet index<span>${R.sheets.length} sheets</span></div><table><tr><th>Sheet</th><th>No.</th><th>Title</th><th>Kind</th></tr>${R.sheets.map((x) => `<tr class="click" data-sheet="${x.sheet}"><td class="mono">${x.sheet}</td><td class="mono">${esc(x.number)}</td><td>${esc(x.title)}</td><td class="mu">${esc(x.kind)}</td></tr>`).join("")}</table></div>` : ""}
-            ${bought.length ? `<div class="pn"><div class="ph">Purchased or customer-supplied (${bought.length})</div><table><tr><th>Part no.</th><th>Description</th><th>Qty</th><th>Source</th></tr>${bought.map((x) => `<tr><td class="mono">${esc(x.part_no)}</td><td>${esc(x.description)}</td><td class="mono">${esc(x.qty)}</td><td><span class="s ${x.source === "customer" ? "ru" : "ok"}">${x.source === "customer" ? "Customer supplied" : "Buy"}</span></td></tr>`).join("")}</table></div>` : ""}
-          </div>
-          <div class="pair">
-            <div class="pn"><div class="ph">Suggested route<span>Times are yours to fill in</span></div><table id="route"></table></div>
-            ${skipped.length ? `<div class="pn"><div class="ph">Files not read<span>Ask the customer for these</span></div><table>${skipped.map((x) => `<tr><td class="mono"><b>${esc(x.name)}</b></td><td class="mu">${esc(x.why)}</td></tr>`).join("")}</table></div>` : ""}
-          </div>
+          <div class="pn" id="qpn"><div class="ph">Questions<span id="qcount"></span></div><div class="prog"><i id="qbar"></i></div><div id="qs"></div></div>
+          <div class="stack" id="below"></div>
         </div>
       </div>`;
     $("#new").onclick = home;
@@ -682,21 +697,21 @@ body.as-wyoming .asname{display:flex}
     showHistory(rec, title);
     $("#csv").onclick = () => download("/reads/" + rec.id + "/csv", "erp-import.csv").catch((e) => toast(e.message));
     $("#email").onclick = () => {
-      const fx = Object.fromEntries(R.fields.map((f) => [f.key, f]));
-      const asked = Q.filter((q) => !q.answer || q.answer === "Ask customer");
-      const assumed = Q.filter((q) => q.answer && q.answer !== "Ask customer");
+      const R = rec.result, Q = R.questions, smart = Q.some((q) => q.form), fx = Object.fromEntries(R.fields.map((f) => [f.key, f]));
+      const asked = Q.filter((q) => !settled(q) && !(q.gap && q.key === "customer"));
+      const assumed = Q.filter((q) => settled(q) && q.answer !== SKIP && (smart ? q.assumed : true));
       const known = R.fields.filter((f) => f.value && f.status === "ok" && !["due_date", "customer"].includes(f.key)).slice(0, 10);
       const due = (fx.due_date && fx.due_date.value) || R.due || "";
-      const missing = (R.bom_check || []).filter((x) => /no detail sheet|not on the (parts list|BOM)|missing|lists .* as sheet/i.test(x));
+      const missing = (R.bom_check || []).filter((x) => /no detail sheet|not on the (parts list|BOM)|missing|lists .* as sheet/i.test(x) && !asked.some((q) => q.title === x));
       const lines = [
         `Hi${fv.customer ? " " + fv.customer + " team" : ""},`, "",
-        `Thanks for sending ${title}${fv.description ? " (" + fv.description + ")" : ""}. We're working on the quote${due ? " for your " + due + " due date" : ""}. A few things to confirm first:`, "",
+        `Thanks for sending ${title}${fv.description ? " (" + fv.description + ")" : ""}. We're working on the quote${due ? " for your " + due + " due date" : ""}. ${asked.length ? "A few things to confirm first:" : "We have what we need from you."}`, "",
         ...asked.map((q, i) => `${i + 1}. ${q.title}${q.detail ? "\n   " + q.detail : ""}`),
         ...(missing.length ? ["", "Files we didn't get:", ...missing.map((x) => "- " + x)] : []),
         ...(assumed.length ? ["", "Unless you tell us otherwise, we'll quote it this way:", ...assumed.map((q) => `- ${q.title.replace(/\?$/, "")}: ${q.answer}`)] : []),
         "", "Here's what we read from the drawing, so nothing gets misread:", ...known.map((f) => `- ${f.label}: ${f.value}`),
         "", "Thanks,", ""];
-      const subject = `Questions on ${title}${fv.customer ? " for " + fv.customer : ""}`;
+      const subject = `${asked.length ? "Questions on" : "Your quote request:"} ${title}${fv.customer ? " for " + fv.customer : ""}`;
       const box = document.createElement("div");
       box.className = "modal";
       box.innerHTML = `<div class="dlg" role="dialog" aria-label="Reply email draft"><div class="ph">Reply email draft<span>Edit it, then copy it or open it in your email</span></div>
@@ -710,11 +725,7 @@ body.as-wyoming .asname{display:flex}
       $("#emailto").onclick = () => { location.href = "mailto:?subject=" + encodeURIComponent($("#esub").value) + "&body=" + encodeURIComponent($("#ebody").value); };
       $("#ebody").focus();
     };
-    $("#shopnote").textContent = R.shop_example ? "Checked against example shop data" : "";
-    $("#check").innerHTML = R.shop_check.length ? R.shop_check.map((c) => `<tr><td>${esc(c.item)}</td><td class="mu">${esc(c.result)}</td><td style="width:110px"><span class="s ${c.status === "ok" ? "ok" : c.status === "warn" ? "wa" : "ru"}">${c.status === "ok" ? "In house" : c.status === "warn" ? "Check" : "Outside"}</span></td></tr>`).join("") : `<tr><td class="mu">Nothing to check.</td></tr>`;
-    $("#route").innerHTML = `<tr><th>Op</th><th>Operation</th><th>Work center</th></tr>` + R.route.map((r, i) => `<tr><td class="mono">${String((i + 1) * 10).padStart(3, "0")}</td><td>${esc(r.operation)}</td><td class="mu">${esc(r.work_center)}</td></tr>`).join("");
-    drawQs(rec); drawSheet(rec);
-    main.querySelectorAll("[data-sheet]").forEach((tr) => tr.addEventListener("click", () => showSheet(+tr.dataset.sheet).then(() => $("#view").scrollIntoView({ block: "nearest", behavior: "smooth" }))));
+    drawBelow(rec);
     if (multi) {
       $("#prev").onclick = () => showSheet(state.sheet - 1); $("#next").onclick = () => showSheet(state.sheet + 1);
       $("#thumbs").querySelectorAll("button").forEach((b) => b.onclick = () => showSheet(+b.dataset.t));
@@ -751,25 +762,132 @@ body.as-wyoming .asname{display:flex}
     fit(); drawPins(rec);
   }
 
+  // ---------- questions and answers ----------
+  // Every answer goes to the reader's computer, which rebuilds the quote sheet, parts, route and checks, and sends it all back.
+  const WAIT = "Ask customer", SKIP = "Not needed";
+  const settled = (q) => !!q.answer && q.answer !== WAIT;
+  const SKIPPED = (rec, key) => rec.result.questions.some((q) => q.key === key && q.answer === SKIP);
+  const qkey = (q, i) => q.id || "i" + i;
+  const count = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
   function drawQs(rec) {
-    const Q = rec.result.questions;
-    $("#qs").innerHTML = Q.length ? Q.map((q, i) => `
-      <div class="q"><span class="n ${q.answer ? "ok" : ""}">${q.answer ? "✓" : i + 1}</span><div><b>${esc(q.title)}</b><small>${q.answer ? "Answered: " + esc(q.answer) : esc(q.detail)}</small></div>
-      <span class="acts">${q.answer ? `<button class="btn sm" data-undo="${i}">Change</button>` : `${q.suggested ? `<button class="btn sm" data-ans="${i}" data-v="${esc(q.suggested)}">Use ${esc(q.suggested)}</button>` : ""}<button class="btn sm" data-ans="${i}" data-v="Ask customer">Ask customer</button>`}</span></div>`).join("")
-      : `<div class="empty">The drawing answered everything the quote needs.</div>`;
-    $("#qs").querySelectorAll("[data-ans]").forEach((b) => b.onclick = async () => {
-      b.disabled = true;
-      try { const j = await post(`/reads/${rec.id}/answer`, { index: +b.dataset.ans, answer: b.dataset.v }); Object.assign(rec, j.read); drawQs(rec); drawSheet(rec); drawPins(rec); }
-      catch (e) { toast(e.message); b.disabled = false; }
+    const Q = rec.result.questions, box = $("#qs"), F = Object.fromEntries(rec.result.fields.map((f) => [f.key, f]));
+    // keep what is half typed in the other questions
+    const typed = {};
+    box.querySelectorAll("[data-in]").forEach((el) => { typed[el.dataset.in] = el.type === "checkbox" ? el.checked : el.value; });
+    const all = Q.map((q, i) => ({ q, i, id: qkey(q, i) }));
+    const open = all.filter(({ q, id }) => !q.answer || state.changing === id), wait = all.filter(({ q, id }) => q.answer === WAIT && state.changing !== id), done = all.filter(({ q, id }) => settled(q) && state.changing !== id);
+    const left = all.filter(({ q }) => !settled(q)).length;
+    const where = (q) => (F[q.key] && F[q.key].box.length === 4 ? `<button class="lnk" data-show="${esc(q.key)}">Show on drawing</button>` : "");
+    const ask = ({ q, id }, n) => {
+      const f = q.form || { kind: "text", choices: [], inputs: [] }, was = state.changing === id && settled(q) ? q.answer : "", field = (name, value) => `type="text" data-in="${esc(id + ":" + name)}" maxlength="${name === "text" ? 300 : 60}" value="${esc(value)}"`;
+      const picks = [...(q.suggested ? [`<button class="btn" data-pick="${esc(q.suggested)}" data-ours="1">Use ${esc(q.suggested)}</button>`] : []), ...f.choices.map((c) => `<button class="btn" data-pick="${esc(c)}">${esc(c)}</button>`)];
+      const askBtn = q.answer === WAIT ? "" : `<button class="btn" data-pick="${WAIT}">Ask customer</button>`;
+      const nums = f.inputs.map((x) => `<label class="num">${esc(x.label)}<input ${field(x.id, x.value)} inputmode="numeric" data-num="${esc(x.id)}"></label>`).join("");
+      return `<div class="q" data-q="${esc(id)}" tabindex="-1"><span class="n">${n + 1}</span><div><b>${esc(q.title)}</b><small>${esc(q.detail)} ${where(q)}</small></div>
+        <div class="ans">${nums ? `<div class="row end">${nums}<button class="btn p" data-save>Save answer</button>${askBtn}</div>` : ""}
+          ${picks.length ? `<div class="row">${picks.join("")}</div>` : ""}
+          ${nums ? "" : `<div class="row"><input ${field("text", f.choices.includes(was) ? "" : was)} aria-label="Answer: ${esc(q.title)}" placeholder="${picks.length ? "Or type the answer" : "Type the answer"}"><button class="btn p" data-save>Save answer</button>${askBtn}</div>`}
+          <div class="row"><label class="ours"><input type="checkbox" data-in="${esc(id)}:ours"${q.assumed ? " checked" : ""}>This is our assumption, say so in the email</label>${state.changing === id ? `${settled(q) ? `<button class="btn" data-pick="">Clear the answer</button>` : ""}<button class="btn" data-cancel>Cancel</button>` : ""}</div></div></div>`;
+    };
+    const answered = ({ q, id }) => `<div class="q done" data-q="${esc(id)}" tabindex="-1"><span class="n ok">✓</span><div><b>${esc(q.title)}</b><p class="said">${esc(q.answer)}${q.assumed ? ' <span class="mu">· our assumption</span>' : ""}</p>${(q.sets || []).length ? `<small>Updated: ${q.sets.map((x) => `${esc(x.label)}: <span class="ok">${esc(x.value)}</span>`).join(" · ")}</small>` : ""}</div><span class="acts"><button class="btn sm" data-change="${esc(id)}">Change</button></span></div>`;
+    const waiting = ({ q, id }) => `<div class="q wait" data-q="${esc(id)}" tabindex="-1"><span class="n wait">…</span><div><b>${esc(q.title)}</b>${q.detail ? `<small>${esc(q.detail)}</small>` : ""}</div><span class="acts"><button class="btn sm" data-change="${esc(id)}">Add their answer</button></span></div>`;
+    box.innerHTML = (left || open.length ? "" : `<div class="qdone"><p>${Q.length ? "Every question is answered. This quote sheet is final." : "The drawing answered everything the quote needs."}</p></div>`)
+      + open.map(ask).join("")
+      + (wait.length ? `<div class="qh">Waiting on the customer (${wait.length})</div>${wait.map(waiting).join("")}` : "")
+      + (done.length ? `<div class="qh">Answered (${done.length})</div>${done.map(answered).join("")}` : "");
+    box.querySelectorAll("[data-in]").forEach((el) => { const v = typed[el.dataset.in]; if (v === undefined) return; if (el.type === "checkbox") el.checked = v; else el.value = v; });
+    $("#qcount").textContent = !Q.length ? "None" : left ? `${Q.length - left} of ${Q.length} answered` : `All ${Q.length} answered`;
+    $("#qbar").style.width = (Q.length ? ((Q.length - left) / Q.length) * 100 : 100) + "%";
+    $("#ver").innerHTML = left ? `<span class="s wa">Draft: ${count(left, "question")} left</span>` : `<span class="s ok">Final</span>`;
+
+    box.querySelectorAll(".q").forEach((el) => {
+      const id = el.dataset.q, ours = () => { const c = el.querySelector(".ours input"); return !!(c && c.checked); };
+      const save = () => {
+        const nums = [...el.querySelectorAll("[data-num]")], text = el.querySelector(".ans input[type=text]:not([data-num])");
+        if (nums.length) return saveAnswer(rec, id, { values: Object.fromEntries(nums.map((x) => [x.dataset.num, x.value.trim()])), assumed: ours() });
+        if (!text.value.trim()) { toast("Type an answer first."); return text.focus(); }
+        saveAnswer(rec, id, { answer: text.value.trim(), assumed: ours() });
+      };
+      el.querySelectorAll("[data-save]").forEach((b) => (b.onclick = save));
+      el.querySelectorAll(".ans input[type=text]").forEach((x) => (x.onkeydown = (e) => { if (e.key === "Enter") save(); }));
+      el.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => saveAnswer(rec, id, { answer: b.dataset.pick, assumed: !!b.dataset.ours || ours() })));
+      el.querySelectorAll("[data-show]").forEach((b) => (b.onclick = () => focus(b.dataset.show)));
+      el.querySelectorAll("[data-change]").forEach((b) => (b.onclick = () => { state.changing = id; drawQs(rec); const x = $(`#qs [data-q="${id}"]`), t = x && x.querySelector("input[type=text]"); if (x) x.scrollIntoView({ block: "nearest" }); if (t) t.focus(); }));
+      el.querySelectorAll("[data-cancel]").forEach((b) => (b.onclick = () => { state.changing = null; drawQs(rec); }));
     });
-    $("#qs").querySelectorAll("[data-undo]").forEach((b) => b.onclick = () => { rec.result.questions[+b.dataset.undo].answer = ""; drawQs(rec); });
+    lastTime(rec);
+  }
+
+  async function saveAnswer(rec, id, body) {
+    const Q = rec.result.questions, i = Q.findIndex((q, n) => qkey(q, n) === id), card = $(`#qs [data-q="${id}"]`);
+    if (i < 0 || !card || card.dataset.busy) return;
+    card.dataset.busy = "1"; card.querySelectorAll("button").forEach((b) => (b.disabled = true));
+    try {
+      const j = await post(`/reads/${rec.id}/answer`, { ...(Q[i].id ? { id } : { index: i }), ...body });
+      card.querySelectorAll("[data-in]").forEach((el) => el.removeAttribute("data-in"));   // saved, so nothing half typed to keep
+      Object.assign(rec, j.read); state.changing = null;
+      const now = rec.result.questions.find((q, n) => qkey(q, n) === id) || {}, left = rec.result.questions.filter((q) => !settled(q)).length;
+      if (state.read !== rec || !$("#qs")) return;
+      drawBelow(rec); drawPins(rec);
+      toast(!left ? "Every question is answered. The quote sheet is final." : now.sets ? "Updated " + now.sets.map((x) => x.label).join(", ") + "." : "Saved.");
+      const next = $("#qs .q:not(.done):not(.wait)"); if (next) next.focus({ preventScroll: true });
+    } catch (e) { toast(e.message); delete card.dataset.busy; card.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
+  }
+
+  // ---------- everything an answer can change ----------
+  function drawBelow(rec) {
+    const R = rec.result, F = R.fields, parts = R.parts || [], made = parts.filter((x) => x.source === "make"), bought = parts.filter((x) => x.source !== "make");
+    const skipped = (R.files || []).filter((x) => x.status === "skipped"), sizes = rec.sizes || [];
+    const isNew = (x) => (x ? '<span class="edited">from your answer</span>' : "");
+    $("#kpis").innerHTML = `<div><span class="k">Fields read</span><b>${F.filter((f) => f.value).length} / ${F.length}</b></div><div><span class="k">Open questions</span><b>${R.questions.filter((q) => !settled(q)).length}</b></div><div><span class="k">Shop flags</span><b>${R.shop_check.filter((c) => c.status === "warn").length}</b></div>${sizes.length > 1 ? `<div><span class="k">Sheets</span><b>${sizes.length}</b></div>` : ""}${R.due ? `<div><span class="k">Quote due</span><b>${esc(R.due)}</b></div>` : ""}`;
+    const mark = { ok: ["ok", "Clear"], settled: ["ok", "Settled"], warn: ["wa", "Check"] };
+    $("#below").innerHTML = `
+      ${(R.checks || []).length ? `<div class="pn"><div class="ph">Design checks<span>Sheet metal math run by the reader on the measured drawing</span></div><table>${R.checks.map((c) => `<tr><td style="width:170px"><b>${esc(c.check)}</b></td><td class="mu">${esc(c.finding)}${c.answer ? `<div class="ok">${esc(c.answer)}</div>` : ""}</td><td style="width:110px" class="mu">${(c.sheets || []).length > 1 ? "Sheets " + c.sheets.join(", ") : c.sheet ? "Sheet " + c.sheet : ""}</td><td style="width:90px"><span class="s ${mark[c.status][0]}">${mark[c.status][1]}</span></td></tr>`).join("")}</table></div>` : ""}
+      <div class="pair">
+        <div class="pn"><div class="ph">Quote sheet<span>Click a value to see its source · double-click to edit</span></div><table class="sheet" id="sheet"></table></div>
+        <div class="pn"><div class="ph">Shop check<span>${R.shop_example ? "Checked against example shop data" : ""}</span></div><table>${R.shop_check.length ? R.shop_check.map((c) => `<tr><td>${esc(c.item)}</td><td class="mu">${esc(c.result)}${isNew(c.added)}</td><td style="width:110px"><span class="s ${c.status === "ok" ? "ok" : c.status === "warn" ? "wa" : "ru"}">${c.status === "ok" ? "In house" : c.status === "warn" ? "Check" : "Outside"}</span></td></tr>`).join("") : `<tr><td class="mu">Nothing to check.</td></tr>`}</table></div>
+      </div>
+      ${made.length ? `<div class="pn"><div class="ph">Parts the shop makes (${made.length})<span>Click a part to see its sheet</span></div><table><tr><th>Part no.</th><th>Description</th><th>Qty</th><th>Material</th><th>Route</th></tr>${made.map((x) => `<tr${x.sheet ? ` class="click" data-sheet="${x.sheet}"` : ""}><td class="mono"><b>${esc(x.part_no)}</b>${x.rev ? " rev " + esc(x.rev) : ""}${isNew(x.changed)}</td><td>${esc(x.description)}</td><td class="mono">${esc(x.qty)}</td><td class="mono">${esc([x.material, x.thickness].filter(Boolean).join(" / ") || "—")}</td><td class="mu">${esc(x.route)}</td></tr>`).join("")}</table></div>` : ""}
+      <div class="pair">
+        ${(R.sheets || []).length > 1 ? `<div class="pn"><div class="ph">Sheet index<span>${R.sheets.length} sheets</span></div><table><tr><th>Sheet</th><th>No.</th><th>Title</th><th>Kind</th></tr>${R.sheets.map((x) => `<tr class="click" data-sheet="${x.sheet}"><td class="mono">${x.sheet}</td><td class="mono">${esc(x.number)}</td><td>${esc(x.title)}</td><td class="mu">${esc(x.kind)}</td></tr>`).join("")}</table></div>` : ""}
+        ${bought.length ? `<div class="pn"><div class="ph">Purchased or customer-supplied (${bought.length})</div><table><tr><th>Part no.</th><th>Description</th><th>Qty</th><th>Source</th></tr>${bought.map((x) => `<tr><td class="mono">${esc(x.part_no)}${isNew(x.changed)}</td><td>${esc(x.description)}</td><td class="mono">${esc(x.qty)}</td><td><span class="s ${x.source === "customer" ? "ru" : "ok"}">${x.source === "customer" ? "Customer supplied" : "Buy"}</span></td></tr>`).join("")}</table></div>` : ""}
+      </div>
+      <div class="pair">
+        <div class="pn"><div class="ph">Suggested route<span>Times are yours to fill in ${R.questions.some((q) => q.form) ? '<button class="btn sm" id="redit" style="margin-left:8px">Edit route</button>' : ""}</span></div><div id="route"><table><tr><th>Op</th><th>Operation</th><th>Work center</th></tr>${R.route.map((r, i) => `<tr><td class="mono">${String((i + 1) * 10).padStart(3, "0")}</td><td>${esc(r.operation)}${isNew(r.added)}</td><td class="mu">${esc(r.work_center)}</td></tr>`).join("")}</table></div></div>
+        ${skipped.length ? `<div class="pn"><div class="ph">Files not read<span>Ask the customer for these</span></div><table>${skipped.map((x) => `<tr><td class="mono"><b>${esc(x.name)}</b></td><td class="mu">${esc(x.why)}</td></tr>`).join("")}</table></div>` : ""}
+      </div>`;
+    drawQs(rec); drawSheet(rec);
+    $("#below").querySelectorAll("[data-sheet]").forEach((tr) => tr.addEventListener("click", () => showSheet(+tr.dataset.sheet).then(() => $("#view").scrollIntoView({ block: "nearest", behavior: "smooth" }))));
+    if ($("#redit")) $("#redit").onclick = () => editRoute(rec);
+  }
+
+  function editRoute(rec) {
+    const rows = rec.result.route.map((r) => ({ ...r })), box = $("#route");
+    $("#redit").hidden = true;
+    const draw = (at) => {
+      box.innerHTML = `<div class="redit">${rows.map((r, i) => `<div class="rr"><span class="mono mu">${String((i + 1) * 10).padStart(3, "0")}</span><input data-i="${i}" data-f="operation" value="${esc(r.operation)}" maxlength="120" placeholder="Operation" aria-label="Operation ${i + 1}"><input data-i="${i}" data-f="work_center" value="${esc(r.work_center)}" maxlength="120" placeholder="Work center" aria-label="Work center ${i + 1}"><button class="x" data-del="${i}" aria-label="Remove operation ${i + 1}">×</button><span></span><button class="lnk" data-add="${i + 1}">Add a step below</button></div>`).join("")}
+        <div class="ctxrow">${rows.length ? "" : '<button class="btn" data-add="0">Add a step</button>'}<button class="btn p" id="rsave">Save route</button><button class="btn" id="rcancel">Cancel</button></div></div>`;
+      box.querySelectorAll("input").forEach((x) => (x.oninput = () => { rows[+x.dataset.i][x.dataset.f] = x.value; }));
+      box.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => { rows.splice(+b.dataset.del, 1); draw(); }));
+      box.querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => { rows.splice(+b.dataset.add, 0, { operation: "", work_center: "" }); draw(+b.dataset.add); }));
+      $("#rcancel").onclick = () => drawBelow(rec);
+      $("#rsave").onclick = async () => {
+        $("#rsave").disabled = true;
+        try { const j = await post(`/reads/${rec.id}/route`, { route: rows }); Object.assign(rec, j.read); drawBelow(rec); toast("Route saved."); }
+        catch (e) { toast(e.message); if ($("#rsave")) $("#rsave").disabled = false; }
+      };
+      if (at !== undefined) box.querySelector(`[data-i="${at}"]`).focus();
+    };
+    draw();
   }
 
   function drawSheet(rec) {
     const F = rec.result.fields;
     $("#sheet").innerHTML = F.map((f) => {
       const ask = f.status !== "ok";
-      return `<tr class="click ${state.sel === f.key ? "sel" : ""}" data-k="${esc(f.key)}"><td class="k lab">${esc(f.label)}</td><td class="val ${ask ? "wa" : ""}">${esc(f.value || (f.status === "missing" ? "NOT ON DRAWING" : "—"))}${f.edited ? '<span class="edited">edited</span>' : ""}</td><td class="src">${esc(f.source)}</td><td style="width:70px">${ask ? '<span class="s wa">Ask</span>' : '<span class="s ok">OK</span>'}</td></tr>`;
+      const tag = f.answered ? "answered" : f.edited ? "edited" : "";
+      return `<tr class="click ${state.sel === f.key ? "sel" : ""}" data-k="${esc(f.key)}"><td class="k lab">${esc(f.label)}</td><td class="val ${ask ? "wa" : ""}">${esc(f.value || (f.status === "missing" ? "NOT ON DRAWING" : SKIPPED(rec, f.key) ? "Not needed" : "—"))}${tag ? `<span class="edited">${tag}</span>` : ""}</td><td class="src">${esc(f.source)}</td><td style="width:70px">${ask ? '<span class="s wa">Ask</span>' : '<span class="s ok">OK</span>'}</td></tr>`;
     }).join("");
     $("#sheet").querySelectorAll("tr[data-k]").forEach((tr) => {
       tr.onclick = () => focus(tr.dataset.k);
@@ -786,9 +904,8 @@ body.as-wyoming .asname{display:flex}
     const save = async (keep) => {
       if (done) return; done = true;
       if (!keep || inp.value === f.value) return drawSheet(rec);
-      try { const j = await post(`/reads/${rec.id}/field`, { key: f.key, value: inp.value }); Object.assign(rec, j.read); toast("Saved."); }
-      catch (e) { toast(e.message); }
-      drawSheet(rec); drawPins(rec);
+      try { const j = await post(`/reads/${rec.id}/field`, { key: f.key, value: inp.value }); Object.assign(rec, j.read); toast("Saved."); drawBelow(rec); drawPins(rec); }
+      catch (e) { toast(e.message); drawSheet(rec); }
     };
     inp.onkeydown = (e) => { if (e.key === "Enter") save(true); if (e.key === "Escape") save(false); };
     inp.onblur = () => save(true);
@@ -848,7 +965,7 @@ body.as-wyoming .asname{display:flex}
     // minimap: the visible part of the sheet
     const W = S.w * S.k * z, H = S.h * S.k * z, m = $("#mbox");
     Object.assign(m.style, { left: (-tx / W) * 100 + "%", top: (-ty / H) * 100 + "%", width: (v.clientWidth / W) * 100 + "%", height: (v.clientHeight / H) * 100 + "%" });
-    $("#src").innerHTML = `<b>${esc(f.label)}</b> came from <b>${esc(f.source || "the drawing")}</b>${state.sizes.length > 1 ? " on sheet " + state.sheet : ""}${f.status !== "ok" ? ' · <span class="wa">needs a question to the customer</span>' : ""}${f.edited ? " · edited by your estimator" : ""}`;
+    $("#src").innerHTML = `<b>${esc(f.label)}</b> came from <b>${esc(f.source || "the drawing")}</b>${state.sizes.length > 1 ? " on sheet " + state.sheet : ""}${f.status !== "ok" ? ' · <span class="wa">needs a question to the customer</span>' : ""}${f.answered ? " · updated by an answer" : f.edited ? " · edited by your estimator" : ""}`;
     if (!quiet) $("#view").scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
   // Keep the callout label inside the drawing frame: right of the box if there is room,

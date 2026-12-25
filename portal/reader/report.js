@@ -19,7 +19,7 @@
     const ask = R.questions.filter(isAsk).map((q, i) => [rank(q), i, q]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => text(x[2]));
     // Don't repeat a package problem when one question covers the same part and the same kind of problem.
     const KINDS = [/no detail|missing|not on the/i, /material|thick|gauge|\bga\b/i, /\bqty\b|quantit/i, /\brev\b|revision/i];
-    const covered = (c) => { const k = KINDS.filter((x) => x.test(c)); return k.length > 0 && R.questions.some((q) => pns(full(q)).some((x) => pns(c).includes(x)) && k.every((x) => x.test(full(q)))); };
+    const covered = (c) => { const k = KINDS.filter((x) => x.test(c)); return R.questions.some((q) => q.title === c || (k.length > 0 && pns(full(q)).some((x) => pns(c).includes(x)) && k.every((x) => x.test(full(q))))); };
     const problems = [...checks.filter((c) => !covered(c)),
       ...(R.failed || []).map((x) => "Couldn't read " + x + "."), ...(R.over ? [`${R.over} more sheets were over the 24-sheet limit and weren't read.`] : []),
       ...(R.files || []).filter((x) => x.status === "skipped").map((x) => `${x.name} wasn't read. ${x.why || ""}`)];
@@ -42,9 +42,9 @@
     return { title, heading: fv.description || title,
       sub: [title, fv.customer, n > 1 ? n + " sheets" : "", "Read " + new Date(rec.at || Date.now()).toLocaleDateString()].filter(Boolean).join("  ·  "),
       facts: [["Release", brief, 1], ["Per year", fv.annual_qty, 1], ["Quote due", fv.due_date || R.due], many ? ["Parts", `${made} make${parts.length > made ? `, ${parts.length - made} other` : ""}`] : ["Material", fv.material, 1]],
-      ask, answered: R.questions.filter((q) => !isAsk(q)).map((q) => [q.title, q.answer]), problems, design: design.map((c) => [c.check, c.finding]),
+      ask, answered: R.questions.filter((q) => !isAsk(q)).map((q) => [q.title, q.answer + (q.assumed ? " (our assumption)" : "")]), problems, design: design.map((c) => [c.check, c.finding]),
       shop: shop.map((c) => [c.item, c.result]), parts, details,
-      foot: "Check this against the drawing before quoting. It doesn't include prices." + (many ? " Bends, holes and hardware for each part are on the screen and in the Excel export." : "") +
+      foot: (ask.length ? "Draft. " : "Final: every question is answered. ") + "Check this against the drawing before quoting. It doesn't include prices." + (many ? " Bends, holes and hardware for each part are on the screen and in the Excel export." : "") +
         (real ? "" : " In-house and outside work isn't shown, because the shop setup still has example data.") };
   }
 
