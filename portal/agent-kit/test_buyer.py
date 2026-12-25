@@ -61,6 +61,24 @@ class WonOrder(unittest.TestCase):
         self.assertFalse(any(s["out"] for x in r.values() for s in x["steps"]))
         self.assertTrue(r["Control panel bracket"]["hold"])
 
+    def test_bend_force(self):
+        drain = {"no": "D1", "desc": "Trench drain body", "per": 1, "grade": "304", "gauge": "12 ga", "thick": 0.1094, "w": 17.94, "l": 120, "steps": ["laser", "brake"]}
+        self.assertAlmostEqual(w.bend_tons(drain), 575 * 0.1094 ** 2 / 0.8752 * 1.5 * 10, places=6)       # by hand: 118
+        self.assertAlmostEqual(w.bend_tons({"thick": 0.25, "grade": "A36", "l": 120}), 575 * 0.0625 / 2 * 10, places=6)
+        self.assertEqual(w.bend_tons({"thick": 0.25, "grade": "A36", "l": 120, "bend": 24}) * 5, w.bend_tons({"thick": 0.25, "grade": "A36", "l": 120}))
+        self.assertGreater(w.bend_tons({"thick": 0.25, "grade": "A572 GR 50", "l": 120}), w.bend_tons({"thick": 0.25, "grade": "A36", "l": 120}))
+        shop = {"name": "Our shop", "kind": "shop", "machines": {"laser": {"width": 84, "length": 162}, "weld": {},
+                "brake": [{"name": "485 ton", "tons": 485}, {"name": "60 ton", "tons": 60}, {"name": "150 ton", "tons": 150}]}}
+        step = w.routing({"units": 8, "parts": [drain]}, [shop])[0]["steps"][1]
+        self.assertEqual((step["at"], step["on"], step["tons"]), ("Our shop", "150 ton", 118))             # skips the 60, doesn't tie up the 485
+        shop["machines"]["brake"] = {"tons": 60}
+        self.assertEqual(w.can(shop, "brake", drain), "about 118 tons to bend, the brake is 60 tons")
+        self.assertEqual(w.can(shop, "brake", {**drain, "bend": 36}), "")
+
+    def test_stainless_and_aluminum_weigh_what_they_should(self):
+        job = {"units": 1, "parts": [{"no": "a", "per": 1, "grade": g, "gauge": "1/4 in", "thick": 0.25, "w": 48, "l": 96, "steps": []} for g in ("304 stainless", "5052 aluminum", "A36")]}
+        self.assertEqual({x["grade"]: x["lb"] for x in w.steel_list(job, [[48, 96]])}, {"304 stainless": 334, "5052 aluminum": 113, "A36": 327})
+
     def test_nobody_can_do_it(self):
         x = w.sample()
         x["job"]["parts"][0]["l"] = 220

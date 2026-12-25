@@ -16,12 +16,28 @@ import re
 CREW = os.path.expanduser(os.environ.get("CREW_DIR", "~/.crew"))
 SAMPLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "crew_sample.json")
 LB = 0.2836          # carbon steel, lb per cubic inch
+STAINLESS = re.compile(r"\b(30[1-9]L?|316L?|321|409|410|430|stainless|sst)\b", re.I)
+ALUMINUM = re.compile(r"\b(aluminum|3003|5052|5083|5086|6061|6063)\b", re.I)
 KERF = 0.25          # gap left between parts, inches
 
 
 def sample():
     with open(SAMPLE, encoding="utf-8") as f:
         return json.load(f)
+
+
+def density(grade):
+    return 0.29 if STAINLESS.search(grade) else 0.098 if ALUMINUM.search(grade) else LB
+
+
+def bend_tons(part):
+    """Tons to air-bend this part's longest bend, over a die opening of 8 times the thickness. An estimate, on the high side.
+
+    The usual shop formula, 575 x thickness squared / die opening, per foot of bend, for 60,000 psi steel. The factor
+    is how much harder the grade is to bend: published stainless figures run from 1.25 to 1.5, and we use the top one."""
+    t, grade = part.get("thick", 0), part.get("grade", "")
+    factor = 1.5 if STAINLESS.search(grade) else 0.75 if ALUMINUM.search(grade) else 1.1 if re.search(r"50\b", grade) else 1.0
+    return 575 * t / 8 * factor * part.get("bend", part.get("l", 0)) / 12
 
 
 def sheets_needed(parts, wide, long):
@@ -57,12 +73,12 @@ def steel_list(job, stock):
     out = []
     for (grade, thick, gauge), ps in sorted(groups.items(), key=lambda g: (-sum(p["w"] * p["l"] * p["per"] * g[0][1] for p in g[1]))):
         blanks = [(p["w"], p["l"], p["per"] * job["units"]) for p in ps]
-        net = sum(w * l * n for w, l, n in blanks) * thick * LB
+        net = sum(w * l * n for w, l, n in blanks) * thick * density(grade)
         fits = []
         for w, l in stock:
             n = sheets_needed(blanks, w, l)
             if n:
-                fits.append((round(n * w * l * thick * LB), n, w, l))
+                fits.append((round(n * w * l * thick * density(grade)), n, w, l))
         lb, n, w, l = min(fits) if fits else (0, 0, 0, 0)
         out.append({"id": re.sub(r"[^A-Z0-9]+", "-", f"{gauge} {grade}".upper()).strip("-"), "grade": grade, "gauge": gauge, "thick": thick,
                     "sheets": n, "size": f"{w} x {l} in" if n else "No stock size fits", "lb": lb, "net": round(net),
@@ -70,18 +86,36 @@ def steel_list(job, stock):
     return out
 
 
-def can(place, step, part):
-    """Does this place's machine take the part? Returns "" or the reason it can't."""
-    m = place["machines"].get(step)
-    if m is None:
-        return f"{place['name']} has no {step}"
+def machine(place, step, part):
+    """(the machine here that takes this part, "") or (None, why not). A shop with several brakes lists them; the smallest that fits is picked."""
+    ms = place["machines"].get(step)
+    if ms is None:
+        return None, f"{place['name']} has no {step}"
+    ms = sorted(ms, key=lambda m: (m.get("tons", 0), m.get("length", 0))) if isinstance(ms, list) else [ms]
+    why = ""
+    for m in ms:                                      # the biggest machine is last, so its reason is the one we give
+        why = limit(m, step, part)
+        if not why:
+            return m, ""
+    return None, why
+
+
+def limit(m, step, part):
+    bend = part.get("bend", part.get("l", 0))
     if part.get("thick", 0) > m.get("thick", 99):
         return f"{part['gauge']} is over the {step} limit"
-    if step == "brake" and part.get("l", 0) > m["length"]:
-        return f"{part['l'] / 12:g} ft bend, the brake is {m['length'] / 12:g} ft"
+    if step == "brake" and bend > m.get("length", 9999):
+        return f"{bend / 12:g} ft bend, the brake is {m['length'] / 12:g} ft"
+    if step == "brake" and bend_tons(part) > m.get("tons", 99999):
+        return f"about {bend_tons(part):.0f} tons to bend, the brake is {m['tons']:g} tons"
     if step == "laser" and (max(part["w"], part["l"]) > m["length"] or min(part["w"], part["l"]) > m["width"]):
         return "too big for the laser"
     return ""
+
+
+def can(place, step, part):
+    """Does this place take the part? Returns "" or the reason it can't."""
+    return machine(place, step, part)[1]
 
 
 def routing(job, places):
@@ -102,6 +136,10 @@ def routing(job, places):
             if pick is not home and home["kind"] != "outside" and not why:
                 why = can(home, step, p)
             steps.append({"step": step, "at": pick["name"] if pick else "", "out": bool(pick) and pick["kind"] == "outside"})
+            if step == "brake" and p.get("thick"):
+                steps[-1]["tons"] = round(bend_tons(p))
+                if pick and machine(pick, step, p)[0].get("name"):
+                    steps[-1]["on"] = machine(pick, step, p)[0]["name"]
             here = pick or here
         if p["steps"] and not frame:
             steps.append({"step": "weld", "at": weld["name"], "out": False})

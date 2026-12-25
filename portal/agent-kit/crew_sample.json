@@ -215,6 +215,7 @@
        "thick": 1
       },
       "brake": {
+       "tons": 230,
        "length": 120,
        "thick": 0.5
       },
