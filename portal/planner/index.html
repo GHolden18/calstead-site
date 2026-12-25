@@ -168,6 +168,7 @@ ul.plain{margin:0;padding:12px 16px 14px 34px;font-size:13px}ul.plain li{margin:
 
 <script src="/portal/vendor/supabase.js"></script>
 <script src="/portal/config.js"></script>
+<script src="/portal/demo-mode.js"></script>
 <script>
 (() => {
   "use strict";
@@ -186,13 +187,15 @@ ul.plain{margin:0;padding:12px 16px 14px 34px;font-size:13px}ul.plain li{margin:
 
   // ---------- talking to the reader on the agent computer ----------
   let sb = null;
-  const tokKey = () => "portal.chat." + (agentId || "test");
+  let hostId = agentId;   // the agent whose computer answers; a demo portal can borrow one of Calstead's
+  let demo = null;        // the demo portal's own agent row, or null
+  const tokKey = () => "portal.chat." + (hostId || "test");
   async function session(force) {
     let tok = null; try { tok = sessionStorage.getItem(tokKey()); } catch (_) {}
     if (tok && !force) return tok;
     let ticket = "cct_test";
     if (!testAgent) {
-      const { data, error } = await sb.rpc("new_chat_ticket", { p_agent: agentId });
+      const { data, error } = await sb.rpc("new_chat_ticket", { p_agent: hostId });
       if (error) throw new Error("Couldn't sign in to the planner.");
       ticket = data;
     }
@@ -318,7 +321,7 @@ ul.plain{margin:0;padding:12px 16px 14px 34px;font-size:13px}ul.plain li{margin:
         <div class="pn"><div class="ph">Read a vendor's message</div><div class="pad">
           <textarea class="f" id="vt" aria-label="Vendor's message" placeholder="Paste a vendor's email here"></textarea>
           <div class="drop sm" id="vd" tabindex="0" role="button" aria-label="Choose emails or order confirmations"><div>Or drop the email or order confirmation · .eml, PDF, Word or Excel · or <u>browse</u></div></div>
-          <div style="margin-top:12px"><button class="btn p" id="vr">Read it</button></div></div></div>
+          <div style="margin-top:12px"><button class="btn p" id="vr">Read it</button>${demo ? ` <button class="btn" id="vs">Read a sample email</button>` : ""}</div></div></div>
         <div id="ul"><div class="pn"><div class="empty">Loading…</div></div></div></div></div>`;
     const send = async (body) => {
       $("#vr").disabled = true; $("#err").innerHTML = "";
@@ -327,6 +330,10 @@ ul.plain{margin:0;padding:12px 16px 14px 34px;font-size:13px}ul.plain li{margin:
     };
     dropZone($("#vd"), $("#file"), async (fs) => { for (const f of fs) await send({ files: await pack([f]) }); });
     $("#vr").onclick = () => { const t = $("#vt").value.trim(); t ? send({ text: t }) : showErr("Paste a vendor's message or drop the email."); };
+    if ($("#vs")) $("#vs").onclick = async () => {
+      const r = await fetch("/portal/demo/planner/keystone-latch.eml");
+      r.ok ? send({ files: await pack([new File([await r.blob()], "keystone-latch.eml", { type: "message/rfc822" })]) }) : showErr("The sample email didn't load.");
+    };
     await loadUpdates();
   }
   async function loadUpdates() {
@@ -445,10 +452,14 @@ ul.plain{margin:0;padding:12px 16px 14px 34px;font-size:13px}ul.plain li{margin:
       who = s.user.email || "";
       try { const { data: m } = await sb.from("members").select("name").eq("user_id", s.user.id).not("name", "is", null).limit(1); whoName = (m && m[0] && m[0].name) || ""; } catch (_) {}
       if (!agentId) return fail("Open the planner from your portal.");
-      const { data: a, error } = await sb.from("agents").select("id,name,chat_url,clients(name)").eq("id", agentId).maybeSingle();
+      const { data: a, error } = await sb.from("agents").select("id,name,chat_url,settings,clients(name)").eq("id", agentId).maybeSingle();
       if (error || !a) return fail("You don't have access to this planner.");
-      if (!a.chat_url) return fail("The planner's computer is starting up. Try again in a few minutes.");
-      base = a.chat_url.replace(/\/$/, ""); company = (a.clients && a.clients.name) || "";
+      const h = await window.DemoPortal.host(sb, a);
+      if (!h) return fail("This demo only opens for Calstead.");
+      hostId = h.id;
+      if (window.DemoPortal.is(a.clients)) { demo = a; window.DemoPortal.dress(a); }
+      if (!h.chat_url) return fail("The planner's computer is starting up. Try again in a few minutes.");
+      base = h.chat_url.replace(/\/$/, ""); company = (a.clients && a.clients.name) || "";
     }
     $("#co").textContent = company || "";
     $("#who").textContent = who;
