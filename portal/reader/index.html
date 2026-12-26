@@ -112,16 +112,6 @@ ul.chk li{margin:3px 0}
 .q .n.wait{background:var(--mute)}
 .q{align-items:flex-start}
 .q:focus{outline:0}
-.q .ans{flex:0 0 100%;padding-left:34px;display:flex;flex-direction:column;gap:8px}
-.ans .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
-.ans input[type=text]{height:40px;border:1px solid #b9c1cd;border-radius:6px;padding:0 12px;background:#fff;font-size:15px;flex:1 1 260px;min-width:0;max-width:460px}
-.ans .num{display:flex;flex:0 1 160px;flex-direction:column;gap:3px;font-size:13px;color:var(--mute);min-width:120px}
-.ans .num input[type=text]{flex:none;width:100%}
-.ans .row.end{align-items:flex-end}
-.ans input[type=text]:focus,.redit input:focus{outline:2px solid color-mix(in srgb,var(--brand) 35%,transparent);border-color:var(--brand)}
-.ans .btn{min-height:40px;white-space:normal;height:auto;text-align:left;padding:6px 14px}
-.ans .ours{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--mute);cursor:pointer;min-height:24px}
-.ans .ours input{width:18px;height:18px;accent-color:var(--brand);margin:0}
 .lnk{border:0;background:none;padding:2px 0;color:var(--brand);font-weight:500;font-size:13px;cursor:pointer;text-align:left}
 .lnk:hover{text-decoration:underline}
 .q .said{color:var(--ink);font-size:14px;margin-top:2px;overflow-wrap:anywhere}
@@ -142,6 +132,47 @@ ul.chk li{margin:3px 0}
 .sheet input{width:100%;font:600 13px Inter,system-ui,sans-serif;border:1px solid var(--ru);padding:4px 6px;border-radius:4px;background:#fff}
 .edited{font:500 12px Inter;color:var(--mute);margin-left:6px}
 .stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+/* answering, one question at a time */
+.askbar{height:5px;background:#e6e9ef;margin:10px 20px 0;border-radius:3px;overflow:hidden}
+.askbar i{display:block;height:100%;background:var(--brand);transition:width .3s}
+.askview{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,500px);gap:16px;padding:16px 20px 20px;align-items:stretch}
+.askview .view{height:calc(100vh - 230px);min-height:440px}
+.askview .box em,.askview #pins,.askview .mini{display:none!important}
+.card1{padding:28px;display:flex;flex-direction:column;gap:14px}
+.card1 h1,.mid h1{font-size:25px;line-height:1.25;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere}
+.card1 h1.long{font-size:19px;line-height:1.4}
+.card1 h1:focus,.mid h1:focus{outline:0}
+.card1 p,.mid p{font-size:15px;color:var(--mute);overflow-wrap:anywhere}
+.big{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;border:1.5px solid #c3cad5;border-radius:10px;background:#fff;padding:10px 18px;font-size:17px;font-weight:600;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+@media (hover:hover){.big:hover{border-color:var(--brand);background:var(--brand-soft)}}
+.big.on{border-color:var(--brand);background:var(--brand-soft)}
+.big.on:after{content:'✓';color:var(--brand);flex:none}
+.big small{font-size:13px;font-weight:400;color:var(--mute);flex:none;max-width:45%;text-align:right}
+.big:disabled,.go:disabled{opacity:.55;cursor:default}
+.go{background:var(--brand);color:var(--brand-ink);border:0;border-radius:10px;min-height:52px;padding:0 26px;font-weight:600;font-size:16px;cursor:pointer}
+.go:hover{filter:brightness(1.08)}
+.go2{background:#fff;border:1.5px solid #c3cad5;border-radius:10px;min-height:52px;padding:0 20px;font-weight:600;font-size:15px;cursor:pointer}
+.go2:hover{background:var(--hover)}
+.card1 .lnk,.mid .lnk{font-size:15px;font-weight:600;min-height:44px;padding:6px 0}
+.say{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.say label{display:flex;flex-direction:column;gap:5px;flex:1 1 130px;font-size:14px;color:var(--mute);min-width:0}
+.say input{height:52px;border:1.5px solid #aeb7c4;border-radius:10px;padding:0 14px;font-size:17px;background:#fff;min-width:0;width:100%;flex:1 1 200px}
+.say label input{flex:none}
+.say input:focus,.redit input:focus{outline:2px solid color-mix(in srgb,var(--brand) 35%,transparent);border-color:var(--brand)}
+.card1 .ft{margin-top:auto;display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:12px}
+.mid{max-width:760px;margin:20px auto;padding:30px}
+.mid h1+p{margin:8px 0 10px}
+.mid h2{font-size:16px;font-weight:600;margin-top:20px}
+.mrow{display:flex;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.mrow>div{flex:1;min-width:0;font-size:15px;overflow-wrap:anywhere}
+.mrow b{font-weight:600}
+.mrow .lnk{flex:none}
+.mact{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+.tick{width:48px;height:48px;border-radius:50%;background:#e4f6ee;color:var(--ok);display:grid;place-items:center;font-size:24px;font-weight:600;margin-bottom:14px}
+.warnline{margin:12px 20px 0;padding:10px 14px;border-radius:8px;background:#fff6e5;border:1px solid #f0d49a;font-size:14px}
+@media (max-width:1000px){.askview{grid-template-columns:minmax(0,1fr);padding:12px;gap:12px}.askview .view{height:28vh;min-height:190px}.askview #pgsrc{display:none}.card1{padding:20px 18px;min-height:400px}.card1 h1,.mid h1{font-size:22px}.mid{margin:12px;padding:22px 18px}.askbar{margin:10px 12px 0}.mact>button{flex:1 1 auto}}
+@media (max-width:700px){.flowtop{padding:8px 12px 0}.flowtop .sp{flex-basis:100%;justify-content:space-between}}
+.qmore summary{cursor:pointer;padding:12px 14px;font-weight:500;color:var(--brand)}
 /* reading */
 .reading{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;padding:8px 20px 20px}
 .scan{position:relative;overflow:hidden;background:var(--sub);height:calc(100vh - 220px);min-height:420px;display:grid;place-items:center}
@@ -184,7 +215,7 @@ ul.chk li{margin:3px 0}
 @media (max-width:1000px){.grid2,.res,.reading,.shopgrid{grid-template-columns:1fr}.nav button{padding:0 10px}.user{display:none}.view,.scan{height:60vh}}
 @media print{
   @page{size:letter;margin:12mm}
-  .bar,.crumb,.drawpn,.btn,.toast,.acctmenu,.q .ans,.q .lnk,.q .acts{display:none!important}
+  .bar,.crumb,.drawpn,.btn,.toast,.acctmenu,.q .lnk,.q .acts,.qdone .btn,.qmore summary{display:none!important}
   body,html{background:#fff!important}
   .res{display:block!important;padding:0!important;break-before:page}
   .pair{display:block!important}
@@ -204,7 +235,7 @@ td,th,li,.q b,.q small,.ph,.ph span,.crumb,.crumb b,.srcline,.statrow,.kpis b,.p
 .kpis div{min-width:120px}
 .res,.stack,.pair,.pair>*{min-width:0}
 .pn table{table-layout:auto}
-@media (max-width:700px){.pn table,.pn tbody,.pn tr,.pn td{display:block;width:auto!important}.pn tr{padding:8px 12px;border-bottom:1px solid var(--line2)}.pn td{border:0;padding:2px 0}.pn th{display:none}.pn tr:has(th){display:none}.q .acts{flex-basis:100%}.bar{padding:0 10px}.brand small{display:none}.brand{margin-right:6px}.nav{overflow-x:auto;min-width:0;flex:1}.nav button{white-space:nowrap;padding:0 8px;font-size:13px}.q .acts{max-width:100%;justify-content:flex-start;padding-left:34px}.q .ans{padding-left:0}.ans .row>.btn{flex:1 1 auto;justify-content:center}.ans input[type=text]{flex-basis:100%;max-width:none}.ans .num{flex:1 1 120px}.crumb .sp{margin-left:0}td,th{padding:8px}}
+@media (max-width:700px){.pn table,.pn tbody,.pn tr,.pn td{display:block;width:auto!important}.pn tr{padding:8px 12px;border-bottom:1px solid var(--line2)}.pn td{border:0;padding:2px 0}.pn th{display:none}.pn tr:has(th){display:none}.q .acts{flex-basis:100%}.bar{padding:0 10px}.brand small{display:none}.brand{margin-right:6px}.nav{overflow-x:auto;min-width:0;flex:1}.nav button{white-space:nowrap;padding:0 8px;font-size:13px}.q .acts{max-width:100%;justify-content:flex-start;padding-left:34px}.crumb .sp{margin-left:0}td,th{padding:8px}}
 
 /* account menu, same as the portal's top bar */
 .acct{margin-left:auto;position:relative;flex:none;align-self:center}
@@ -530,10 +561,15 @@ body.as-wyoming .asname{display:flex}
   // ---------- one read ----------
   // ---------- seen before + revision compare ----------
   const normPn = (x) => String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  async function showHistory(rec, title) {
-    let hist = [];
-    try { hist = (await call("/reads/" + rec.id)).history || []; } catch (_) { return; }
-    const box = $("#hist");
+  async function loadHistory(rec) {
+    try { rec.hist = (await call("/reads/" + rec.id)).history || []; } catch (_) { return; }
+    if (state.read !== rec) return;
+    if ($("#hist")) showHistory(rec, names(rec).title);
+    const card = $("#qcard"), typing = card && [...card.querySelectorAll("input")].some((x) => x.value !== x.defaultValue || x === document.activeElement);
+    if (card && !typing && !card.dataset.busy && lastTime(rec)[(rec.result.questions.find((q, i) => qkey(q, i) === state.at) || {}).title]) drawCard(rec);
+  }
+  function showHistory(rec, title) {
+    const box = $("#hist"), hist = rec.hist || [];
     if (!box || state.read !== rec || !hist.length) return;
     box.innerHTML = `<div class="pn"><div class="ph"><span class="s ok" style="margin:0">Seen before</span><span>Earlier reads of these part numbers</span></div><table>${hist.map((h, i) => `
       <tr${i > 2 ? ' class="more" hidden' : ""}><td style="width:110px" class="mu">${esc(new Date(h.at).toLocaleDateString())}</td>
@@ -543,18 +579,12 @@ body.as-wyoming .asname{display:flex}
     if ($("#histmore")) $("#histmore").onclick = (e) => { box.querySelectorAll("tr.more").forEach((t) => (t.hidden = false)); e.target.remove(); };
     box.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => openRead(b.dataset.open)));
     box.querySelectorAll("[data-cmp]").forEach((b) => (b.onclick = () => compare(rec, b.dataset.cmp, title)));
-    rec.hist = hist; lastTime(rec);
   }
-  // answers given last time, shown on today's matching questions
+  // answers given last time, offered on today's matching questions
   function lastTime(rec) {
-    const hist = rec.hist || [], ans = {};
-    hist.forEach((h) => h.answers.forEach((a) => { if (!ans[a.title]) ans[a.title] = { ...a, when: h.at, rev: h.revision }; }));
-    document.querySelectorAll("#qs .q").forEach((el) => {
-      const t = (el.querySelector("b") || {}).textContent || "", a = ans[t];
-      if (!a || el.querySelector(".prev") || el.classList.contains("done")) return;
-      el.querySelector("small, b").insertAdjacentHTML("afterend", `<small class="prev">Answered ${esc(new Date(a.when).toLocaleDateString())}${a.rev ? " (rev " + esc(a.rev) + ")" : ""}: <b>${esc(a.answer)}</b> <button class="lnk">Use it again</button></small>`);
-      el.querySelector(".prev .lnk").onclick = () => saveAnswer(rec, el.dataset.q, { answer: a.answer });
-    });
+    const ans = {};
+    (rec.hist || []).forEach((h) => h.answers.forEach((a) => { if (!ans[a.title]) ans[a.title] = { ...a, when: h.at, rev: h.revision }; }));
+    return ans;
   }
   async function compare(rec, oldId, title) {
     let old;
@@ -589,7 +619,7 @@ body.as-wyoming .asname{display:flex}
     setTab("read");
     const u = new URL(location.href); u.searchParams.set("r", id); history.replaceState(null, "", u);
     try { rec = rec || (await call("/reads/" + id)).read; } catch (e) { return fail(e.message); }
-    state.read = rec; state.sel = null; state.zoom = false; state.changing = null;
+    state.read = rec; state.sel = null; state.zoom = false; state.at = null;
     if (rec.status === "running") return reading(rec);
     if (rec.status === "done") return result(rec);
     return stopped(rec);
@@ -646,14 +676,86 @@ body.as-wyoming .asname{display:flex}
   }
 
   // ---------- result: drawing + quote sheet ----------
-  async function result(rec) {
-    const R = rec.result, F = R.fields, Q = R.questions;
-    const fv = Object.fromEntries(F.map((f) => [f.key, f.value]));
+  function result(rec) {
+    state.sizes = rec.sizes || [[rec.w, rec.h]]; state.sheet = 1;
+    rec.hist = null;
+    loadHistory(rec);
+    go(rec, nextStop(rec));
+  }
+  function names(rec) {
+    const fv = Object.fromEntries(rec.result.fields.map((f) => [f.key, f.value]));
     const revShort = String(fv.revision || "").trim().split(/[\s(,;]/)[0];
-    const title = `${fv.part_no || rec.name}${revShort ? " rev " + revShort : ""}`;
-    const sizes = rec.sizes || [[rec.w, rec.h]], multi = sizes.length > 1;
-    state.sizes = sizes; state.sheet = 1;
-    const check = [...(Q.some((q) => q.form) ? [] : R.bom_check || []), ...(R.failed || []).map((x) => "Couldn't read " + x + ". Re-attach it and read again."), ...(R.over ? [`${R.over} more sheet(s) were over the ${24}-sheet limit and weren't read.`] : [])];
+    return { fv, title: `${fv.part_no || rec.name}${revShort ? " rev " + revShort : ""}` };
+  }
+  const unread = (R) => [...(R.failed || []).map((x) => "Couldn't read " + x + ". Re-attach it and read again."), ...(R.over ? [`${R.over} more sheet(s) were over the ${24}-sheet limit and weren't read.`] : [])];
+  const viewHtml = (multi) => `
+          ${multi ? `<div class="pager"><button class="btn sm" id="prev" aria-label="Previous sheet">‹</button><b class="mono" id="pg"></b><button class="btn sm" id="next" aria-label="Next sheet">›</button><span class="mu" id="pgsrc"></span></div>` : ""}
+          <div class="view" id="view">
+            <div class="stage" id="stage"><img id="dimg" alt="Drawing"><div id="pins"></div><div class="box" id="box"><em></em></div></div>
+            <div class="zoomctl"><button class="btn sm hidden" id="whole">Whole sheet</button></div>
+            <div class="mini" id="mini"><img id="mimg" alt=""><i id="mbox"></i></div>
+          </div>`;
+  function bindView() {
+    if ($("#prev")) { $("#prev").onclick = () => showSheet(state.sheet - 1); $("#next").onclick = () => showSheet(state.sheet + 1); }
+    const v = $("#view"), ro = new ResizeObserver(() => { if (!v.isConnected) return ro.disconnect(); fit(); if (state.sel) focus(state.sel, true); });
+    ro.observe(v);
+  }
+  document.addEventListener("keydown", (e) => {
+    if (!$("#view") || !state.sizes || state.sizes.length < 2 || /INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) return;
+    if (e.key === "PageDown" || e.key === "ArrowRight") showSheet(state.sheet + 1);
+    if (e.key === "PageUp" || e.key === "ArrowLeft") showSheet(state.sheet - 1);
+  });
+
+  function saveExcel(rec) { download("/reads/" + rec.id + "/xlsx", "quote-sheet.xlsx").catch((e) => toast(e.message)); }
+  async function savePdf(rec, btn) {
+    // Each sheet goes in as a 1600 px JPEG, so the file stays small enough to email.
+    btn.disabled = true; btn.textContent = "Preparing…";
+    try {
+      const imgs = [];
+      for (let k = 1; k <= state.sizes.length; k++) {
+        const key = rec.id + ":" + k;
+        const url = sheetCache[key] || (sheetCache[key] = await blobUrl("/reads/" + rec.id + "/image?sheet=" + k));
+        imgs.push(await shrink(url, 1600));
+      }
+      await window.quoteReport.save(rec, names(rec).title, imgs);
+    } catch (e) { toast("Couldn't make the PDF: " + (e.message || e)); }
+    finally { btn.disabled = false; btn.textContent = "Download PDF"; }
+  }
+
+  function emailDraft(rec) {
+    const { fv, title } = names(rec);
+    const R = rec.result, Q = R.questions, smart = Q.some((q) => q.form), fx = Object.fromEntries(R.fields.map((f) => [f.key, f]));
+    const asked = Q.filter((q) => !settled(q) && !(q.gap && q.key === "customer"));
+    const assumed = Q.filter((q) => settled(q) && q.answer !== SKIP && (smart ? q.assumed : true));
+    const known = R.fields.filter((f) => f.value && f.status === "ok" && !["due_date", "customer"].includes(f.key)).slice(0, 10);
+    const due = (fx.due_date && fx.due_date.value) || R.due || "";
+    const missing = (R.bom_check || []).filter((x) => /no detail sheet|not on the (parts list|BOM)|missing|lists .* as sheet/i.test(x) && !asked.some((q) => q.title === x));
+    const lines = [
+      `Hi${fv.customer ? " " + fv.customer + " team" : ""},`, "",
+      `Thanks for sending ${title}${fv.description ? " (" + fv.description + ")" : ""}. We're working on the quote${due ? " for your " + due + " due date" : ""}. ${asked.length ? "A few things to confirm first:" : "We have what we need from you."}`, "",
+      ...asked.map((q, i) => `${i + 1}. ${q.title}${q.detail ? "\n   " + q.detail : ""}`),
+      ...(missing.length ? ["", "Files we didn't get:", ...missing.map((x) => "- " + x)] : []),
+      ...(assumed.length ? ["", "Unless you tell us otherwise, we'll quote it this way:", ...assumed.map((q) => `- ${q.title.replace(/\?$/, "")}: ${q.answer}`)] : []),
+      "", "Here's what we read from the drawing, so nothing gets misread:", ...known.map((f) => `- ${f.label}: ${f.value}`),
+      "", "Thanks,", ""];
+    const subject = `${asked.length ? "Questions on" : "Your quote request:"} ${title}${fv.customer ? " for " + fv.customer : ""}`;
+    const box = document.createElement("div");
+    box.className = "modal";
+    box.innerHTML = `<div class="dlg" role="dialog" aria-label="Reply email draft"><div class="ph">Reply email draft<span>Edit it, then copy it or open it in your email</span></div>
+      <label class="mu">Subject</label><input id="esub" value="${esc(subject)}"><label class="mu">Message</label><textarea id="ebody" rows="18">${esc(lines.join("\n"))}</textarea>
+      <div class="row"><button class="btn" id="eclose">Close</button><span class="sp"></span><button class="btn" id="emailto">Open in email</button><button class="btn p" id="ecopy">Copy</button></div></div>`;
+    document.body.appendChild(box);
+    const close = () => box.remove();
+    box.onclick = (e) => { if (e.target === box) close(); };
+    $("#eclose").onclick = close;
+    $("#ecopy").onclick = () => navigator.clipboard.writeText("Subject: " + $("#esub").value + "\n\n" + $("#ebody").value).then(() => toast("Email copied."), () => toast("Couldn't copy. Your browser blocked it."));
+    $("#emailto").onclick = () => { location.href = "mailto:?subject=" + encodeURIComponent($("#esub").value) + "&body=" + encodeURIComponent($("#ebody").value); };
+    $("#ebody").focus();
+  }
+
+  async function fullSheet(rec) {
+    const R = rec.result, { fv, title } = names(rec), sizes = state.sizes, multi = sizes.length > 1;
+    const check = [...(R.questions.some((q) => q.form) ? [] : R.bom_check || []), ...unread(R)];
     main.innerHTML = `
       <div class="crumb">Read drawing / <b class="mono">${esc(title)}</b>${fv.description ? " · " + esc(fv.description) : ""}${fv.customer ? " · " + esc(fv.customer) : ""}
         <span id="ver"></span>
@@ -661,12 +763,7 @@ body.as-wyoming .asname{display:flex}
       <div class="res">
         <div class="pn drawpn">
           <div class="ph">Drawing<span class="mono">${esc(rec.name)} · read ${esc(rec.seconds)} s · export check: clear</span></div>
-          ${multi ? `<div class="pager"><button class="btn sm" id="prev" aria-label="Previous sheet">‹</button><b class="mono" id="pg"></b><button class="btn sm" id="next" aria-label="Next sheet">›</button><span class="mu" id="pgsrc"></span></div>` : ""}
-          <div class="view" id="view">
-            <div class="stage" id="stage"><img id="dimg" alt="Drawing"><div id="pins"></div><div class="box" id="box"><em></em></div></div>
-            <div class="zoomctl"><button class="btn sm hidden" id="whole">Whole sheet</button></div>
-            <div class="mini" id="mini"><img id="mimg" alt=""><i id="mbox"></i></div>
-          </div>
+          ${viewHtml(multi)}
           ${multi ? `<div class="thumbs" id="thumbs">${sizes.map((_, i) => `<button data-t="${i + 1}" aria-label="Sheet ${i + 1}"><img alt=""><b>${i + 1}</b></button>`).join("")}</div>` : ""}
           <div class="srcline" id="src">Click any value on the quote sheet to see where it came from.</div>
           <div class="kpis" id="kpis"></div>
@@ -674,72 +771,24 @@ body.as-wyoming .asname{display:flex}
         <div class="stack">
           ${check.length ? `<div class="pn"><div class="ph"><span class="s wa" style="margin:0">Package check</span><span>What came in the request</span></div><ul class="chk">${check.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
           <div id="hist"></div>
-          <div class="pn" id="qpn"><div class="ph">Questions<span id="qcount"></span></div><div class="prog"><i id="qbar"></i></div><div id="qs"></div></div>
+          <div class="pn" id="qpn"><div class="ph">Questions<span id="qcount"></span></div><div id="qs"></div></div>
           <div class="stack" id="below"></div>
         </div>
       </div>`;
     $("#new").onclick = home;
-    $("#xlsx").onclick = () => download("/reads/" + rec.id + "/xlsx", "quote-sheet.xlsx").catch((e) => toast(e.message));
-    $("#pdf").onclick = async () => {
-      // Each sheet goes in as a 1600 px JPEG, so the file stays small enough to email.
-      const btn = $("#pdf"); btn.disabled = true; btn.textContent = "Preparing…";
-      try {
-        const imgs = [];
-        for (let k = 1; k <= sizes.length; k++) {
-          const key = rec.id + ":" + k;
-          const url = sheetCache[key] || (sheetCache[key] = await blobUrl("/reads/" + rec.id + "/image?sheet=" + k));
-          imgs.push(await shrink(url, 1600));
-        }
-        await window.quoteReport.save(rec, title, imgs);
-      } catch (e) { toast("Couldn't make the PDF: " + (e.message || e)); }
-      finally { btn.disabled = false; btn.textContent = "Download PDF"; }
-    };
+    $("#xlsx").onclick = () => saveExcel(rec);
+    $("#pdf").onclick = (e) => savePdf(rec, e.currentTarget);
     showHistory(rec, title);
     $("#csv").onclick = () => download("/reads/" + rec.id + "/csv", "erp-import.csv").catch((e) => toast(e.message));
-    $("#email").onclick = () => {
-      const R = rec.result, Q = R.questions, smart = Q.some((q) => q.form), fx = Object.fromEntries(R.fields.map((f) => [f.key, f]));
-      const asked = Q.filter((q) => !settled(q) && !(q.gap && q.key === "customer"));
-      const assumed = Q.filter((q) => settled(q) && q.answer !== SKIP && (smart ? q.assumed : true));
-      const known = R.fields.filter((f) => f.value && f.status === "ok" && !["due_date", "customer"].includes(f.key)).slice(0, 10);
-      const due = (fx.due_date && fx.due_date.value) || R.due || "";
-      const missing = (R.bom_check || []).filter((x) => /no detail sheet|not on the (parts list|BOM)|missing|lists .* as sheet/i.test(x) && !asked.some((q) => q.title === x));
-      const lines = [
-        `Hi${fv.customer ? " " + fv.customer + " team" : ""},`, "",
-        `Thanks for sending ${title}${fv.description ? " (" + fv.description + ")" : ""}. We're working on the quote${due ? " for your " + due + " due date" : ""}. ${asked.length ? "A few things to confirm first:" : "We have what we need from you."}`, "",
-        ...asked.map((q, i) => `${i + 1}. ${q.title}${q.detail ? "\n   " + q.detail : ""}`),
-        ...(missing.length ? ["", "Files we didn't get:", ...missing.map((x) => "- " + x)] : []),
-        ...(assumed.length ? ["", "Unless you tell us otherwise, we'll quote it this way:", ...assumed.map((q) => `- ${q.title.replace(/\?$/, "")}: ${q.answer}`)] : []),
-        "", "Here's what we read from the drawing, so nothing gets misread:", ...known.map((f) => `- ${f.label}: ${f.value}`),
-        "", "Thanks,", ""];
-      const subject = `${asked.length ? "Questions on" : "Your quote request:"} ${title}${fv.customer ? " for " + fv.customer : ""}`;
-      const box = document.createElement("div");
-      box.className = "modal";
-      box.innerHTML = `<div class="dlg" role="dialog" aria-label="Reply email draft"><div class="ph">Reply email draft<span>Edit it, then copy it or open it in your email</span></div>
-        <label class="mu">Subject</label><input id="esub" value="${esc(subject)}"><label class="mu">Message</label><textarea id="ebody" rows="18">${esc(lines.join("\n"))}</textarea>
-        <div class="row"><button class="btn" id="eclose">Close</button><span class="sp"></span><button class="btn" id="emailto">Open in email</button><button class="btn p" id="ecopy">Copy</button></div></div>`;
-      document.body.appendChild(box);
-      const close = () => box.remove();
-      box.onclick = (e) => { if (e.target === box) close(); };
-      $("#eclose").onclick = close;
-      $("#ecopy").onclick = () => navigator.clipboard.writeText("Subject: " + $("#esub").value + "\n\n" + $("#ebody").value).then(() => toast("Email copied."), () => toast("Couldn't copy. Your browser blocked it."));
-      $("#emailto").onclick = () => { location.href = "mailto:?subject=" + encodeURIComponent($("#esub").value) + "&body=" + encodeURIComponent($("#ebody").value); };
-      $("#ebody").focus();
-    };
+    $("#email").onclick = () => emailDraft(rec);
     drawBelow(rec);
     if (multi) {
-      $("#prev").onclick = () => showSheet(state.sheet - 1); $("#next").onclick = () => showSheet(state.sheet + 1);
       $("#thumbs").querySelectorAll("button").forEach((b) => b.onclick = () => showSheet(+b.dataset.t));
-      document.addEventListener("keydown", (e) => {
-        if (!$("#view") || /INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) return;
-        if (e.key === "PageDown" || e.key === "ArrowRight") showSheet(state.sheet + 1);
-        if (e.key === "PageUp" || e.key === "ArrowLeft") showSheet(state.sheet - 1);
-      });
       (async () => { for (let k = 1; k <= sizes.length; k++) { try { const key = rec.id + ":" + k; const url = sheetCache[key] || (sheetCache[key] = await blobUrl("/reads/" + rec.id + "/image?sheet=" + k)); const im = $(`#thumbs [data-t="${k}"] img`); if (im) im.src = url; } catch (_) {} } })();
     }
-    try {
-      await showSheet(1);
-      const ro = new ResizeObserver(() => { if (!$("#stage")) return ro.disconnect(); fit(); if (state.sel) focus(state.sel, true); }); ro.observe($("#view"));
-    } catch (e) { $("#view").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+    bindView();
+    try { await showSheet(state.sheet); }
+    catch (e) { if ($("#view")) $("#view").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
   }
 
   const sheetCache = {};
@@ -749,8 +798,10 @@ body.as-wyoming .asname{display:flex}
     state.sheet = k; whole(); $("#box").classList.remove("on");
     const key = rec.id + ":" + k;
     const url = sheetCache[key] || (sheetCache[key] = await blobUrl("/reads/" + rec.id + "/image" + (n > 1 ? "?sheet=" + k : "")));
-    const img = $("#dimg"); img.src = url; $("#mimg").src = url;
+    const img = $("#dimg"); if (!img || state.sheet !== k || state.read !== rec) return;   // moved on while it loaded
+    img.src = url; $("#mimg").src = url;
     await img.decode().catch(() => {});
+    if (!img.isConnected || state.sheet !== k) return;
     if (n > 1) {
       $("#pg").textContent = `Sheet ${k} of ${n}`; $("#prev").disabled = k === 1; $("#next").disabled = k === n;
       document.querySelectorAll("#thumbs button").forEach((b) => b.classList.toggle("on", +b.dataset.t === k));
@@ -770,69 +821,191 @@ body.as-wyoming .asname{display:flex}
   const qkey = (q, i) => q.id || "i" + i;
   const count = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-  function drawQs(rec) {
-    const Q = rec.result.questions, box = $("#qs"), F = Object.fromEntries(rec.result.fields.map((f) => [f.key, f]));
-    // keep what is half typed in the other questions
-    const typed = {};
-    box.querySelectorAll("[data-in]").forEach((el) => { typed[el.dataset.in] = el.type === "checkbox" ? el.checked : el.value; });
-    const all = Q.map((q, i) => ({ q, i, id: qkey(q, i) }));
-    const open = all.filter(({ q, id }) => !q.answer || state.changing === id), wait = all.filter(({ q, id }) => q.answer === WAIT && state.changing !== id), done = all.filter(({ q, id }) => settled(q) && state.changing !== id);
-    const left = all.filter(({ q }) => !settled(q)).length;
-    const where = (q) => (F[q.key] && F[q.key].box.length === 4 ? `<button class="lnk" data-show="${esc(q.key)}">Show on drawing</button>` : "");
-    const ask = ({ q, id }, n) => {
-      const f = q.form || { kind: "text", choices: [], inputs: [] }, was = state.changing === id && settled(q) ? q.answer : "", field = (name, value) => `type="text" data-in="${esc(id + ":" + name)}" maxlength="${name === "text" ? 300 : 60}" value="${esc(value)}"`;
-      const picks = [...(q.suggested ? [`<button class="btn" data-pick="${esc(q.suggested)}" data-ours="1">Use ${esc(q.suggested)}</button>`] : []), ...f.choices.map((c) => `<button class="btn" data-pick="${esc(c)}">${esc(c)}</button>`)];
-      const askBtn = q.answer === WAIT ? "" : `<button class="btn" data-pick="${WAIT}">Ask customer</button>`;
-      const nums = f.inputs.map((x) => `<label class="num">${esc(x.label)}<input ${field(x.id, x.value)} inputmode="numeric" data-num="${esc(x.id)}"></label>`).join("");
-      return `<div class="q" data-q="${esc(id)}" tabindex="-1"><span class="n">${n + 1}</span><div><b>${esc(q.title)}</b><small>${esc(q.detail)} ${where(q)}</small></div>
-        <div class="ans">${nums ? `<div class="row end">${nums}<button class="btn p" data-save>Save answer</button>${askBtn}</div>` : ""}
-          ${picks.length ? `<div class="row">${picks.join("")}</div>` : ""}
-          ${nums ? "" : `<div class="row"><input ${field("text", f.choices.includes(was) ? "" : was)} aria-label="Answer: ${esc(q.title)}" placeholder="${picks.length ? "Or type the answer" : "Type the answer"}"><button class="btn p" data-save>Save answer</button>${askBtn}</div>`}
-          <div class="row"><label class="ours"><input type="checkbox" data-in="${esc(id)}:ours"${q.assumed ? " checked" : ""}>This is our assumption, say so in the email</label>${state.changing === id ? `${settled(q) ? `<button class="btn" data-pick="">Clear the answer</button>` : ""}<button class="btn" data-cancel>Cancel</button>` : ""}</div></div></div>`;
-    };
-    const answered = ({ q, id }) => `<div class="q done" data-q="${esc(id)}" tabindex="-1"><span class="n ok">✓</span><div><b>${esc(q.title)}</b><p class="said">${esc(q.answer)}${q.assumed ? ' <span class="mu">· our assumption</span>' : ""}</p>${(q.sets || []).length ? `<small>Updated: ${q.sets.map((x) => `${esc(x.label)}: <span class="ok">${esc(x.value)}</span>`).join(" · ")}</small>` : ""}</div><span class="acts"><button class="btn sm" data-change="${esc(id)}">Change</button></span></div>`;
-    const waiting = ({ q, id }) => `<div class="q wait" data-q="${esc(id)}" tabindex="-1"><span class="n wait">…</span><div><b>${esc(q.title)}</b>${q.detail ? `<small>${esc(q.detail)}</small>` : ""}</div><span class="acts"><button class="btn sm" data-change="${esc(id)}">Add their answer</button></span></div>`;
-    box.innerHTML = (left || open.length ? "" : `<div class="qdone"><p>${Q.length ? "Every question is answered. This quote sheet is final." : "The drawing answered everything the quote needs."}</p></div>`)
-      + open.map(ask).join("")
-      + (wait.length ? `<div class="qh">Waiting on the customer (${wait.length})</div>${wait.map(waiting).join("")}` : "")
-      + (done.length ? `<div class="qh">Answered (${done.length})</div>${done.map(answered).join("")}` : "");
-    box.querySelectorAll("[data-in]").forEach((el) => { const v = typed[el.dataset.in]; if (v === undefined) return; if (el.type === "checkbox") el.checked = v; else el.value = v; });
-    $("#qcount").textContent = !Q.length ? "None" : left ? `${Q.length - left} of ${Q.length} answered` : `All ${Q.length} answered`;
-    $("#qbar").style.width = (Q.length ? ((Q.length - left) / Q.length) * 100 : 100) + "%";
-    $("#ver").innerHTML = left ? `<span class="s wa">Draft: ${count(left, "question")} left</span>` : `<span class="s ok">Final</span>`;
-
-    box.querySelectorAll(".q").forEach((el) => {
-      const id = el.dataset.q, ours = () => { const c = el.querySelector(".ours input"); return !!(c && c.checked); };
-      const save = () => {
-        const nums = [...el.querySelectorAll("[data-num]")], text = el.querySelector(".ans input[type=text]:not([data-num])");
-        if (nums.length) return saveAnswer(rec, id, { values: Object.fromEntries(nums.map((x) => [x.dataset.num, x.value.trim()])), assumed: ours() });
-        if (!text.value.trim()) { toast("Type an answer first."); return text.focus(); }
-        saveAnswer(rec, id, { answer: text.value.trim(), assumed: ours() });
-      };
-      el.querySelectorAll("[data-save]").forEach((b) => (b.onclick = save));
-      el.querySelectorAll(".ans input[type=text]").forEach((x) => (x.onkeydown = (e) => { if (e.key === "Enter") save(); }));
-      el.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => saveAnswer(rec, id, { answer: b.dataset.pick, assumed: !!b.dataset.ours || ours() })));
-      el.querySelectorAll("[data-show]").forEach((b) => (b.onclick = () => focus(b.dataset.show)));
-      el.querySelectorAll("[data-change]").forEach((b) => (b.onclick = () => { state.changing = id; drawQs(rec); const x = $(`#qs [data-q="${id}"]`), t = x && x.querySelector("input[type=text]"); if (x) x.scrollIntoView({ block: "nearest" }); if (t) t.focus(); }));
-      el.querySelectorAll("[data-cancel]").forEach((b) => (b.onclick = () => { state.changing = null; drawQs(rec); }));
-    });
-    lastTime(rec);
+  // Two kinds of question. Some need a person to decide, and are asked one at a time, most important first.
+  // The rest already have a sensible answer (our standard, or what the drawing says), and are checked together at the end.
+  const AS_READ = "OK as read", LEFT_OUT = "Leave it out of the quote";
+  const FIRST = ["quantity", "annual_qty", "release_qty", "material", "thickness", "package", "welds", "finish", "rule"];
+  const BLANK_OK = ["part_no", "revision", "description", "customer", "due_date", "flat_size"];   // a quote can go out without these
+  const formOf = (q) => q.form || { kind: "text", choices: [], inputs: [] };
+  const fieldOf = (rec, key) => rec.result.fields.find((f) => f.key === key);
+  function ready(q) {
+    if (q.suggested) return { answer: q.suggested, assumed: true };
+    if (q.gap && formOf(q).choices.includes(AS_READ)) return { answer: AS_READ };
+    if (q.gap && !q.detail && BLANK_OK.includes(q.key)) return { answer: SKIP };
+    return null;
+  }
+  function sorted(rec) {
+    const all = rec.result.questions.map((q, i) => ({ q, id: qkey(q, i), i }));
+    const rank = (x) => { const n = FIRST.indexOf(x.q.key); return x.q.key === "models" ? 99 : n < 0 ? 50 : n; };
+    return { asks: all.filter((x) => !ready(x.q)).sort((a, b) => rank(a) - rank(b) || a.i - b.i), checks: all.filter((x) => ready(x.q)) };
+  }
+  // Where to go after this question: the next open one, then the quick check, then done.
+  function nextStop(rec, from) {
+    const { asks, checks } = sorted(rec), at = asks.findIndex((x) => x.id === from);
+    const open = asks.slice(at + 1).find((x) => !x.q.answer) || asks.find((x) => !x.q.answer);
+    return open ? open.id : checks.some((x) => !x.q.answer) ? "check" : "done";
+  }
+  function go(rec, at) {
+    state.at = at; state.sel = null; state.zoom = false;
+    if (at === "sheet") fullSheet(rec);
+    else if (at === "check") checkScreen(rec);
+    else if (at === "done") doneScreen(rec);
+    else askScreen(rec);
+    if (at === "sheet" || !$("#qcard")) scrollTo(0, 0);
+    const h = main.querySelector("h1"); if (h) h.focus({ preventScroll: true });
+  }
+  function top(rec, right, pct) {
+    const { fv, title } = names(rec), bad = unread(rec.result);
+    return `<div class="crumb flowtop"><b class="mono">${esc(title)}</b>${esc(fv.description || "")}<span class="sp" style="align-items:center"><span id="count">${esc(right)}</span>${right === "Done" ? `<button class="btn" id="new">New drawing</button>` : `<button class="btn" id="full">See the full sheet</button>`}</span></div>
+      <div class="askbar"><i id="askpct" style="width:${pct}%"></i></div>
+      ${bad.length ? `<div class="warnline">${bad.map(esc).join("<br>")}</div>` : ""}`;
   }
 
+  function askScreen(rec) {
+    if (!$("#qcard") || $("#qcard").dataset.read !== rec.id) {
+      main.innerHTML = `${top(rec, "", 0)}<div class="askview"><div class="pn">${viewHtml(state.sizes.length > 1)}</div><div class="pn card1" id="qcard" data-read="${esc(rec.id)}"></div></div>`;
+      $("#full").onclick = () => go(rec, "sheet");
+      bindView();
+    }
+    drawCard(rec);
+    showSpot(rec);
+  }
+
+  // The place on the drawing this question is about: the marked line if it's on the right sheet, else that whole sheet.
+  async function showSpot(rec) {
+    const at = state.at, R = rec.result, q = R.questions.find((x, i) => qkey(x, i) === at), f = fieldOf(rec, q.key), form = formOf(q);
+    const part = R.questions.some((x) => x.answer === LEFT_OUT) ? null : (R.parts || [])[form.part];   // positions shift once a part is left out
+    const rule = q.key === "rule" && (R.checks || []).find((c) => c.ask === q.title || c.finding === q.detail);
+    const want = (part && part.sheet) || (rule && rule.sheet) || 0, marked = f && f.box.length === 4 && (!want || (f.sheet || 1) === want);
+    try { await showSheet(marked ? f.sheet || 1 : want || 1); } catch (e) { if (state.at === at) toast(e.message); return; }
+    if (state.at === at && marked) focus(q.key, true);
+  }
+
+  function wording(rec, q) {
+    const form = formOf(q), f = fieldOf(rec, q.key);
+    if (form.kind === "nodetail" && /\d/.test(form.name)) {
+      const p = (rec.result.parts || []).find((x) => x.part_no === form.name);
+      return { title: `Who supplies ${form.name}${p && p.description ? ", " + p.description.toLowerCase() : ""}?`, detail: q.title };
+    }
+    if (q.gap && f && !q.detail) return { title: `What should we use for ${f.label.toLowerCase()}?`, detail: "It isn't on the drawing." };
+    return { title: q.title, detail: q.detail };
+  }
+  const blank = (q) => q.gap && !q.detail && q.key !== "package";      // the drawing says nothing about it
+  const shown = (q, c) => (c !== SKIP ? c : q.key === "package" ? "Quote it as listed" : blank(q) ? "Leave it blank" : c);
+
+  function drawCard(rec) {
+    const { asks, checks } = sorted(rec), n = asks.findIndex((x) => x.id === state.at), id = state.at;
+    const { q } = asks[n] || checks.find((x) => x.id === id), form = formOf(q), text = wording(rec, q), f = fieldOf(rec, q.key);
+    const was = settled(q) ? q.answer : "", old = lastTime(rec)[q.title];
+    const picks = [...(q.suggested ? [{ v: q.suggested, note: "Suggested", ours: true }] : []), ...form.choices.map((v) => ({ v }))];
+    const onDrawing = form.choices.filter((c) => /\d/.test(c) && f && f.value.includes(c));
+    if (!was && onDrawing.length === 1) picks.find((x) => x.v === onDrawing[0]).note = "On the drawing";
+    if (old && !was && !picks.some((x) => x.v === old.answer)) picks.unshift({ v: old.answer });
+    if (old && !was) picks.find((x) => x.v === old.answer).note = `Your answer last time${old.rev ? ", rev " + old.rev : ""}`;
+    const typed = was && !picks.some((x) => x.v === was) ? was : "", nums = form.inputs;
+    const numWas = (x) => { const m = was.match(new RegExp("([\\d,]+) per " + { annual: "year", release: "release" }[x.id])); return m ? m[1] : was ? "" : x.value; };
+    const say = nums.length ? nums.map((x) => `<label>${esc(x.label)}<input type="text" inputmode="numeric" maxlength="60" data-num="${esc(x.id)}" value="${esc(numWas(x))}"></label>`).join("") : `<input type="text" id="say" maxlength="300" value="${esc(typed)}" aria-label="Your answer" placeholder="Type the answer">`;
+    const box = $("#qcard"), typeFirst = nums.length || blank(q), hide = picks.length && !typeFirst && !typed;
+    const btns = picks.map((x, i) => `<button class="big${x.v === was ? " on" : ""}" data-pick="${i}">${esc(shown(q, x.v))}${x.note ? `<small>${esc(x.note)}</small>` : ""}</button>`).join("");
+    const entry = `<div class="say${hide ? " hidden" : ""}" id="entry">${say}<button class="go" id="save">Next</button></div>`;
+    delete box.dataset.busy;
+    box.innerHTML = `<h1 tabindex="-1"${text.title.length > 90 ? ' class="long"' : ""}>${esc(text.title)}</h1>${text.detail ? `<p>${esc(text.detail)}</p>` : ""}
+      ${q.answer === WAIT ? `<p><b>Waiting on the customer.</b> Add their answer when it comes in.</p>` : ""}
+      ${typeFirst ? entry + btns : btns + (hide ? `<button class="lnk" id="other">Something else</button>` : "") + entry}
+      <div class="ft">${n > 0 || n < 0 ? `<button class="lnk" id="prevq">Back</button>` : "<span></span>"}${q.answer ? `<button class="lnk" id="keep">${was ? "Keep this answer" : "Still waiting"}</button>` : `<button class="lnk" id="wait">Not sure? Ask the customer</button>`}</div>`;
+    $("#count").textContent = n < 0 ? "Last step" : `Question ${n + 1} of ${asks.length}`;
+    $("#askpct").style.width = (n < 0 ? 90 : (n / (asks.length + 1)) * 100) + "%";
+    const answer = (body) => saveAnswer(rec, id, body);
+    const save = () => {
+      if (nums.length) return answer({ values: Object.fromEntries([...box.querySelectorAll("[data-num]")].map((x) => [x.dataset.num, x.value.trim()])) });
+      const v = $("#say").value.trim();
+      if (!v) { toast("Type an answer first."); return $("#say").focus(); }
+      answer({ answer: v });
+    };
+    box.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { const x = picks[+b.dataset.pick]; answer({ answer: x.v, assumed: !!x.ours }); }));
+    $("#save").onclick = save;
+    box.querySelectorAll("input").forEach((x) => (x.onkeydown = (e) => { if (e.key === "Enter") save(); }));
+    if ($("#other")) $("#other").onclick = () => { $("#other").remove(); $("#entry").classList.remove("hidden"); $("#say").focus(); };
+    if ($("#prevq")) $("#prevq").onclick = () => go(rec, n < 0 ? "check" : asks[n - 1].id);
+    if ($("#wait")) $("#wait").onclick = () => answer({ answer: WAIT });
+    if ($("#keep")) $("#keep").onclick = () => go(rec, nextStop(rec, id));
+  }
+
+  // Send one answer. The reader's computer rebuilds the quote sheet and sends it all back.
+  async function send(rec, id, body) {
+    const i = rec.result.questions.findIndex((q, n) => qkey(q, n) === id);
+    const j = await post(`/reads/${rec.id}/answer`, { ...(rec.result.questions[i].id ? { id } : { index: i }), ...body });
+    Object.assign(rec, j.read);
+  }
   async function saveAnswer(rec, id, body) {
-    const Q = rec.result.questions, i = Q.findIndex((q, n) => qkey(q, n) === id), card = $(`#qs [data-q="${id}"]`);
-    if (i < 0 || !card || card.dataset.busy) return;
+    const card = $("#qcard");
+    if (!card || card.dataset.busy) return;
     card.dataset.busy = "1"; card.querySelectorAll("button").forEach((b) => (b.disabled = true));
     try {
-      const j = await post(`/reads/${rec.id}/answer`, { ...(Q[i].id ? { id } : { index: i }), ...body });
-      card.querySelectorAll("[data-in]").forEach((el) => el.removeAttribute("data-in"));   // saved, so nothing half typed to keep
-      Object.assign(rec, j.read); state.changing = null;
-      const now = rec.result.questions.find((q, n) => qkey(q, n) === id) || {}, left = rec.result.questions.filter((q) => !settled(q)).length;
-      if (state.read !== rec || !$("#qs")) return;
-      drawBelow(rec); drawPins(rec);
-      toast(!left ? "Every question is answered. The quote sheet is final." : now.sets ? "Updated " + now.sets.map((x) => x.label).join(", ") + "." : "Saved.");
-      const next = $("#qs .q:not(.done):not(.wait)"); if (next) next.focus({ preventScroll: true });
+      await send(rec, id, body);
+      if (state.read === rec && state.at === id && card.isConnected) go(rec, nextStop(rec, id));
     } catch (e) { toast(e.message); delete card.dataset.busy; card.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
+  }
+
+  const row = (name, value, id, label) => `<div class="mrow"><div><b>${esc(name)}</b><div class="mu">${esc(value)}</div></div><button class="lnk" data-go="${esc(id)}" aria-label="${esc(label + ": " + name)}">${esc(label)}</button></div>`;
+  const bindRows = (rec) => main.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(rec, b.dataset.go)));
+
+  function checkScreen(rec) {
+    const { asks, checks } = sorted(rec);
+    const line = ({ q, id }) => {
+      const f = fieldOf(rec, q.key), d = ready(q), a = q.answer || d.answer;
+      const value = q.answer === WAIT ? "Asking the customer" : a === AS_READ ? (f || {}).value || q.detail : a === SKIP ? "Not on the drawing, leave it blank" : a;
+      return row(q.suggested ? q.title : f ? f.label : q.title, value, id, "Change");
+    };
+    main.innerHTML = `${top(rec, "Last step", 90)}<div class="pn mid"><h1 tabindex="-1">Do these look right?</h1><p>We filled these in for you. Change any that are off.</p>
+      ${checks.map(line).join("")}
+      <div class="mact"><button class="go" id="fine">Looks right, finish</button>${asks.length ? `<button class="go2" id="backq">Back</button>` : ""}</div></div>`;
+    $("#full").onclick = () => go(rec, "sheet"); bindRows(rec);
+    if ($("#backq")) $("#backq").onclick = () => go(rec, asks[asks.length - 1].id);
+    $("#fine").onclick = async () => {
+      const here = $("#fine"); main.querySelectorAll(".mid button, #full").forEach((b) => (b.disabled = true)); here.textContent = "Saving…";
+      try {
+        // one answer can settle another, so look again after each one
+        for (let k = 0, x; k < 60 && (x = sorted(rec).checks.find((c) => !c.q.answer)); k++) await send(rec, x.id, ready(x.q));
+        if (state.read === rec && here.isConnected) go(rec, nextStop(rec));
+      } catch (e) { toast(e.message); if (here.isConnected) checkScreen(rec); }
+    };
+  }
+
+  function doneScreen(rec) {
+    const R = rec.result, { asks } = sorted(rec), wait = R.questions.map((q, i) => ({ q, id: qkey(q, i) })).filter((x) => x.q.answer === WAIT);
+    const said = asks.filter((x) => settled(x.q)), flags = R.shop_check.filter((c) => c.status === "warn").length, w = wait.length;
+    main.innerHTML = `${top(rec, w ? "Waiting on the customer" : "Done", w ? 95 : 100)}<div class="pn mid">${w ? "" : '<div class="tick" aria-hidden="true">✓</div>'}
+      <h1 tabindex="-1">${w ? `${count(w, "answer")} to get from the customer` : "Your quote sheet is ready"}</h1>
+      <p>${w ? "Everything else is done. Send them the questions, then add their answers here." : R.questions.length ? "Every question is answered." : "The drawing answered everything the quote needs."}${flags ? ` The shop check still flags ${count(flags, "item")} to look at on the full sheet.` : ""}</p>
+      ${wait.map(({ q, id }) => { const t = wording(rec, q); return row(t.title, t.detail, id, "Add answer"); }).join("")}
+      <div class="mact">${w ? `<button class="go" id="email">Draft the email</button>` : `<button class="go" id="xlsx">Export to Excel</button><button class="go2" id="pdf">Download PDF</button>`}<button class="go2" id="full2">See the full sheet</button></div>
+      ${said.length ? `<h2>Your answers</h2>${said.map(({ q, id }) => row(wording(rec, q).title, shown(q, q.answer), id, "Change")).join("")}` : ""}</div>`;
+    [$("#full"), $("#full2")].forEach((b) => { if (b) b.onclick = () => go(rec, "sheet"); }); bindRows(rec);
+    if ($("#new")) $("#new").onclick = home;
+    if (w) $("#email").onclick = () => emailDraft(rec);
+    else { $("#xlsx").onclick = () => saveExcel(rec); $("#pdf").onclick = (e) => savePdf(rec, e.currentTarget); }
+  }
+
+  // On the full sheet: what's been answered, and the way back to the questions.
+  function drawQs(rec) {
+    const all = rec.result.questions.map((q, i) => ({ q, id: qkey(q, i) })), left = all.filter((x) => !settled(x.q)), open = all.filter((x) => !x.q.answer).length;
+    const wasOpen = !!$("#qs details[open]");
+    const line = ({ q, id }) => {
+      const ok = settled(q);
+      return `<div class="q" data-q="${esc(id)}"><span class="n ${ok ? "ok" : q.answer ? "wait" : ""}">${ok ? "✓" : q.answer ? "…" : "?"}</span><div><b>${esc(q.title)}</b>${ok ? `<p class="said">${esc(shown(q, q.answer))}</p>` : q.answer ? `<small>Waiting on the customer</small>` : ""}
+        ${(q.sets || []).length ? `<small>Updated: ${q.sets.map((x) => `${esc(x.label)}: <span class="ok">${esc(x.value)}</span>`).join(" · ")}</small>` : ""}
+        ${ok && q.answer !== SKIP && q.answer !== AS_READ ? `<button class="lnk" data-ours>${q.assumed ? "Listed in the email as our assumption. Undo" : "List it in the email as our assumption"}</button>` : ""}</div>
+        <span class="acts"><button class="btn sm" data-go="${esc(id)}">${ok ? "Change" : q.answer ? "Add answer" : "Answer"}</button>${q.answer ? `<button class="btn sm" data-clear>Clear</button>` : ""}</span></div>`;
+    };
+    $("#qs").innerHTML = `<div class="qdone"><p>${open ? `${count(open, "question")} left to answer.` : left.length ? `Waiting on the customer for ${count(left.length, "answer")}.` : all.length ? "Every question is answered. This quote sheet is final." : "The drawing answered everything the quote needs."}</p>${open ? `<button class="btn p" id="resume">Answer questions</button>` : ""}</div>${all.length ? `<details class="qmore"${left.length || wasOpen ? " open" : ""}><summary>Questions and answers (${all.length})</summary>${all.map(line).join("")}</details>` : ""}`;
+    $("#qcount").textContent = all.length ? `${all.length - left.length} of ${all.length} answered` : "None";
+    $("#ver").innerHTML = left.length ? `<span class="s wa">Draft: ${count(left.length, "question")} left</span>` : `<span class="s ok">Final</span>`;
+    if ($("#resume")) $("#resume").onclick = () => go(rec, nextStop(rec));
+    $("#qs").querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(rec, b.dataset.go)));
+    const resend = (b, body) => { b.disabled = true; send(rec, b.closest(".q").dataset.q, body(rec.result.questions.find((q, i) => qkey(q, i) === b.closest(".q").dataset.q))).then(() => { if (state.read === rec && $("#below")) { drawBelow(rec); drawPins(rec); } }).catch((e) => { toast(e.message); b.disabled = false; }); };
+    $("#qs").querySelectorAll("[data-clear]").forEach((b) => (b.onclick = () => resend(b, () => ({ answer: "" }))));
+    $("#qs").querySelectorAll("[data-ours]").forEach((b) => (b.onclick = () => resend(b, (q) => ({ answer: q.answer, assumed: !q.assumed }))));
   }
 
   // ---------- everything an answer can change ----------
@@ -943,7 +1116,7 @@ body.as-wyoming .asname{display:flex}
     const box = $("#box"), v = $("#view"), stage = $("#stage");
     if (f.box.length !== 4) {
       box.classList.remove("on"); whole();
-      $("#src").innerHTML = `<b>${esc(f.label)}</b>: ${esc(f.value || "not on the drawing")} · ${esc(f.source || "no single place on the sheet")}${f.sheet === 0 ? " (from the other files in the request)" : ""}`;
+      if ($("#src")) $("#src").innerHTML = `<b>${esc(f.label)}</b>: ${esc(f.value || "not on the drawing")} · ${esc(f.source || "no single place on the sheet")}${f.sheet === 0 ? " (from the other files in the request)" : ""}`;
       return;
     }
     const [x0, y0, x1, y1] = f.box, pad = 14;
@@ -953,19 +1126,22 @@ body.as-wyoming .asname{display:flex}
     // zoom so the box fills about a third of the view, with room for its label
     const bw = (x1 - x0) * S.k + 8, bh = (y1 - y0) * S.k + 8;
     const z = Math.max(1, Math.min(3, (v.clientWidth * 0.38) / bw, (v.clientHeight * 0.3) / bh));
+    // The frame hugs the words at any zoom, so it never covers the next line.
+    const g = 5 / z;
+    Object.assign(box.style, { borderWidth: 2.5 / z + "px", left: x0 * S.k - g + "px", top: y0 * S.k - g + "px", width: (x1 - x0) * S.k + 2 * g + "px", height: (y1 - y0) * S.k + 2 * g + "px" });
     const cx = (x0 * S.k + bw / 2) * z, cy = (y0 * S.k + bh / 2) * z;
     let tx = v.clientWidth * 0.36 - cx, ty = v.clientHeight / 2 - cy;
     tx = Math.min(pad, Math.max(v.clientWidth - S.w * S.k * z - pad, tx));
     ty = Math.min(pad, Math.max(v.clientHeight - S.h * S.k * z - pad, ty));
     if (S.w * S.k * z < v.clientWidth) tx = (v.clientWidth - S.w * S.k * z) / 2;
     stage.style.transform = `translate(${tx}px,${ty}px) scale(${z})`;
-    placeLabel(box.querySelector("em"), v, tx, ty, z, x0 * S.k - 4, y0 * S.k - 4, bw, bh);
+    placeLabel(box.querySelector("em"), v, tx, ty, z, x0 * S.k - g, y0 * S.k - g, bw - 8 + 2 * g, bh - 8 + 2 * g);
     document.querySelectorAll("#pins .pin").forEach((p) => { p.style.transform = `scale(${1 / z})`; });
     state.zoom = z > 1.05; v.classList.toggle("zoomed", state.zoom); $("#whole").classList.toggle("hidden", !state.zoom);
     // minimap: the visible part of the sheet
     const W = S.w * S.k * z, H = S.h * S.k * z, m = $("#mbox");
     Object.assign(m.style, { left: (-tx / W) * 100 + "%", top: (-ty / H) * 100 + "%", width: (v.clientWidth / W) * 100 + "%", height: (v.clientHeight / H) * 100 + "%" });
-    $("#src").innerHTML = `<b>${esc(f.label)}</b> came from <b>${esc(f.source || "the drawing")}</b>${state.sizes.length > 1 ? " on sheet " + state.sheet : ""}${f.status !== "ok" ? ' · <span class="wa">needs a question to the customer</span>' : ""}${f.answered ? " · updated by an answer" : f.edited ? " · edited by your estimator" : ""}`;
+    if ($("#src")) $("#src").innerHTML = `<b>${esc(f.label)}</b> came from <b>${esc(f.source || "the drawing")}</b>${state.sizes.length > 1 ? " on sheet " + state.sheet : ""}${f.status !== "ok" ? ' · <span class="wa">needs a question to the customer</span>' : ""}${f.answered ? " · updated by an answer" : f.edited ? " · edited by your estimator" : ""}`;
     if (!quiet) $("#view").scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
   // Keep the callout label inside the drawing frame: right of the box if there is room,
